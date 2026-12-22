@@ -133,3 +133,29 @@ jobs:
           path: test.log
           if-no-files-found: ignore
           retention-days: 14
+
+  release:
+    # Puts the IPA on the repository's Releases page, where it downloads as a plain .ipa file.
+    name: Publish the IPA
+    needs: ipa
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Fetch the IPA built by this run
+        run: gh run download "${{ github.run_id }}" --name Super73-unsigned-ipa --dir ipa
+
+      - name: Create the release
+        run: |
+          N="${{ github.run_number }}"
+          cp ipa/Super73-unsigned.ipa "RX-Ride-build-$N.ipa"
+          sha256sum "RX-Ride-build-$N.ipa"
+          gh release create "build-$N" "RX-Ride-build-$N.ipa" \
+            --target "${{ github.sha }}" \
+            --title "RX Ride build $N" \
+            --notes "Unsigned IPA for AltStore, built from ${{ github.sha }}. Compiled by CI; see README.md for what has and has not been tried on a phone and on the bike."

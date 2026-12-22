@@ -4,7 +4,8 @@ A native SwiftUI app for one bike: a SUPER73 RX with the COMODULE display on bui
 controller running custom firmware r340. It connects over Bluetooth, signs in, shows the ride, changes assist and
 lights, keeps a ride log, and runs the r340 +4 wheelie assist.
 
-Nothing here has been compiled or run on a phone yet. See "What is verified" before riding.
+The app compiles and its unit tests pass, but it has not run on a phone or talked to the bike yet. See "What is verified"
+before riding.
 
 ## Features
 
@@ -80,20 +81,22 @@ CSV file from the wheelie screen.
 1. Put this folder in a private GitHub repository and push to `main`.
 2. Open the repository's **Actions** tab. **Build unsigned IPA** runs on every push to `main`, or start it with
    **Run workflow**. A newer run cancels an older one that is still going.
-3. When the **Unsigned IPA** job finishes, download the artifact **Super73-unsigned-ipa** from the run page and unzip
-   it. Inside is `Super73-unsigned.ipa`. There is no need to wait for the unit tests.
+3. When the run finishes, open the repository's **Releases** page. The newest release, **RX Ride build N**, has
+   one file, `RX-Ride-build-N.ipa`. Download that. (The same file is also the artifact **Super73-unsigned-ipa** on
+   the run page, inside a zip.) There is no need to wait for the unit tests.
 
 What the workflow does (`.github/workflows/build.yml`):
 
 1. **Reference tests**, on Linux: the Python tests. If they fail, no Mac is started.
-2. **Unsigned IPA**, on a `macos-15` runner with Xcode 16: installs XcodeGen, makes the project from `project.yml`,
+2. **Unsigned IPA**, on a `macos-15-intel` runner with Xcode 16: installs XcodeGen, makes the project from `project.yml`,
    builds Release for iPhone with `CODE_SIGNING_ALLOWED=NO`, zips `Payload/Super73.app` and uploads it. A failed build
    prints only the compiler errors; the full log is the artifact **build-log**.
-3. **Swift unit tests**, on a second Mac after the IPA is uploaded. A failure here does not remove the IPA, but do not
+3. **Publish the IPA**, on Linux: makes the release **RX Ride build N** with the IPA attached.
+4. **Swift unit tests**, on a second Mac after the IPA is uploaded. A failure here does not remove the IPA, but do not
    use the wheelie assist from a build whose tests failed.
 
-The project targets iOS 16 and Swift 5 language mode, with no third-party packages. The workflow has not been run
-yet.
+The project targets iOS 16 and Swift 5 language mode, with no third-party packages. The Intel runner is used because
+the Apple-silicon runners did not pick the job up when this was set up; either kind builds the same iPhone app.
 
 ## Sideload with AltStore from Windows (free Apple ID)
 
@@ -103,8 +106,8 @@ yet.
 3. From the tray icon choose **Install AltStore**, pick the phone and sign in with your Apple ID.
 4. On the iPhone: Settings > General > VPN & Device Management, trust your Apple ID. On iOS 16 and later also
    turn on Settings > Privacy & Security > Developer Mode and restart.
-5. Copy `Super73-unsigned.ipa` to the phone (iCloud Drive or the Files app), open AltStore > My Apps > **+** and
-   pick the IPA. AltStore signs it with your free account.
+5. Get `RX-Ride-build-N.ipa` onto the phone (download it from the Releases page in Safari while signed in to
+   GitHub, or copy it over with iCloud Drive or the Files app), open AltStore > My Apps > **+** and pick the IPA. AltStore signs it with your free account.
 6. Free accounts expire apps after 7 days. Keep AltServer running on the PC on the same Wi-Fi and AltStore
    refreshes the app in the background, or open AltStore and tap **Refresh All**. A free account allows 3 active
    sideloaded apps (AltStore is one of them) and 10 new app IDs per week.
@@ -122,16 +125,21 @@ default ones. It only uses the Bluetooth background mode, which a free personal 
 
 ## What is verified and what is not
 
-Run here (Linux, no Swift compiler):
+Run on Linux:
 
 - `python3 reference/test_protocol_ref.py`: 27 tests of the Python reference, which follows `Sources/Protocol` step by
   step. Nine of them replay `reference/page_trace.json`: about 3,500 control-law steps, 2,000 sending polls, 22
   calibrations, every packet the page can write, and the page's own `wz_codes.json`.
-- All Swift files go through a Swift grammar parser without syntax errors. That checks spelling, not types.
 
-Written but never compiled or run:
+Run by CI on a Mac (first run 2026-12-22, Xcode 16.4):
 
-- All Swift code, the XCTests, `project.yml` and the workflow. The first CI run may need small fixes.
+- The app compiles for iPhone with no errors and packages as an unsigned IPA.
+- The 27 Swift unit tests pass on an iPhone simulator. They cover `Sources/Protocol` only: packets, the code
+  encoder, the control law, the pitch filter and calibration, against the same vectors as the Python reference.
+
+Never run:
+
+- The screens, the Bluetooth link and the motion code have not run on a phone or a simulator.
 - The app has never talked to the bike.
 
 ## Open questions

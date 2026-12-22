@@ -35,3 +35,12 @@ Read README.md, then PREP-REPORT.md for the page-versus-app comparison and the l
 After changing `reference/protocol_ref.py` run `python3 reference/gen_vectors.py`. If the page changes, run
 `node reference/page_trace.mjs <wheelie-assist.html> <wz_codes.json>` and update the hash in the test. Keep
 `Sources/Protocol` and `reference/protocol_ref.py` the same, step by step.
+
+## 2026-12-22: first CI run
+- Repo isimplejai-create/super73-app (private) created by the owner; pushed. The arm64 macOS runner never picked the
+  job up (15 min, no minutes used), so the Mac jobs run on `macos-15-intel`.
+- Run 51153287962: reference tests pass, the app compiled with no errors on the first build (Xcode 16.4), unsigned IPA
+  packaged (362 KB), 27 Swift unit tests pass on the simulator.
+- Added the `release` job: each build is published as release "RX Ride build N" with `RX-Ride-build-N.ipa`
+  (artifact downloads are blocked from the cloud workspace, and a release gives the owner a plain .ipa link).
+- Next: the owner installs with AltStore and reports what the screens, the Bluetooth sign-in and the dashboard do.
