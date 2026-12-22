@@ -1,27 +1,37 @@
 # STATUS (resume here)
 
-Started 2026-12-19. Native iPhone app for the SUPER73 RX (display build 221122, protocol v1), r340 wheelie assist.
-Nothing pushed; no repo created (owner's OK needed first).
+Native iPhone app for the SUPER73 RX (display build 221122, protocol v1) with controller firmware r340.
+Updated 2026-12-22. Local git repository on `main`, no remote. Nothing pushed; the GitHub repository does not exist yet.
 
 ## Done
-- [x] Read sources: ble_protocol.md, bike_protocol.dart, flutter_blue_bike_transport.dart, control-test.html,
-      wheelie-assist.html, wheelie_design.md (r340 sections 4.x), r340 STATE.md
-- [x] Telemetry finding: v1 records = controller CAN ID + its data bytes at packet offset 2+i (0202/0203 doc samples
-      match the CAN builders in scratchpad r340map/v339.lst). Speed (0201) and battery (0200) are INFERRED, labelled
-      unverified in the UI.
-- [x] Python reference + vectors (reference): 26 tests pass. With SIM_DIR=<scratchpad>/wheelie340 the
-      ControlLaw/CodeEncoder/PitchFilter match wheelie_sim.Page340 exactly (app deviations top_snap/fast_fall off).
-- [x] Swift Protocol (Sources/Protocol) + XCTests (Tests/) reading the same vectors.json
-- [x] BLE (Sources/BLE/BikeLink.swift), Motion (Sources/Motion/WheelieController.swift), AppModel, Views, App entry
-- [x] project.yml (XcodeGen), Config/Info.plist, .github/workflows/build.yml, README.md
-- [x] Compile-review pass by reading (no toolchain here)
+- [x] App written: Bluetooth, ride screen, ride log, settings, wheelie assist.
+- [x] Wheelie assist brought in line with the shipped page `wheelie-assist.html` (sha256 cb50e826...). The control
+      law, level rule, code sender, filter and calibration are ports of the page's code. `reference/page_trace.json`
+      holds what the page's own code answers, and the Python and Swift tests replay it.
+- [x] ARM, the running assist and STOP never write the assist level. The assist buttons move one level per tap.
+- [x] Park-lock help in Settings. The app never sends the unlock or the 20 mph cap code.
+- [x] `tests/reference` renamed to `reference` (macOS sees `Tests` and `tests` as one folder). Info.plist keys live only
+      in `project.yml`.
+- [x] Workflow: Linux checks first, then the unsigned IPA, then the unit tests in their own job.
+- [x] `python3 reference/test_protocol_ref.py`: 27 tests pass.
+- [x] Read through for compile errors, and parsed with a Swift grammar. No compiler has seen the code.
 
-## Left / next
-- [ ] First CI run on GitHub (needs owner's OK to create a repo and push). Fix whatever the compiler reports.
-- [ ] On the bike: check battery % and speed decode against the display; check FAFA reports 340 on r340.
-- [ ] Stand tests from wheelie_design.md 5.3 (skip brake steps: no brake sensors).
+## The first CI run still has to prove
+- [ ] The Swift code compiles with Xcode 16 for iOS 16.
+- [ ] `xcodegen generate` accepts `project.yml`, and the test bundle contains both JSON files.
+- [ ] The Swift tests give the page's answers.
+- [ ] AltStore accepts and signs the IPA.
+
+## On the bike, before riding
+- [ ] The display leaves a field alone when it gets 0xFF (read from its code, never tried). Lights and assist buttons
+      show it first; ride-test step 6.2 shows it for the assist.
+- [ ] The display reports controller version 340 (record FAFA).
+- [ ] Battery % and speed match the bike's own screen.
+- [ ] Median write time in the mount. The app refuses ARM at 80 ms or more.
+- [ ] Part 6 of `r340-ride-tests.txt` on the stand, with the app in place of the page.
 
 ## How to resume
-Read README.md (verified vs not, open questions). Python: `python3 reference/test_protocol_ref.py`
-(regenerate vectors with `python3 reference/gen_vectors.py` after changing protocol_ref.py; keep the Swift
-twin in Sources/Protocol identical in operation order).
+Read README.md, then PREP-REPORT.md for the page-versus-app comparison and the likely compile problems.
+After changing `reference/protocol_ref.py` run `python3 reference/gen_vectors.py`. If the page changes, run
+`node reference/page_trace.mjs <wheelie-assist.html> <wz_codes.json>` and update the hash in the test. Keep
+`Sources/Protocol` and `reference/protocol_ref.py` the same, step by step.
