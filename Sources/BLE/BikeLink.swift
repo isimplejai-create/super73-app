@@ -51,6 +51,7 @@ enum LinkEvent {
     case firmwareRevision(String)
     case connectedDevice(id: UUID, name: String)
     case ackStats(medianMs: Double?, lastMs: Double)
+    case notice(String?)
     case log(String)
 }
 
@@ -64,8 +65,7 @@ final class BikeLink: NSObject {
 
     /// Main-queue event sink for the UI model. Set once before start().
     var onEvent: ((LinkEvent) -> Void)?
-    /// Link-queue hooks for the wheelie controller.
-    var onQueueRecord: ((TelemetryRecord) -> Void)?
+    /// Link-queue hook for the wheelie controller.
     var onQueueDisconnect: (() -> Void)?
 
     // State (queue-confined)
@@ -79,9 +79,10 @@ final class BikeLink: NSObject {
     private var authKey: [UInt8] = BikeProtocol.defaultKey
     private(set) var control = ControlState(light: false, assist: 0, mode: 1)
     private(set) var haveBikeState = false
-    /// Drive-mode byte for ordinary control writes: the bike's own value when it is 0 or 1, otherwise 0
-    /// (0 = "assist off from the phone" on r340: harmless when idle, and unlocks a stopped assist).
-    private(set) var restingMode = 1
+    /// Telemetry notifications are on, so a level changed on the display is seen at once.
+    private var telemetryOn = false
+    private var stepper = AssistStepper()
+    private var assistWritePending = false
     private var devices: [UUID: DiscoveredDisplay] = [:]
     private var scanStop: DispatchWorkItem?
     private var pollTimer: DispatchSourceTimer?
@@ -89,8 +90,10 @@ final class BikeLink: NSObject {
     private var versionKnown = false
     private(set) var firmwareRevision: String?
     private var protocolBlocked = false
-    /// Set by the wheelie controller while it owns the control channel.
-    var wheelieActive = false
+    /// True while the wheelie controller owns the control channel (armed or stopping).
+    private(set) var wheelieActive = false
+    /// Light change waiting for the next wheelie packet.
+    private var pendingLight: Bool?
     private var ackSamples: [Double] = []
 
     // GATT operation queue (one operation in flight at a time)
@@ -176,20 +179,35 @@ final class BikeLink: NSObject {
         }
     }
 
-    /// Ordinary control change from the UI. While the wheelie assist owns the channel only the light is
-    /// recorded (its next packet carries it); nothing else is written.
-    func setControl(light: Bool? = nil, assist: Int? = nil) {
+    /// Lights only: the level and the drive-mode byte are left alone. While the wheelie assist runs, its next
+    /// packet carries the change.
+    func setLight(_ on: Bool) {
         queue.async {
-            var s = self.control
-            if let l = light { s.light = l }
-            if self.wheelieActive {
-                self.control.light = s.light
-                self.emit(.control(self.control))
+            if self.wheelieActive { self.pendingLight = on } else { self.writeLight(on) }
+        }
+    }
+
+    /// One assist level up or down from the level the bike reports. Never more than one level per tap.
+    func stepAssist(up: Bool) {
+        queue.async {
+            guard !self.wheelieActive else { return }
+            guard self.isReady, self.haveBikeState, self.telemetryOn else {
+                self.emit(.notice("The bike's assist level has not been read yet."))
                 return
             }
-            if let a = assist { s.assist = a }
-            s.mode = self.restingMode
-            self.writeControl(s) { _, _ in }
+            guard !self.assistWritePending else { return }
+            switch self.stepper.step(from: self.control.assist, up: up, now: self.now()) {
+            case .ignore:
+                break
+            case let .refuse(why):
+                self.emit(.notice(why))
+            case let .send(level):
+                self.assistWritePending = true
+                self.writeControl(light: nil, assist: level, mode: nil) { [weak self] ok, _ in
+                    self?.assistWritePending = false
+                    self?.emit(.notice(ok ? nil : "The bike did not take the new assist level."))
+                }
+            }
         }
     }
 
@@ -204,22 +222,52 @@ final class BikeLink: NSObject {
     var isIdle: Bool { current == nil && ops.isEmpty }
     var medianAckMs: Double? { ackSamples.count >= 5 ? Stats.median(ackSamples) : nil }
 
-    /// Writes one 00D1 packet with response. done(ok, ackMs) runs on the queue.
-    func writeControl(_ s: ControlState, done: @escaping (Bool, Double) -> Void) {
-        guard isReady, let rx = chars[BikeUUID.rx] else { done(false, 0); return }
-        guard let packet = try? BikeProtocol.controlPacket(light: s.light, assist: s.assist, mode: s.mode) else {
+    /// The only write the wheelie assist makes: a code for the drive-mode byte (0 = off) and any waiting light
+    /// change. It takes no level on purpose. Arming, the running assist and STOP never change the assist level.
+    func writeWheelie(code: Int, done: @escaping (Bool, Double) -> Void) {
+        let light = pendingLight
+        pendingLight = nil
+        writeControl(light: light, assist: nil, mode: code) { [weak self] ok, ms in
+            if !ok, let self = self, self.pendingLight == nil { self.pendingLight = light }
+            done(ok, ms)
+        }
+    }
+
+    func beginWheelie() { wheelieActive = true }
+
+    func endWheelie() {
+        wheelieActive = false
+        if let on = pendingLight {
+            pendingLight = nil
+            if isReady { writeLight(on) }
+        }
+    }
+
+    private func writeLight(_ on: Bool) {
+        writeControl(light: on, assist: nil, mode: nil) { _, _ in }
+    }
+
+    /// Writes one 00D1 packet with response; nil fields are left alone. done(ok, ackMs) runs on the queue.
+    private func writeControl(light: Bool?, assist: Int?, mode: Int?, done: @escaping (Bool, Double) -> Void) {
+        guard isReady, let rx = chars[BikeUUID.rx],
+              let packet = try? BikeProtocol.controlPacket(light: light, assist: assist, mode: mode) else {
             done(false, 0)
             return
         }
-        let t0 = ProcessInfo.processInfo.systemUptime
+        let t0 = now()
         enqueue(Op(kind: .write, char: rx, data: Data(packet), enable: false, done: { [weak self] result in
             guard let self = self else { return }
-            let ms = (ProcessInfo.processInfo.systemUptime - t0) * 1000
+            let ms = (self.now() - t0) * 1000
             switch result {
             case .success:
                 self.recordAck(ms)
-                self.control = s
-                self.emit(.control(s))
+                if let v = light { self.control.light = v }
+                if let v = assist {
+                    self.control.assist = v
+                    self.stepper.note(level: v, now: self.now())
+                }
+                if let v = mode { self.control.mode = v }
+                if light != nil || assist != nil { self.emit(.control(self.control)) }
                 done(true, ms)
             case let .failure(e):
                 self.log("control write failed: \(e)")
@@ -227,9 +275,6 @@ final class BikeLink: NSObject {
             }
         }))
     }
-
-    /// Called by the wheelie controller when a session ends with "off" on the drive-mode byte.
-    func noteRestingMode(_ m: Int) { restingMode = m }
 
     // MARK: - Internals
 
@@ -294,12 +339,18 @@ final class BikeLink: NSObject {
         current = nil
         ops.removeAll()
         opTimeout?.cancel()
+        opTimeout = nil
+        chars.removeAll()   // first, so a failure handler cannot queue a new operation
         for op in pending { op.done(.failure(LinkError("disconnected"))) }
-        chars.removeAll()
         pollTimer?.cancel()
         pollTimer = nil
         lastLatched = nil
         haveBikeState = false
+        telemetryOn = false
+        assistWritePending = false
+        pendingLight = nil
+        stepper = AssistStepper()
+        ackSamples.removeAll()
         protocolBlocked = false
         versionKnown = false
     }
@@ -415,7 +466,12 @@ final class BikeLink: NSObject {
     private func signedIn() {
         if let tx = chars[BikeUUID.telemetry] {
             enqueue(Op(kind: .notify, char: tx, data: nil, enable: true, done: { [weak self] r in
-                if case let .failure(e) = r { self?.log("telemetry notifications failed: \(e)") }
+                switch r {
+                case .success:
+                    self?.telemetryOn = true
+                case let .failure(e):
+                    self?.log("telemetry notifications failed: \(e)")
+                }
             }))
         }
         setPhase(.ready)
@@ -423,6 +479,7 @@ final class BikeLink: NSObject {
         for id in [RecordID.state, RecordID.battery, RecordID.speed, RecordID.odometer, RecordID.range, RecordID.versions] {
             readHistory(id) { _ in }
         }
+        measureStep(remaining: 10)
         startPolling()
     }
 
@@ -441,10 +498,16 @@ final class BikeLink: NSObject {
         if pollCount % 5 == 0 { readHistory(RecordID.state) { _ in } }
         if pollCount % 15 == 0 { readHistory(RecordID.battery) { _ in } }
         if !versionKnown && pollCount % 5 == 2 { readHistory(RecordID.versions) { _ in } }
+        // Arming needs a median write time under 80 ms. Measure again while it is missing or too slow.
+        if pollCount % 5 == 3 && (medianAckMs ?? Double.infinity) >= Arming.maxMedianAckMs { measureStep(remaining: 10) }
     }
 
     private func measureStep(remaining: Int) {
         guard remaining > 0, phase.isReady, !wheelieActive else { return }
+        guard isIdle else {   // time a write on its own, not the wait behind other operations
+            queue.asyncAfter(deadline: .now() + 0.05) { [weak self] in self?.measureStep(remaining: remaining) }
+            return
+        }
         let t0 = now()
         write(BikeUUID.historySelector, BikeProtocol.selector(RecordID.display)) { [weak self] r in
             guard let self = self else { return }
@@ -452,7 +515,7 @@ final class BikeLink: NSObject {
                 self.recordAck((self.now() - t0) * 1000)
                 self.lastLatched = nil  // selector moved; the next history read needs its barrier check again
             }
-            self.queue.asyncAfter(deadline: .now() + 0.05) { self.measureStep(remaining: remaining - 1) }
+            self.queue.asyncAfter(deadline: .now() + 0.05) { [weak self] in self?.measureStep(remaining: remaining - 1) }
         }
     }
 
@@ -505,7 +568,7 @@ final class BikeLink: NSObject {
         switch rec {
         case let .state(assist, light, mode):
             control = ControlState(light: light, assist: assist, mode: mode)
-            restingMode = mode <= 1 ? mode : 0
+            stepper.note(level: assist, now: now())
             haveBikeState = true
             emit(.control(control))
         case let .versions(controller, _):
@@ -514,7 +577,6 @@ final class BikeLink: NSObject {
             break
         }
         emit(.record(rec, raw: bytes))
-        onQueueRecord?(rec)
     }
 }
 

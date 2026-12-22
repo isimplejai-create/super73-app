@@ -1,11 +1,11 @@
 #!/usr/bin/env python3
-"""Writes vectors.json next to this file from protocol_ref.py. The Swift tests (Tests/VectorTests.swift)
+"""Writes vectors.json next to this file from protocol_ref.py (packets, sign-in, records, units, energy, buttons).
+The wheelie logic is checked against page_trace.json instead, which holds the reference page's own answers. The Swift tests (Tests/VectorTests.swift)
 read the same file, so Swift and Python are checked against one set of numbers.
 
 Run:  python3 reference/gen_vectors.py
 """
 import json
-import math
 import os
 import random
 import sys
@@ -27,6 +27,9 @@ def control_vectors():
             for mode in (0, 1, 2, 7, 11):
                 good.append({"light": light, "assist": assist, "mode": mode,
                              "hex": hx(P.control_packet(light, assist, mode))})
+    for light, assist, mode in [(1, None, None), (0, None, None), (None, 0, None), (None, 3, None), (None, None, 0),
+                                (None, None, 5), (1, None, 6)]:
+        good.append({"light": light, "assist": assist, "mode": mode, "hex": hx(P.control_packet(light, assist, mode))})
     for light, assist, mode in [(0, 5, 0), (0, 255, 1), (1, 4, 12), (0, 0, 255), (0, -1, 0), (0, 0, -1)]:
         bad.append({"light": light, "assist": assist, "mode": mode})
     return good, bad
@@ -147,150 +150,25 @@ def energy_vector():
             "overall": e.overall_wh_per_mile(), "range": ranges}
 
 
-def rot(v, axis, deg):
-    """Rodrigues rotation of v about unit axis by deg."""
-    a = math.radians(deg)
-    k = P.normalized(axis)
-    c, s = math.cos(a), math.sin(a)
-    kx = P.cross(k, v)
-    kd = P.dot(k, v)
-    return tuple(v[i] * c + kx[i] * s + k[i] * kd * (1 - c) for i in range(3))
+def stepper_vector():
+    """Random taps on the assist buttons, with the bike's level following every accepted tap."""
+    rng = random.Random(17)
+    st, level, now, events = P.AssistStepper(), 0, 100.0, []
+    for _ in range(300):
+        now = round(now + rng.choice([0.05, 0.2, 0.2, 0.4, 1.0, 3.0]), 3)
+        if rng.random() < 0.05:
+            level = rng.randrange(5)                       # the rider uses the display
+            st.note(level, now)
+        up = rng.random() < 0.65
+        r = st.step(level, up, now)
+        events.append({"now": now, "level": level, "up": up, "result": str(r)})
+        if isinstance(r, int):
+            level = r
+            st.note(level, now)
+    return events
 
 
-def calibration_vectors():
-    out = []
-    mounts = [((0.0, -1.0, 0.0), (1.0, 0.0, 0.0)),        # portrait, upright
-              ((0.0, 0.0, -1.0), (0.0, 1.0, 0.0)),        # flat
-              ((-1.0, 0.0, 0.0), (0.0, 0.0, 1.0)),        # landscape
-              (P.normalized((0.3, -0.8, -0.5)), P.normalized((0.9, 0.1, 0.4)))]
-    for g0, ax in mounts:
-        ax = P.normalized(P.cross(P.cross(g0, ax), g0))   # make the pitch axis perpendicular to gravity
-        for lift, gyro_scale, noise in [(20.0, 1.0, (0, 0, 0)), (14.0, 1.0, (0.5, -0.3, 0.2)),
-                                         (8.0, 1.0, (0, 0, 0)), (20.0, 0.1, (0, 0, 0)),
-                                         (20.0, 1.0, (12.0, 9.0, -10.0))]:
-            # The device rotates by +lift about ax; gravity seen in the device frame turns by -lift.
-            g_lift = rot(g0, ax, -lift)
-            gyro = tuple(ax[i] * lift * gyro_scale + noise[i] for i in range(3))
-            axis, sign = P.learn_axis(g0, g_lift, gyro)
-            v = {"g0": list(g0), "gLift": list(g_lift), "gyro": list(gyro), "ok": axis is not None}
-            if axis is not None:
-                v["axis"] = list(axis)
-                v["sign"] = sign
-                v["reason"] = ""
-                probe = []
-                for ang in (-10.0, 0.0, 5.0, 15.0, 30.0):
-                    g = rot(g0, ax, -ang)
-                    probe.append({"g": list(g), "pitch": P.accel_pitch(g0, axis, g), "lean": P.lean_angle(axis, g)})
-                side = rot(g0, P.normalized(P.cross(ax, g0)), 60.0)
-                probe.append({"g": list(side), "pitch": P.accel_pitch(g0, axis, side), "lean": P.lean_angle(axis, side)})
-                v["probe"] = probe
-                w = tuple(ax[i] * 30.0 for i in range(3))
-                v["omega"] = list(w)
-                v["rate"] = P.pitch_rate(axis, sign, w)
-            else:
-                v["reason"] = sign
-            out.append(v)
-    return out
-
-
-def pitch_filter_vector():
-    rng = random.Random(5)
-    f = P.PitchFilter()
-    f.reset(1.0)
-    steps, pitch, rate = [], [], []
-    true = 0.0
-    for i in range(300):
-        dt = rng.choice([0.01, 0.01, 0.011, 0.009, 0.02, 0.0, 0.6])
-        r = 40.0 * math.sin(i * 0.05) + rng.uniform(-3, 3)
-        true += r * max(0.0, min(dt, 0.5))
-        acc = true + rng.uniform(-8, 8) + (15.0 if 100 < i < 150 else 0.0)   # acceleration error burst
-        steps.append({"dt": dt, "rate": r, "acc": acc})
-        f.update(dt, r, acc)
-        pitch.append(f.pitch)
-        rate.append(f.rate)
-    return {"start": 1.0, "steps": steps, "pitch": pitch, "rate": rate}
-
-
-def law_scenarios():
-    rng = random.Random(9)
-    scen = []
-
-    def run(settings, traj):
-        law = P.ControlLaw(limit=settings["limit"], band=settings["band"], look_up=settings["lookUp"],
-                           look_dn=settings["lookDown"], cmax=settings["cmax"])
-        levels, cs = [], []
-        for s in traj:
-            levels.append(law.step(s["t"], s["pitch"], s["rate"]))
-            cs.append(law.c)
-        return {"settings": settings, "steps": traj, "levels": levels, "c": cs}
-
-    def traj_pull(peak_rate, dur=3.0, noise=0.0):
-        t, th, w = 0.0, 0.0, peak_rate
-        out = []
-        while t < dur:
-            out.append({"t": round(t, 6), "pitch": th + rng.uniform(-noise, noise), "rate": w + rng.uniform(-noise, noise)})
-            w -= 90.0 * 0.05
-            th = max(0.0, th + w * 0.05)
-            if th == 0.0:
-                w = 0.0
-            t += 0.05
-        return out
-
-    def traj_over():
-        out, t = [], 0.0
-        for p in [0, 5, 10, 16, 22, 28, 30, 25, 18, 12, 7, 5, 4, 3, 3, 3, 3, 3, 3, 3, 3, 2, 0, 0, 0]:
-            out.append({"t": round(t, 6), "pitch": float(p), "rate": 0.0 if p in (3, 0) else 40.0})
-            t += 0.05
-        return out
-
-    def traj_hold():
-        out, t = [], 0.0
-        for i in range(80):
-            p = 10.0 + 6.0 * math.sin(i * 0.15)
-            out.append({"t": round(t, 6), "pitch": p, "rate": 6.0 * 0.15 / 0.05 * math.cos(i * 0.15)})
-            t += 0.05
-        return out
-
-    base = {"limit": 16.0, "band": 12.0, "lookUp": 0.30, "lookDown": 0.15, "cmax": 0.5}
-    scen.append(run(base, traj_pull(70.0)))
-    scen.append(run(base, traj_over()))
-    scen.append(run(base, traj_hold()))
-    for cmax in (0.62, 0.75, 0.88, 1.0):
-        s = dict(base, cmax=cmax, limit=22.0)
-        scen.append(run(s, traj_pull(90.0, noise=2.0)))
-        scen.append(run(s, traj_hold()))
-    scen.append(run({"limit": 26.0, "band": 8.0, "lookUp": 0.45, "lookDown": 0.05, "cmax": 1.0}, traj_pull(110.0, noise=4.0)))
-    return scen
-
-
-def encoder_vector():
-    rng = random.Random(13)
-    enc = P.CodeEncoder()
-    steps, codes = [], []
-    t, k = 0.0, 8
-    for i in range(400):
-        t += rng.choice([0.05, 0.05, 0.05, 0.1, 0.049, 0.051])
-        if rng.random() < 0.12:
-            k = rng.randrange(9)
-        steps.append({"t": round(t, 6), "k": k})
-        codes.append(enc.next(round(t, 6), k))
-    return {"steps": steps, "codes": codes}
-
-
-def safety_vector():
-    m = P.SafetyMonitor()
-    steps, results = [], []
-    seq = [(0.00, 0.00, 0, 0), (0.05, 0.04, 5, 3), (0.10, 0.05, 5, 3), (0.20, 0.05, 5, 3), (0.25, 0.24, 5, 55),
-           (0.45, 0.44, 5, 55), (0.66, 0.65, 5, 55), (0.70, 0.69, 5, 10), (0.75, 0.74, 61, 10),
-           (0.80, 0.79, -21, 10), (0.85, 0.84, 5, 10), (1.30, 0.84, 5, 10), (1.35, 1.34, 5, 51), (1.80, 1.79, 5, 51)]
-    for now, last, pitch, lean in seq:
-        r = m.evaluate(now, last, float(pitch), float(lean))
-        steps.append({"now": now, "lastMotion": last, "pitch": float(pitch), "lean": float(lean)})
-        results.append(r if isinstance(r, str) else r[0])
-    return {"steps": steps, "results": results}
-
-
-def main():
+def build():
     good, bad = control_vectors()
     units, mps, meters = unit_vectors()
     v = {
@@ -306,12 +184,13 @@ def main():
         "haversine": haversine_vectors(),
         "distance": distance_vector(),
         "energy": energy_vector(),
-        "calibration": calibration_vectors(),
-        "pitchFilter": pitch_filter_vector(),
-        "controlLaw": law_scenarios(),
-        "encoder": encoder_vector(),
-        "safety": safety_vector(),
+        "assistSteps": stepper_vector(),
     }
+    return v
+
+
+def main():
+    v = build()
     path = os.path.join(HERE, "vectors.json")
     with open(path, "w") as f:
         json.dump(v, f, indent=1, sort_keys=True)

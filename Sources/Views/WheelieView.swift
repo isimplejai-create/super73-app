@@ -20,24 +20,22 @@ struct WheelieView: View {
     }
 }
 
-/// Shown until the rider confirms the controller runs r340. Codes mean something else on older firmware.
+/// Shown until the rider confirms the controller runs r340. The codes mean something else on older firmware.
 struct R340GateView: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("+4 wheelie assist requires controller firmware r340")
+                Text("The wheelie assist needs controller firmware r340")
                     .font(.title2.weight(.bold))
-                Text("This screen sends the r340 level codes on the drive-mode byte. On r339 or older firmware the same bytes mean different things (on r339, some of them remove the limit). Do not continue unless r340 is flashed.")
-                Text("What it does: it only limits +4 power as the front rises toward your limit angle. It cannot push the front down; the motor cannot brake the wheel.")
-                Text("This bike has no brake sensors, so a brake lever does not switch the assist off. Your ways out are: close the throttle, tap STOP, or lock the phone. If the phone, Bluetooth or the display stops, r340 fades the power out by itself within about half a second.")
-                    .foregroundColor(Palette.warn)
-                Text("First ride: limit 16 degrees, max power 50 %, open space, gear on. Raise one setting at a time.")
+                Text("On older firmware the same codes give the wrong power. Continue only if r340 is on your controller.")
+                Text("The assist cuts +4 power as the front wheel comes up. It cannot push the front down. The rear brake is your backup: cover it on every lift.")
+                Text("First ride: limit 10°, max power 50 %, open space, gear on. Raise one setting at a time.")
                 Button {
                     model.settings.acknowledgedR340 = true
                 } label: {
-                    Text("r340 is flashed on my controller").frame(maxWidth: .infinity, minHeight: 50)
+                    Text("r340 is on my controller").frame(maxWidth: .infinity, minHeight: 50)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Palette.warn)
@@ -52,18 +50,20 @@ struct WheelieMainView: View {
     @State private var logURL: URL? = nil
 
     private var snap: WheelieSnapshot { model.wheelieSnap }
-    private var s: WheelieSettings { model.settings.wheelie }
+    private var settings: WheelieSettings { model.settings.wheelie }
     private var active: Bool { snap.mode.isActive }
 
     var body: some View {
         ScrollView {
             VStack(spacing: 12) {
                 statusRow
-                gauge
+                warningCard
+                gaugeCard
+                checksCard
                 calibrationCard
-                lightsCard
                 settingsCard
                 versionCard
+                lightsCard
                 logCard
             }
             .padding(.horizontal, 16)
@@ -78,7 +78,7 @@ struct WheelieMainView: View {
             model.link.measureLink()
         }
         .onDisappear {
-            model.wheelie.stopMotion()
+            model.wheelie.leaveScreen()
             model.wheelie.setScreenAwake(false)
             UIApplication.shared.isIdleTimerDisabled = false
         }
@@ -86,20 +86,22 @@ struct WheelieMainView: View {
 
     // MARK: Status
 
-    private var versionText: (String, Color) {
+    private var versionPill: StatusPill {
         switch model.versionStatus {
-        case .some(.r340): return ("r340", Palette.ok)
-        case let .some(.other(n)): return ("r\(n): refused", Palette.danger)
+        case .some(.r340):
+            return StatusPill(text: "firmware r340", color: Palette.ok)
+        case let .some(.other(n)):
+            return StatusPill(text: "firmware r\(n), needs r340", color: Palette.danger)
         case .some(.unknown), .none:
-            return (model.settings.allowUnreadableVersion ? "version unread (allowed)" : "version unread", Palette.warn)
+            return StatusPill(text: model.allowUnreadableVersion ? "firmware r340 (you confirmed)" : "firmware not read",
+                              color: Palette.warn)
         }
     }
 
     private var modeColor: Color {
         switch snap.mode {
-        case .armed: return Palette.danger
-        case .holdZero, .linkLost: return Palette.warn
-        case .stopping: return Palette.warn
+        case .armed: return Palette.ok
+        case .faulted, .stopping, .linkLost: return Palette.warn
         case .idle: return .gray
         }
     }
@@ -107,57 +109,101 @@ struct WheelieMainView: View {
     private var statusRow: some View {
         ScrollView(.horizontal, showsIndicators: false) {
             HStack(spacing: 8) {
+                StatusPill(text: snap.mode.label, color: modeColor)
                 StatusPill(text: model.phase.label, color: model.phase.color)
-                StatusPill(text: versionText.0, color: versionText.1)
+                versionPill
                 StatusPill(text: snap.calibrationDate == nil ? "not calibrated" : "calibrated",
                            color: snap.calibrationDate == nil ? Palette.warn : Palette.ok)
-                StatusPill(text: snap.mode.label, color: modeColor)
+            }
+        }
+    }
+
+    private var warningCard: some View {
+        Card {
+            Text("This only cuts +4 power. It cannot push the front down. The rear brake is your backup: cover it on every lift.")
+                .font(.callout.weight(.semibold))
+            Text("Never tap ARM with the throttle open or while pedalling. Until the throttle has been closed for a moment, +4 is not limited.")
+                .font(.footnote)
+            Text("ARM does not change the level. Put the bike at +4 on its display yourself. The assist limits +4 only.")
+                .font(.footnote)
+            Text("If the app stops or loses the bike after the limit has started, +4 gives no throttle power until you reconnect and tap STOP, or turn the bike off and on. Levels 0 to +3 are unaffected.")
+                .font(.footnote)
+            Text("Stay on this screen. Leaving it, or locking the phone, sends STOP.")
+                .font(.footnote)
+            if let level = model.currentAssist, level != 4 {
+                Text("The bike is at \(assistLabel(level)) now, not +4.")
+                    .font(.footnote.weight(.semibold)).foregroundColor(Palette.warn)
             }
         }
     }
 
     // MARK: Gauge
 
-    private var gauge: some View {
+    private var angleText: String {
+        snap.calibrationDate == nil ? "--" : String(format: "%+.0f°", snap.pitch)
+    }
+
+    /// While armed this is the limit the app asks for, never the power as a fact: the app cannot see whether the
+    /// throttle has been closed since ARM.
+    private var levelText: String {
+        guard let k = snap.level, (0...8).contains(k) else {
+            return snap.mode.isArmed ? "close the throttle" : "calibrate first"
+        }
+        let percent = WheelieSettings.percent[k]
+        return snap.mode.isArmed ? "limit \(percent) % after a closed throttle" : "preview: \(percent) % power"
+    }
+
+    private var sensorText: String {
+        let motion = String(format: "motion %.0f Hz", snap.motionHz)
+        let write = snap.medianAckMs.map { String(format: "write time %.0f ms", $0) } ?? "write time not measured"
+        return motion + ", " + write
+    }
+
+    private var gaugeCard: some View {
         Card {
             HStack(alignment: .firstTextBaseline) {
-                Text(snap.calibrationDate == nil ? "--" : String(format: "%+.0f°", snap.pitch))
+                Text(angleText)
                     .font(.system(size: 56, weight: .bold, design: .rounded)).monospacedDigit()
                 Spacer()
-                VStack(alignment: .trailing) {
-                    Text("\(Int((snap.power * 100).rounded())) %").font(.title2.weight(.semibold)).monospacedDigit()
-                    Text(active ? "power allowed" : "preview").font(.caption).foregroundColor(.secondary)
-                }
+                Text(levelText)
+                    .font(.callout.weight(.semibold)).multilineTextAlignment(.trailing)
             }
-            PitchBar(pitch: snap.pitch, limit: s.limitDeg, band: s.bandDeg)
+            PitchBar(pitch: snap.pitch, limit: Double(settings.limitDeg), band: ControlLaw.band)
                 .frame(height: 22)
             HStack(spacing: 4) {
                 ForEach(0...8, id: \.self) { k in
                     RoundedRectangle(cornerRadius: 4)
-                        .fill(k <= snap.level && snap.level > 0 ? Palette.ok : Color(white: 0.2))
+                        .fill(k == snap.level ? Palette.accent : Color(white: k > settings.maxEighths ? 0.12 : 0.24))
                         .frame(height: 16)
                 }
             }
-            Text(String(format: "rate %+.0f°/s · lean %.0f° · motion %.0f Hz · link %@", snap.rate, snap.lean, snap.motionHz,
-                        snap.medianAckMs.map { String(format: "%.0f ms", $0) } ?? "not measured"))
-                .font(.caption).foregroundColor(.secondary)
-            if let r = snap.lastStop {
-                Text("Last stop: \(r)").font(.caption).foregroundColor(Palette.warn)
+            Text(sensorText).font(.caption).foregroundColor(.secondary)
+        }
+    }
+
+    // MARK: Checks and calibration
+
+    @ViewBuilder private var checksCard: some View {
+        if !active {
+            Card {
+                Text("Ready to arm?").font(.headline)
+                if snap.blockers.isEmpty {
+                    Text("Yes. Close the throttle and stop pedalling before you tap ARM.").font(.callout)
+                } else {
+                    ForEach(snap.blockers, id: \.self) { reason in
+                        Text(reason).font(.callout).foregroundColor(Palette.warn)
+                    }
+                }
             }
         }
     }
 
-    // MARK: Calibration
-
     private var calibrationCard: some View {
         Card {
-            Text("Mount calibration").font(.headline)
-            Text("With the phone in its mount: tap Calibrate with the bike level and still, then lift the front wheel about a hand's height and hold it until it says done. Do it again whenever the phone is remounted.")
+            Text("Calibration").font(.headline)
+            Text("Calibrate every ride, with the phone already in its mount and both wheels on the ground. Tap Calibrate and hold still. When asked, lift the front wheel about a hand's height and hold it there. Then set it down: the angle should read about 0, and go up when the front goes up.")
                 .font(.footnote).foregroundColor(.secondary)
-            if let m = snap.calibrationStep { Text(m).font(.callout) }
-            if let d = snap.calibrationDate {
-                Text("Calibrated \(d.formatted(date: .abbreviated, time: .shortened))").font(.caption).foregroundColor(.secondary)
-            }
+            if let m = snap.calibrationStep { Text(m).font(.callout.weight(.semibold)) }
             Button { model.wheelie.beginCalibration() } label: {
                 Text("Calibrate").frame(maxWidth: .infinity, minHeight: 44)
             }
@@ -179,45 +225,45 @@ struct WheelieMainView: View {
 
     private var settingsCard: some View {
         Card {
-            Text("Rider settings").font(.headline)
-            Stepper(value: Binding(get: { s.limitDeg }, set: { model.settings.wheelie.limitDeg = $0 }),
+            Text("Limit").font(.headline)
+            Stepper(value: Binding(get: { settings.limitDeg }, set: { model.settings.wheelie.limitDeg = $0 }),
                     in: WheelieSettings.limitRange, step: WheelieSettings.limitStep) {
-                VStack(alignment: .leading) {
-                    Text("Limit angle: \(Int(s.limitDeg))°")
-                    Text("No power at and above it; the fade starts \(Int(s.bandDeg))° below.").font(.caption).foregroundColor(.secondary)
+                Text("Limit angle: \(settings.limitDeg)°")
+            }
+            Text("No +4 power at this angle or above. Power starts to fade 12° below it.")
+                .font(.caption).foregroundColor(.secondary)
+            Picker("Max power", selection: Binding(get: { settings.maxEighths }, set: { model.settings.wheelie.maxEighths = $0 })) {
+                ForEach(WheelieSettings.maxChoices, id: \.self) { k in
+                    Text("\(WheelieSettings.percent[k]) %").tag(k)
                 }
             }
-            if s.limitDeg > 24 {
-                Text("Keep the limit at least 10° under your balance point (estimated about 35°).")
-                    .font(.caption).foregroundColor(Palette.warn)
-            }
-            Picker("Max power", selection: Binding(get: { s.maxPowerPct }, set: { model.settings.wheelie.maxPowerPct = $0 })) {
-                ForEach(WheelieSettings.maxPowerChoices, id: \.self) { Text("\($0) %").tag($0) }
-            }
             .pickerStyle(.segmented)
-            Text("Max power: the most +4 power the assist hands out.").font(.caption).foregroundColor(.secondary)
+            Text("Max power: the most +4 power the assist allows. On level ground these settings give \(ControlLaw.groundPercent(settings)) %.")
+                .font(.caption).foregroundColor(.secondary)
+            Text("From computer tests: at 130 lb, a 10° limit at 50 % cleared every lift up to 90 degrees per second, but at 90 the front comes down hard. Lifts of 100 degrees per second or more go over at any setting.")
+                .font(.caption).foregroundColor(.secondary)
         }
         .disabled(active)
         .opacity(active ? 0.5 : 1)
     }
 
-    private var versionCard: some View {
-        Card {
-            Text("Controller version").font(.headline)
-            if let raw = model.controllerVersionRaw {
-                Text(String(format: "Display reports 0x%08X", raw)).font(.footnote.monospaced())
-            } else {
-                Text("The display has not reported a controller version (record FAFA).").font(.footnote)
-            }
-            switch model.versionStatus {
-            case let .some(.other(n)):
-                Text("This reads as r\(n). Arming is refused: the r340 codes would mean something else.")
+    @ViewBuilder private var versionCard: some View {
+        switch model.versionStatus {
+        case .some(.r340):
+            EmptyView()
+        case let .some(.other(n)):
+            Card {
+                Text("Controller firmware").font(.headline)
+                Text("The assist needs controller firmware 340. The bike reports \(n).")
                     .font(.footnote).foregroundColor(Palette.danger)
-            case .some(.unknown), .none:
-                Text("Arming needs a readable 340, or the 'allow unreadable version' switch in Settings.")
-                    .font(.footnote).foregroundColor(.secondary)
-            case .some(.r340):
-                Text("r340 confirmed.").font(.footnote).foregroundColor(Palette.ok)
+            }
+        case .some(.unknown), .none:
+            Card {
+                Text("Controller firmware").font(.headline)
+                Text("The controller version has not been read. Continue only if you flashed r340 yourself. On older firmware these settings give the wrong power.")
+                    .font(.footnote)
+                Toggle("Allow ARM for this connection", isOn: $model.allowUnreadableVersion)
+                    .disabled(!model.phase.isReady || active)
             }
         }
     }
@@ -225,67 +271,77 @@ struct WheelieMainView: View {
     private var logCard: some View {
         Card {
             Text("Assist log").font(.headline)
-            Text("Sent \(snap.sent) packets, \(snap.failed) failed. The log holds pitch, rate, level, code and write times.")
+            Text("\(snap.sent) writes sent, \(snap.failed) failed. The log holds the angle, rate, level, code and write time.")
                 .font(.footnote).foregroundColor(.secondary)
             HStack {
-                Button("Prepare log") { model.wheelie.exportLog { logURL = $0 } }.buttonStyle(.bordered)
-                if let u = logURL {
-                    ShareLink(item: u) { Label("Share CSV", systemImage: "square.and.arrow.up") }
+                Button("Prepare log") { model.wheelie.exportLog { logURL = $0 } }
+                    .buttonStyle(.bordered)
+                if let url = logURL {
+                    ShareLink(item: url) { Label("Share log", systemImage: "square.and.arrow.up") }
                 }
             }
+            .disabled(active)   // a share sheet would cover STOP
         }
     }
 
-    // MARK: Bottom bar: ARM / STOP
+    // MARK: Bottom bar: ARM and STOP, always on screen
 
-    @ViewBuilder private var bottomBar: some View {
+    private var bottomBar: some View {
         VStack(spacing: 8) {
-            if active {
-                Button {
-                    model.wheelie.stop("STOP tapped")
-                } label: {
-                    Text("STOP")
-                        .font(.system(size: 44, weight: .heavy))
-                        .frame(maxWidth: .infinity, minHeight: 130)
-                }
-                .buttonStyle(.plain)
-                .background(RoundedRectangle(cornerRadius: 18).fill(Palette.danger))
-                .foregroundColor(.white)
-                .accessibilityLabel("Stop wheelie assist")
-                Text("Armed on +4. Power engages after the throttle has been closed for a moment.")
-                    .font(.caption).foregroundColor(.secondary)
-            } else {
-                if !snap.blockers.isEmpty {
-                    VStack(alignment: .leading, spacing: 2) {
-                        ForEach(snap.blockers, id: \.self) { b in
-                            Text("• " + b).font(.caption).foregroundColor(Palette.warn)
-                        }
-                    }
+            if snap.mode.isArmed {
+                Text("ARMED: close the throttle for a moment. Until then +4 is not limited.")
+                    .font(.headline)
+                    .foregroundColor(.black)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                Button {
-                    model.wheelie.arm()
-                } label: {
-                    Text(armTitle)
-                        .font(.title2.weight(.bold))
-                        .frame(maxWidth: .infinity, minHeight: 64)
-                }
-                .buttonStyle(.plain)
-                .background(RoundedRectangle(cornerRadius: 16).fill(snap.blockers.isEmpty ? Palette.accent : Color(white: 0.2)))
-                .foregroundColor(snap.blockers.isEmpty ? .black : .secondary)
-                .disabled(!snap.blockers.isEmpty)
+                    .padding(12)
+                    .background(RoundedRectangle(cornerRadius: 12).fill(Palette.warn))
             }
+            if let m = snap.message {
+                Text(m)
+                    .font(.footnote)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            if !active { armButton }
+            stopButton
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .background(.ultraThinMaterial)
     }
 
-    private var armTitle: String {
-        switch snap.mode {
-        case .holdZero, .linkLost: return "ARM again"
-        default: return "ARM (sets +4)"
+    private var armButton: some View {
+        let ready = snap.blockers.isEmpty
+        return Button {
+            model.wheelie.arm()
+        } label: {
+            Text("ARM")
+                .font(.title2.weight(.bold))
+                .frame(maxWidth: .infinity, minHeight: 52)
+                .contentShape(Rectangle())
         }
+        .buttonStyle(.plain)
+        .background(RoundedRectangle(cornerRadius: 16).fill(ready ? Palette.accent : Color(white: 0.2)))
+        .foregroundColor(ready ? .black : .secondary)
+        .disabled(!ready)
+    }
+
+    private var stopButton: some View {
+        Button {
+            model.wheelie.stop()
+        } label: {
+            Text("STOP")
+                .font(.system(size: active ? 44 : 24, weight: .heavy))
+                .frame(maxWidth: .infinity, minHeight: active ? 120 : 52)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background(RoundedRectangle(cornerRadius: 18).fill(Palette.danger))
+        .foregroundColor(.white)
+        .disabled(!(snap.canStop || active))
+        .opacity(snap.canStop || active ? 1 : 0.4)
+        .accessibilityLabel("Stop the wheelie assist")
     }
 }
 

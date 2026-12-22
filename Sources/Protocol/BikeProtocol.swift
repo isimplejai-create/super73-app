@@ -80,12 +80,26 @@ enum BikeProtocol {
     static let marker: UInt8 = 1
     static let defaultKey = [UInt8](repeating: 0xFF, count: 20)
 
-    /// 00D1 control command. Always 10 bytes with every field valid (never 0xFF fillers).
-    /// The app writes it with response; both rules come from the proven control-test page.
-    static func controlPacket(light: Bool, assist: Int, mode: Int) throws -> [UInt8] {
-        guard (0...4).contains(assist) else { throw ProtocolError.outOfRange("assist") }
-        guard (0...11).contains(mode) else { throw ProtocolError.outOfRange("mode") }
-        return [0x00, 0xD1, light ? 1 : 0, UInt8(assist), UInt8(mode), marker, 0, 0, 0, 0]
+    /// A field set to this value is left as it is by the display.
+    static let leaveAlone: UInt8 = 0xFF
+
+    /// 00D1 control command, always 10 bytes, written with response. nil leaves that field alone (0xFF): the
+    /// display checks each field on its own and skips one that is out of range (read from the display's code,
+    /// not yet tried on the bike).
+    static func controlPacket(light: Bool?, assist: Int?, mode: Int?) throws -> [UInt8] {
+        var lightByte = leaveAlone
+        var assistByte = leaveAlone
+        var modeByte = leaveAlone
+        if let on = light { lightByte = on ? 1 : 0 }
+        if let level = assist {
+            guard (0...4).contains(level) else { throw ProtocolError.outOfRange("assist") }
+            assistByte = UInt8(level)
+        }
+        if let code = mode {
+            guard (0...11).contains(code) else { throw ProtocolError.outOfRange("mode") }
+            modeByte = UInt8(code)
+        }
+        return [0x00, 0xD1, lightByte, assistByte, modeByte, marker, 0, 0, 0, 0]
     }
 
     /// SHA-1(challenge || key), written to 0x2557.
@@ -168,19 +182,11 @@ enum BikeProtocol {
         }
     }
 
-    /// The exact v1 encoding of the controller version in FAFA is not established, so several plausible
-    /// readings are tried. Any reading of 340 is r340; a reading in 300...399 is another build.
+    /// FAFA bytes 2...5, big-endian, read the same way as the reference page: exactly 340 is r340; another
+    /// value in 300...399 is another build; anything else counts as not readable.
     static func controllerVersionStatus(_ v: UInt32) -> ControllerVersionStatus {
-        let low = v & 0xFFFF
-        let candidates: [UInt32] = [
-            v,
-            low,
-            (v >> 16) & 0xFFFF,
-            v.byteSwapped,
-            UInt32(UInt16(truncatingIfNeeded: low).byteSwapped),
-        ]
-        if candidates.contains(340) { return .r340 }
-        for c in candidates where (300...399).contains(c) { return .other(Int(c)) }
+        if v == 340 { return .r340 }
+        if (300...399).contains(v) { return .other(Int(v)) }
         return .unknown(v)
     }
 
@@ -200,5 +206,40 @@ enum BikeProtocol {
             index = next
         }
         return out
+    }
+}
+
+// MARK: - Assist buttons
+
+enum AssistStep: Equatable {
+    case send(Int)
+    case ignore
+    case refuse(String)
+}
+
+/// Rules for the assist buttons on the ride screen: one level per tap, writes at least 100 ms apart, and no step
+/// to +4 within 5 s of level 0. From level 0 or +1 straight to +4 with the throttle open gives full power at once,
+/// and at a standstill 0 to +4 within 4 s locks the bike, so the app does neither.
+struct AssistStepper {
+    static let minGap = 0.1
+    static let lockGuard = 5.0
+    private var lastSend: Double? = nil
+    private var lastAtZero: Double? = nil
+
+    /// Call for every level the bike reports.
+    mutating func note(level: Int, now: Double) {
+        if level == 0 { lastAtZero = now }
+    }
+
+    mutating func step(from current: Int, up: Bool, now: Double) -> AssistStep {
+        note(level: current, now: now)
+        let target = up ? current + 1 : current - 1
+        guard (0...4).contains(current), (0...4).contains(target) else { return .ignore }
+        if let t = lastSend, now - t < Self.minGap { return .ignore }
+        if target == 4, let z = lastAtZero, now - z < Self.lockGuard {
+            return .refuse("Wait a few seconds before +4. Going from 0 to +4 within 4 seconds at a stop locks the bike.")
+        }
+        lastSend = now
+        return .send(target)
     }
 }

@@ -6,8 +6,8 @@ gen_vectors.py writes vectors.json from these functions; the Swift XCTests read 
 two implementations are checked against one set of numbers.
 
 Sources of truth:
-  docs/ble_protocol.md (protocol v1, display build 221122), control-test.html (proven 00D1 shape),
-  wheelie_design.md section 4 (r340 encoding and page control law), wheelie_sim.py class Page340.
+  docs/ble_protocol.md (protocol v1, display build 221122) and the r340 page wheelie-assist.html. page_trace.json
+  holds the page's own answers (written by page_trace.mjs); test_protocol_ref.py replays them here.
 """
 import hashlib
 import math
@@ -22,15 +22,18 @@ def full_uuid(short):
 MARKER = 1                       # byte 5: "app config sent this power cycle" (SuperDuper)
 DEFAULT_KEY = bytes([0xFF] * 20)
 
+LEAVE_ALONE = 0xFF               # the display skips a field with this value
+
 def control_packet(light, assist, mode):
-    """00D1, protocol v1. Always all fields valid; written with response by the app."""
-    if light not in (0, 1, False, True):
+    """00D1, protocol v1, written with response. None leaves that field alone (0xFF)."""
+    if light not in (None, 0, 1, False, True):
         raise ValueError("light")
-    if not (0 <= assist <= 4):
+    if assist is not None and not (0 <= assist <= 4):
         raise ValueError("assist")
-    if not (0 <= mode <= 11):
+    if mode is not None and not (0 <= mode <= 11):
         raise ValueError("mode")
-    return bytes([0x00, 0xD1, 1 if light else 0, assist, mode, MARKER, 0, 0, 0, 0])
+    return bytes([0x00, 0xD1, LEAVE_ALONE if light is None else (1 if light else 0),
+                  LEAVE_ALONE if assist is None else assist, LEAVE_ALONE if mode is None else mode, MARKER, 0, 0, 0, 0])
 
 def auth_response(challenge, key):
     if len(challenge) != 20 or len(key) != 20:
@@ -104,17 +107,36 @@ def decode_record(p):
     return {"kind": "unknown", "id": rid}
 
 def controller_version_status(v):
-    """('r340', 340) | ('other', n) | ('unknown', v). The exact v1 encoding of FAFA is not established,
-    so several plausible readings of the 32-bit value are tried; any reading of 340 counts as r340."""
-    cands = [v & 0xFFFFFFFF, v & 0xFFFF, (v >> 16) & 0xFFFF,
-             int.from_bytes((v & 0xFFFFFFFF).to_bytes(4, "big"), "little"),
-             int.from_bytes((v & 0xFFFF).to_bytes(2, "big"), "little")]
-    if 340 in cands:
+    """('r340', 340) | ('other', n) | ('unknown', v). FAFA bytes 2..5 big-endian, as the reference page reads it."""
+    if v == 340:
         return ("r340", 340)
-    for c in cands:
-        if 300 <= c <= 399:
-            return ("other", c)
+    if 300 <= v <= 399:
+        return ("other", v)
     return ("unknown", v)
+
+class AssistStepper:
+    """The ride screen's assist buttons: one level per tap, writes at least 100 ms apart, no step to +4 within 5 s
+    of level 0 (at a standstill 0 to +4 within 4 s is the lock gesture)."""
+    MIN_GAP = 0.1
+    LOCK_GUARD = 5.0
+    def __init__(self):
+        self.last_send = None
+        self.last_at_zero = None
+    def note(self, level, now):
+        if level == 0:
+            self.last_at_zero = now
+    def step(self, current, up, now):
+        """The level to send, "ignore" or "refuse"."""
+        self.note(current, now)
+        target = current + 1 if up else current - 1
+        if not (0 <= current <= 4 and 0 <= target <= 4):
+            return "ignore"
+        if self.last_send is not None and now - self.last_send < self.MIN_GAP:
+            return "ignore"
+        if target == 4 and self.last_at_zero is not None and now - self.last_at_zero < self.LOCK_GUARD:
+            return "refuse"
+        self.last_send = now
+        return target
 
 # ---------------------------------------------------------------------------------------------------
 # Units and distance
@@ -218,29 +240,14 @@ def normalized(a):
     n = length(a)
     return (a[0] / n, a[1] / n, a[2] / n) if n > 0 else (0.0, 0.0, 0.0)
 
-CAL_MIN_TILT = 12.0       # degrees the front must be lifted in step 2
-CAL_MIN_GYRO = 4.0        # degrees the gyro must have seen about the axis
+LIFT_TILT = 12.0          # degrees the front must be up before the lift is judged
+CAL_MIN_TILT = 6.0
+CAL_MIN_GYRO = 6.0        # degrees the gyro must have turned
 CAL_MAX_AXIS_ERR = 20.0   # gravity axis and gyro axis must agree within this
-
-def learn_axis(g0, g_lift, gyro_int):
-    """g0: gravity direction with the bike level; g_lift: with the front lifted; gyro_int: integrated
-    gyro vector (deg) over the lift. Returns (axis, sign) or (None, reason)."""
-    a, b = normalized(g0), normalized(g_lift)
-    tilt = math.acos(max(-1.0, min(1.0, dot(a, b)))) * DEG
-    if tilt < CAL_MIN_TILT:
-        return (None, "tilt")
-    axis = normalized(cross(a, b))
-    about = dot(gyro_int, axis)
-    if abs(about) < CAL_MIN_GYRO:
-        return (None, "gyro")
-    gdir = normalized(gyro_int)
-    err = math.acos(max(-1.0, min(1.0, abs(dot(gdir, axis))))) * DEG
-    if err > CAL_MAX_AXIS_ERR:
-        return (None, "axis")
-    return (axis, 1.0 if about > 0 else -1.0)
+CAL_SCALE = (0.5, 2.0)    # gyro angle / tilt angle of the lift
 
 def accel_pitch(g0, axis, g):
-    """Front-up angle of measured gravity g relative to level g0, about the learned axis (degrees)."""
+    """Front-up angle of measured acceleration g relative to level g0, about the learned axis (degrees)."""
     a, n = normalized(g0), normalized(g)
     return math.atan2(dot(cross(a, n), axis), dot(a, n)) * DEG
 
@@ -248,155 +255,184 @@ def pitch_rate(axis, sign, omega_deg):
     return sign * dot(omega_deg, axis)
 
 def lean_angle(axis, g):
-    n = normalized(g)
-    return math.asin(max(0.0, min(1.0, abs(dot(n, axis))))) * DEG
+    return math.asin(max(0.0, min(1.0, abs(dot(normalized(g), axis))))) * DEG
+
+def calibrate(g0, g1, gyro, samples):
+    """g0/g1: gravity at rest and with the front up; gyro: integrated deg over the lift; samples: [(acc, omega, dt)].
+    Returns (calibration dict, None) or (None, reason)."""
+    a, b = normalized(g0), normalized(g1)
+    if math.acos(max(-1.0, min(1.0, dot(a, b)))) * DEG < CAL_MIN_TILT:
+        return None, "tilt"
+    axis = normalized(cross(a, b))
+    turned = length(gyro)
+    if turned < CAL_MIN_GYRO:
+        return None, "gyro"
+    about = dot(gyro, axis)
+    err = math.acos(max(0.0, min(1.0, abs(about / turned)))) * DEG
+    if err > CAL_MAX_AXIS_ERR:
+        return None, "axis"
+    sign = 1.0 if about >= 0 else -1.0
+    lift = accel_pitch(a, axis, b)
+    if not (CAL_SCALE[0] <= abs(about) / lift <= CAL_SCALE[1]):
+        return None, "scale"
+    f = PitchFilter()
+    for acc, omega, dt in samples:
+        f.update(dt, pitch_rate(axis, sign, omega), accel_pitch(a, axis, acc))
+    if samples and not f.pitch > 0:
+        return None, "negative"
+    return {"axis": axis, "sign": sign, "lift": lift, "axisErr": err, "pitch": f.pitch if samples else lift}, None
 
 # ---------------------------------------------------------------------------------------------------
-# r340 page: pitch filter, control law, code encoder (wheelie_design.md 4.1 and 4.3; Page340)
+# Port of wheelie-assist.html (r340): pitch filter, level rule, control law, code sender. Times in ms.
 
 class PitchFilter:
-    def __init__(self, tau_rate=0.05, trim_tau=1.0, trim_max=1.5):
-        self.tau_rate, self.trim_tau, self.trim_max = tau_rate, trim_tau, trim_max
+    TAU_RATE, TRIM_TAU, TRIM_MAX = 0.05, 1.0, 1.5
+    def __init__(self):
         self.pitch = 0.0
         self.rate = 0.0
     def reset(self, pitch):
         self.pitch = pitch
         self.rate = 0.0
     def update(self, dt, raw_rate, acc_angle):
-        if dt <= 0 or dt > 0.5:
+        if not 0 < dt < 0.5:
             return
-        a = dt / (self.tau_rate + dt)
-        self.rate += a * (raw_rate - self.rate)                 # 50 ms low-pass for the control law
-        trim = (acc_angle - self.pitch) / self.trim_tau
-        trim = max(-self.trim_max, min(self.trim_max, trim))    # accelerometer moves the angle <= 1.5 deg/s
-        self.pitch += (raw_rate + trim) * dt                    # gyro-led
+        self.rate += dt / (self.TAU_RATE + dt) * (raw_rate - self.rate)
+        trim = max(-self.TRIM_MAX, min(self.TRIM_MAX, (acc_angle - self.pitch) / self.TRIM_TAU))
+        self.pitch += (raw_rate + trim) * dt
+
+PERCENT = [0, 12, 25, 38, 50, 62, 75, 88, 100]
+MAX_LEVEL = 8
+
+def level_rule(c, prev, full):
+    if not c > 0:
+        c = 0.0
+    if c > 1:
+        c = 1.0
+    x = c * MAX_LEVEL
+    f = math.floor(x)
+    if prev is None or not prev >= 0:
+        return min(MAX_LEVEL, f)
+    if f < prev:
+        return f
+    if full and f > prev:
+        return min(MAX_LEVEL, f)
+    if x >= prev + 1.35:
+        return min(MAX_LEVEL, math.floor(x - 0.35))
+    return min(MAX_LEVEL, prev)
 
 class ControlLaw:
-    """Progressive fade with rate damping. Levels 0..8 (12.5 % each).
-    limit: power is zero at and above it; band: the fade starts band degrees below it.
-    top_snap: app deviation from Page340 - once the fade is fully released (c == max power) the level
-    returns to the top level for that max power. Without it the 0.35 hysteresis can never climb back to
-    an integer top (for example 4 at 50 %), so the rider would silently lose one level after the first fade."""
-    HYST = 0.35
-    HARD = 6.0
-    REARM_BELOW = 8.0
-    REARM_HOLD = 0.3
-    def __init__(self, limit=16.0, band=12.0, look_up=0.30, look_dn=0.15, cmax=0.5, top_snap=True):
-        self.limit, self.band, self.look_up, self.look_dn, self.cmax = limit, band, look_up, look_dn, cmax
-        self.top_snap = top_snap
-        self.k = 8
-        self.c = cmax
-        self.latch = False
-        self.low_since = None
-    def reset(self):
-        self.k = 8
-        self.latch = False
-        self.low_since = None
-    def top(self):
-        return min(8, int(math.floor(self.cmax * 8.0 + 1e-9)))
-    def step(self, t, pitch, rate):
-        cut = self.limit
-        look = self.look_up if rate > 0 else self.look_dn
-        pred = pitch + look * rate
-        c = (cut - pred) / self.band
-        if pitch >= cut:
-            c = 0.0
-        if pitch >= cut + self.HARD:
+    BAND, LOOK_UP, LOOK_DN, HARD, REARM_BELOW = 12.0, 0.30, 0.15, 6.0, 8.0
+    REARM_MS, RISE_MS, STALL_MS, LOST_MS = 300.0, 500.0, 100.0, 300.0
+    PITCH_MIN, PITCH_MAX, SIDE_DEG, SIDE_MS = -20.0, 60.0, 50.0, 400.0
+    def __init__(self, limit=10.0, max_eighths=4):
+        self.limit, self.max_eighths = limit, max_eighths
+        self.k = None
+        self.latch = self.fault = self.full = False
+        self.fault_reason = ""
+        self.low_since = self.side_since = self.rise_since = None
+    def command(self, pitch, rate, now):
+        pred = pitch + (self.LOOK_UP if rate > 0 else self.LOOK_DN) * rate
+        margin = (self.limit - pred) / self.BAND
+        x = max(0.0, min(1.0, margin)) * (self.max_eighths / 8.0)
+        self.full = margin >= 1
+        if pitch >= self.limit:
+            x, self.full = 0.0, False
+        if pitch >= self.limit + self.HARD:
             self.latch = True
         if self.latch:
             if pitch < self.REARM_BELOW:
                 if self.low_since is None:
-                    self.low_since = t
-                if t - self.low_since > self.REARM_HOLD:
-                    self.latch = False
+                    self.low_since = now
+                if now - self.low_since >= self.REARM_MS:
+                    self.latch, self.low_since = False, None
             else:
                 self.low_since = None
-            c = 0.0
-        self.c = max(0.0, min(1.0, c)) * self.cmax
-        x = self.c * 8.0
-        if x < self.k:
-            self.k = int(math.floor(x))
+            if self.latch:
+                x, self.full = 0.0, False
+        return x
+    def set_level(self, x, now):
+        k = level_rule(x, self.k, self.full)
+        if self.k is not None and k <= self.k and x * 8 >= self.k + 1:
+            if self.rise_since is None:
+                self.rise_since = now
+            if now - self.rise_since >= self.RISE_MS:
+                k, self.rise_since = min(8, math.floor(x * 8)), None
         else:
-            if x >= self.k + 1 + self.HYST:
-                self.k = min(8, int(math.floor(x - self.HYST)))
-            if self.top_snap and x >= self.cmax * 8.0 - 1e-9 and self.k < self.top():
-                self.k = self.top()
-        return self.k
+            self.rise_since = None
+        self.k = k
+        return k
+    def step(self, now, last_motion, pitch, rate, lean):
+        """(level, stop)"""
+        gap = math.inf if last_motion is None else now - last_motion
+        if lean > self.SIDE_DEG and gap < self.STALL_MS:
+            if self.side_since is None:
+                self.side_since = now
+            if now - self.side_since >= self.SIDE_MS:
+                self.k = 0
+                return 0, True
+        else:
+            self.side_since = None
+        if self.fault:
+            self.k, self.rise_since = 0, None
+            return 0, False
+        if gap >= self.LOST_MS:
+            self.fault, self.fault_reason, self.k = True, "motion sensor stopped", 0
+            return 0, False
+        if not self.PITCH_MIN <= pitch <= self.PITCH_MAX:
+            self.fault, self.fault_reason, self.k = True, "angle out of range", 0
+            return 0, False
+        if gap >= self.STALL_MS:
+            self.k, self.rise_since = 0, None
+            return 0, False
+        return self.set_level(self.command(pitch, rate, now), now), False
+    def preview(self, pitch, rate, now):
+        return self.set_level(self.command(pitch, rate, now), now)
+    @classmethod
+    def ground_percent(cls, limit, max_eighths):
+        return PERCENT[cls(limit, max_eighths).preview(0.0, 0.0, 0.0)]
 
-class CodeEncoder:
-    """Level k (0..8) goes out as codes k+2 and k+3, alternating every >= 150 ms; the lower code first
-    after a level change. The controller uses the lower of the last two distinct codes."""
-    HB = 0.150
-    def __init__(self, fast_fall=True):
-        self.fast_fall = fast_fall
-        self.last_code = None
-        self.last_flip = -1.0
-        self.k_sent = None
-    def reset(self):
-        self.__init__(self.fast_fall)
-    def next(self, t, k):
-        """fast_fall: app deviation from Page340. When the level falls and the last code is the upper code
-        of the new pair, Page340 keeps it until the next 150 ms flip, so a one-level fall can wait 150 ms.
-        The app sends the new lower code at once; the controller then sees min(new, old) = the new level.
-        Skipping the hold on a fall cannot raise power (the new code is lower than everything recent)."""
-        base = k + 2
-        last = self.last_code
-        falling = self.k_sent is not None and k < self.k_sent
-        if last is None or last < base or last > base + 1 or (self.fast_fall and falling and last != base):
-            code = base
-        elif t - self.last_flip >= self.HB - 1e-9:
-            code = base + 1 if last == base else base
-        elif self.k_sent is not None and k > self.k_sent and last == base:
-            code = base + 1
-        else:
-            code = last
-        if code != last:
-            self.last_flip = t
-        self.last_code = code
-        self.k_sent = k
+class CodeSender:
+    """Level k goes out as the codes k+2 and k+3, alternating; the controller uses the lower of the last two."""
+    SLOT_MS, HOLD_MS = 50.0, 150.0
+    def __init__(self):
+        self.k = self.code = self.undo = None
+        self.since = self.last = -1e12
+        self.pending = False
+    def ready(self, now):
+        return not self.pending and now - self.last >= self.SLOT_MS
+    def next(self, k, now):
+        if not self.ready(now):
+            return None
+        k = min(max(k, 0), MAX_LEVEL)
+        low, high = k + 2, k + 3
+        code, level = low, k
+        if self.code is not None and self.k is not None and k >= self.k:
+            code, level = self.code, self.k
+            if now - self.since >= self.HOLD_MS:
+                code, level = (high if self.code == low else low), k
+        self.undo = (self.k, self.code, self.since)
+        if code != self.code:
+            self.since = now
+        self.k, self.code, self.last, self.pending = level, code, now, True
         return code
+    def acknowledged(self):
+        self.pending, self.undo = False, None
+    def failed(self):
+        if self.undo is not None:
+            self.k, self.code, self.since = self.undo
+            self.undo = None
+        self.pending = False
 
 def controller_view(codes):
-    """What r340 does with a stream of distinct codes: level = lower of the last two distinct codes - 2."""
+    """What r340 does with a stream of codes: level = lower of the last two different codes - 2."""
     cur = prev = None
     out = []
     for c in codes:
         if c != cur:
             prev, cur = cur, c
-        if cur is not None and prev is not None and 2 <= cur <= 11 and 2 <= prev <= 11:
-            out.append(min(cur, prev) - 2)
-        else:
-            out.append(None)
+        ok = cur is not None and prev is not None and 2 <= cur <= 11 and 2 <= prev <= 11
+        out.append(min(cur, prev) - 2 if ok else None)
     return out
-
-class SafetyMonitor:
-    """Per 50 ms tick. Returns 'ok', 'zero' (send level 0 this tick) or ('latch', reason)."""
-    STALL_ZERO = 0.10
-    STALL_LATCH = 0.30
-    LEAN_LIMIT = 50.0
-    LEAN_HOLD = 0.4
-    PITCH_MIN = -20.0
-    PITCH_MAX = 60.0
-    def __init__(self):
-        self.lean_since = None
-    def reset(self):
-        self.lean_since = None
-    def evaluate(self, now, last_motion, pitch, lean):
-        age = now - last_motion
-        if age > self.STALL_LATCH:
-            return ("latch", "motion sensor stalled")
-        if pitch < self.PITCH_MIN or pitch > self.PITCH_MAX:
-            return ("latch", "pitch out of range")
-        if lean > self.LEAN_LIMIT:
-            if self.lean_since is None:
-                self.lean_since = now
-            if now - self.lean_since >= self.LEAN_HOLD:
-                return ("latch", "bike on its side")
-        else:
-            self.lean_since = None
-        if age > self.STALL_ZERO:
-            return "zero"
-        return "ok"
 
 def median(xs):
     s = sorted(xs)

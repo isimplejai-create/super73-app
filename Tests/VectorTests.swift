@@ -1,10 +1,11 @@
 import XCTest
 
 // Checks the Swift protocol logic against reference/vectors.json, which the Python reference
-// (reference/protocol_ref.py) generates. Same numbers on both sides.
+// (reference/protocol_ref.py) generates, and the wheelie logic against reference/page_trace.json, which holds
+// the answers of the r340 page's own code.
 
 private struct Vectors: Decodable {
-    struct Control: Decodable { let light: Int; let assist: Int; let mode: Int; let hex: String? }
+    struct Control: Decodable { let light: Int?; let assist: Int?; let mode: Int?; let hex: String? }
     struct Auth: Decodable { let challenge: String; let key: String; let response: String }
     struct HexKey: Decodable { let text: String; let key: String? }
     struct Record: Decodable {
@@ -22,21 +23,7 @@ private struct Vectors: Decodable {
     struct EnergyEvent: Decodable { let type: String; let level: Int?; let miles: Double?; let pct: Int? }
     struct EnergyRange: Decodable { let level: Int; let pct: Int; let miles: Double? }
     struct Energy: Decodable { let events: [EnergyEvent]; let whPerMile: [Double?]; let overall: Double?; let range: [EnergyRange] }
-    struct Probe: Decodable { let g: [Double]; let pitch: Double; let lean: Double }
-    struct Cal: Decodable {
-        let g0: [Double]; let gLift: [Double]; let gyro: [Double]; let ok: Bool
-        let axis: [Double]?; let sign: Double?; let reason: String
-        let probe: [Probe]?; let omega: [Double]?; let rate: Double?
-    }
-    struct FilterStep: Decodable { let dt: Double; let rate: Double; let acc: Double }
-    struct Filter: Decodable { let start: Double; let steps: [FilterStep]; let pitch: [Double]; let rate: [Double] }
-    struct LawSettings: Decodable { let limit: Double; let band: Double; let lookUp: Double; let lookDown: Double; let cmax: Double }
-    struct LawStep: Decodable { let t: Double; let pitch: Double; let rate: Double }
-    struct Law: Decodable { let settings: LawSettings; let steps: [LawStep]; let levels: [Int]; let c: [Double] }
-    struct EncStep: Decodable { let t: Double; let k: Int }
-    struct Enc: Decodable { let steps: [EncStep]; let codes: [Int] }
-    struct SafetyStep: Decodable { let now: Double; let lastMotion: Double; let pitch: Double; let lean: Double }
-    struct Safety: Decodable { let steps: [SafetyStep]; let results: [String] }
+    struct Tap: Decodable { let now: Double; let level: Int; let up: Bool; let result: String }
 
     let controlPackets: [Control]
     let controlRejects: [Control]
@@ -50,27 +37,49 @@ private struct Vectors: Decodable {
     let haversine: [Hav]
     let distance: Distance
     let energy: Energy
+    let assistSteps: [Tap]
+}
+
+private struct PageTrace: Decodable {
+    struct Frame: Decodable { let light: Int?; let code: Int?; let hex: String }
+    struct Gate: Decodable { let value: UInt32; let gate: String }
+    struct Level: Decodable { let c: Double; let prev: Int?; let full: Bool; let k: Int }
+    struct Ground: Decodable { let limit: Int; let kmax: Int; let percent: Int }
+    struct LawStep: Decodable {
+        let now: Double; let last: Double?; let pitch: Double; let rate: Double; let lean: Double
+        let k: Int; let stop: Bool; let latch: Bool; let fault: Bool
+    }
+    struct LawRun: Decodable { let limit: Double; let kmax: Int; let steps: [LawStep] }
+    struct Poll: Decodable { let t: Double; let k: Int; let event: String; let code: Int? }
+    struct Sample: Decodable { let acc: [Double]; let omega: [Double]; let dt: Double }
+    struct RideStep: Decodable {
+        let acc: [Double]; let omega: [Double]; let dt: Double
+        let pitch: Double; let rate: Double; let lean: Double
+    }
+    struct Cal: Decodable {
+        let g0: [Double]; let g1: [Double]; let gyro: [Double]; let samples: [Sample]; let reason: String
+        let axis: [Double]?; let sign: Double?; let lift: Double?; let axisErr: Double?; let pitch: Double?
+        let ride: [RideStep]?
+    }
+
+    let wzCodes: [Int]
+    let frames: [Frame]
+    let versions: [Gate]
+    let levels: [Level]
+    let ground: [Ground]
+    let law: [LawRun]
+    let sender: [Poll]
     let calibration: [Cal]
-    let pitchFilter: Filter
-    let controlLaw: [Law]
-    let encoder: Enc
-    let safety: Safety
+}
+
+private func loadJSON<T: Decodable>(_ type: T.Type, _ name: String) throws -> T {
+    let bundle = Bundle(for: VectorTests.self)
+    let url = try XCTUnwrap(bundle.url(forResource: name, withExtension: "json"), "\(name).json is not in the test bundle")
+    return try JSONDecoder().decode(type, from: Data(contentsOf: url))
 }
 
 final class VectorTests: XCTestCase {
-    private static var cached: Vectors?
-
-    private func vectors() throws -> Vectors {
-        if let v = Self.cached { return v }
-        let bundle = Bundle(for: VectorTests.self)
-        guard let url = bundle.url(forResource: "vectors", withExtension: "json") else {
-            XCTFail("vectors.json is not in the test bundle")
-            throw NSError(domain: "vectors", code: 1)
-        }
-        let v = try JSONDecoder().decode(Vectors.self, from: Data(contentsOf: url))
-        Self.cached = v
-        return v
-    }
+    private func vectors() throws -> Vectors { try loadJSON(Vectors.self, "vectors") }
 
     private func bytes(_ hex: String) -> [UInt8] { BikeProtocol.bytes(fromHex: hex) ?? [] }
 
@@ -78,11 +87,11 @@ final class VectorTests: XCTestCase {
         let v = try vectors()
         XCTAssertFalse(v.controlPackets.isEmpty)
         for c in v.controlPackets {
-            let p = try BikeProtocol.controlPacket(light: c.light == 1, assist: c.assist, mode: c.mode)
+            let p = try BikeProtocol.controlPacket(light: c.light.map { $0 == 1 }, assist: c.assist, mode: c.mode)
             XCTAssertEqual(BikeProtocol.hex(p, separator: ""), c.hex)
         }
         for c in v.controlRejects {
-            XCTAssertThrowsError(try BikeProtocol.controlPacket(light: c.light == 1, assist: c.assist, mode: c.mode))
+            XCTAssertThrowsError(try BikeProtocol.controlPacket(light: c.light.map { $0 == 1 }, assist: c.assist, mode: c.mode))
         }
     }
 
@@ -178,86 +187,139 @@ final class VectorTests: XCTestCase {
         }
     }
 
-    func testCalibration() throws {
-        for c in try vectors().calibration {
-            let result = MountMath.learnAxis(level: Vec3(c.g0), lifted: Vec3(c.gLift), gyroIntegral: Vec3(c.gyro))
+    func testAssistSteps() throws {
+        var stepper = AssistStepper()
+        var level: Int? = nil
+        for (i, tap) in try vectors().assistSteps.enumerated() {
+            if tap.level != level { stepper.note(level: tap.level, now: tap.now) }
+            level = tap.level
+            let result: String
+            switch stepper.step(from: tap.level, up: tap.up, now: tap.now) {
+            case let .send(n):
+                result = "\(n)"
+                level = n
+                stepper.note(level: n, now: tap.now)
+            case .ignore:
+                result = "ignore"
+            case .refuse:
+                result = "refuse"
+            }
+            XCTAssertEqual(result, tap.result, "tap \(i)")
+        }
+    }
+}
+
+/// The Swift port against the answers of wheelie-assist.html's own code.
+final class PageTests: XCTestCase {
+    private func page() throws -> PageTrace { try loadJSON(PageTrace.self, "page_trace") }
+
+    func testFrames() throws {
+        for f in try page().frames {
+            let p = try BikeProtocol.controlPacket(light: f.light.map { $0 == 1 }, assist: nil, mode: f.code)
+            XCTAssertEqual(BikeProtocol.hex(p, separator: ""), f.hex)
+        }
+    }
+
+    func testVersionGate() throws {
+        for v in try page().versions {
+            let gate: String
+            switch BikeProtocol.controllerVersionStatus(v.value) {
+            case .r340: gate = "ok"
+            case .other: gate = "refuse"
+            case .unknown: gate = "ask"
+            }
+            XCTAssertEqual(gate, v.gate, "\(v.value)")
+        }
+    }
+
+    /// wz_codes.json: 2 s at level 3, polled every 10 ms, writes acknowledged after 20 ms, one code per 50 ms.
+    func testPageCodes() throws {
+        var sender = CodeSender()
+        var slots: [Int] = []
+        var held = -1
+        var ackAt: Int? = nil
+        for t in stride(from: 0, to: 2000, by: 10) {
+            if let a = ackAt, t >= a {
+                sender.acknowledged()
+                ackAt = nil
+            }
+            if let code = sender.next(level: 3, now: Double(t)) {
+                held = code
+                ackAt = t + 20
+            }
+            if t % 50 == 0 { slots.append(held) }
+        }
+        XCTAssertEqual(slots, try page().wzCodes)
+    }
+
+    func testLevelRule() throws {
+        for v in try page().levels {
+            XCTAssertEqual(LevelRule.level(v.c, previous: v.prev, full: v.full), v.k, "c \(v.c)")
+        }
+    }
+
+    func testGroundPower() throws {
+        for v in try page().ground {
+            XCTAssertEqual(ControlLaw.groundPercent(WheelieSettings(limitDeg: v.limit, maxEighths: v.kmax)), v.percent)
+        }
+    }
+
+    func testLaw() throws {
+        for run in try page().law {
+            var law = ControlLaw(limit: run.limit, maxEighths: run.kmax)
+            for (i, s) in run.steps.enumerated() {
+                let r = law.step(now: s.now, lastMotion: s.last, pitch: s.pitch, rate: s.rate, lean: s.lean)
+                let place = "limit \(run.limit) max \(run.kmax) step \(i)"
+                XCTAssertEqual(r.level, s.k, place)
+                XCTAssertEqual(r.stop, s.stop, place)
+                XCTAssertEqual(law.latched, s.latch, place)
+                XCTAssertEqual(law.fault, s.fault, place)
+            }
+        }
+    }
+
+    func testSender() throws {
+        var sender = CodeSender()
+        for p in try page().sender {
+            if p.event == "ack" { sender.acknowledged() }
+            if p.event == "fail" { sender.failed() }
+            XCTAssertEqual(sender.next(level: p.k, now: p.t), p.code, "t \(p.t)")
+        }
+    }
+
+    func testCalibrationAndFilter() throws {
+        for (i, c) in try page().calibration.enumerated() {
+            let samples = c.samples.map { LiftSample(acceleration: Vec3($0.acc), omega: Vec3($0.omega), dt: $0.dt) }
+            let result = MountMath.calibrate(level: Vec3(c.g0), lifted: Vec3(c.g1), gyro: Vec3(c.gyro), samples: samples)
             switch result {
-            case let .success(learned):
-                XCTAssertTrue(c.ok)
-                guard let axis = c.axis, let sign = c.sign else { XCTFail("vector has no axis"); continue }
-                XCTAssertEqual(learned.axis.x, axis[0], accuracy: 1e-9)
-                XCTAssertEqual(learned.axis.y, axis[1], accuracy: 1e-9)
-                XCTAssertEqual(learned.axis.z, axis[2], accuracy: 1e-9)
-                XCTAssertEqual(learned.sign, sign)
-                for p in c.probe ?? [] {
-                    XCTAssertEqual(MountMath.accelPitch(level: Vec3(c.g0), axis: learned.axis, gravity: Vec3(p.g)), p.pitch, accuracy: 1e-9)
-                    XCTAssertEqual(MountMath.lean(axis: learned.axis, gravity: Vec3(p.g)), p.lean, accuracy: 1e-9)
-                }
-                if let w = c.omega, let rate = c.rate {
-                    XCTAssertEqual(MountMath.pitchRate(axis: learned.axis, sign: learned.sign, omegaDeg: Vec3(w)), rate, accuracy: 1e-9)
-                }
-            case let .failure(err):
-                XCTAssertFalse(c.ok)
-                let name: String
-                switch err {
-                case .tilt:
-                    name = "tilt"
-                case .gyro:
-                    name = "gyro"
-                case .axis:
-                    name = "axis"
-                }
-                XCTAssertEqual(name, c.reason)
+            case let .failure(e):
+                XCTAssertEqual("\(e)", c.reason, "case \(i)")
+            case let .success(cal):
+                XCTAssertEqual(c.reason, "", "case \(i)")
+                let axis = try XCTUnwrap(c.axis)
+                XCTAssertEqual(cal.axis.x, axis[0], accuracy: 1e-9)
+                XCTAssertEqual(cal.axis.y, axis[1], accuracy: 1e-9)
+                XCTAssertEqual(cal.axis.z, axis[2], accuracy: 1e-9)
+                XCTAssertEqual(cal.sign, try XCTUnwrap(c.sign))
+                XCTAssertEqual(cal.lift, try XCTUnwrap(c.lift), accuracy: 1e-6)
+                XCTAssertEqual(cal.axisError, try XCTUnwrap(c.axisErr), accuracy: 1e-6)
+                XCTAssertEqual(cal.pitch, try XCTUnwrap(c.pitch), accuracy: 1e-6)
+                try checkRide(c.ride ?? [], cal, "case \(i)")
             }
         }
     }
 
-    func testPitchFilter() throws {
-        let f = try vectors().pitchFilter
+    private func checkRide(_ ride: [PageTrace.RideStep], _ cal: MountCalibration, _ name: String) throws {
+        XCTAssertFalse(ride.isEmpty, name)
         var filter = PitchFilter()
-        filter.reset(pitch: f.start)
-        for (i, s) in f.steps.enumerated() {
-            filter.update(dt: s.dt, rawRate: s.rate, accelAngle: s.acc)
-            XCTAssertEqual(filter.pitch, f.pitch[i], accuracy: 1e-9, "step \(i)")
-            XCTAssertEqual(filter.rate, f.rate[i], accuracy: 1e-9, "step \(i)")
-        }
-    }
-
-    func testControlLaw() throws {
-        for (n, scen) in try vectors().controlLaw.enumerated() {
-            let s = scen.settings
-            var law = ControlLaw(limit: s.limit, band: s.band, lookUp: s.lookUp, lookDown: s.lookDown, cmax: s.cmax)
-            for (i, st) in scen.steps.enumerated() {
-                let k = law.step(t: st.t, pitch: st.pitch, rate: st.rate)
-                XCTAssertEqual(k, scen.levels[i], "scenario \(n) step \(i)")
-                XCTAssertEqual(law.c, scen.c[i], accuracy: 1e-12, "scenario \(n) step \(i)")
-            }
-        }
-    }
-
-    func testEncoder() throws {
-        let e = try vectors().encoder
-        var enc = CodeEncoder()
-        for (i, st) in e.steps.enumerated() {
-            XCTAssertEqual(enc.next(t: st.t, level: st.k), e.codes[i], "step \(i)")
-        }
-    }
-
-    func testSafety() throws {
-        let s = try vectors().safety
-        var m = SafetyMonitor()
-        for (i, st) in s.steps.enumerated() {
-            let r = m.evaluate(now: st.now, lastMotion: st.lastMotion, pitch: st.pitch, lean: st.lean)
-            let name: String
-            switch r {
-            case .ok:
-                name = "ok"
-            case .zero:
-                name = "zero"
-            case .latch:
-                name = "latch"
-            }
-            XCTAssertEqual(name, s.results[i], "step \(i)")
+        filter.reset(pitch: cal.pitch)
+        for r in ride {
+            let acc = Vec3(r.acc)
+            filter.update(dt: r.dt, rawRate: MountMath.pitchRate(axis: cal.axis, sign: cal.sign, omegaDeg: Vec3(r.omega)),
+                          accelAngle: MountMath.accelPitch(level: cal.level, axis: cal.axis, acceleration: acc))
+            XCTAssertEqual(filter.pitch, r.pitch, accuracy: 1e-6, name)
+            XCTAssertEqual(filter.rate, r.rate, accuracy: 1e-6, name)
+            XCTAssertEqual(MountMath.lean(axis: cal.axis, gravity: acc), r.lean, accuracy: 1e-6, name)
         }
     }
 }

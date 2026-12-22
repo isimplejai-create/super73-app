@@ -1,10 +1,8 @@
 #!/usr/bin/env python3
-"""Tests for the Python reference. Checks the reference against independent facts (documented packets,
-hashlib, the r340 controller rule) and checks that vectors.json is what the reference produces today.
+"""Tests for the Python reference: documented packets, the r340 controller rule, the r340 page's own answers
+(page_trace.json, written by page_trace.mjs), and that vectors.json is what the reference produces today.
 
 Run:  python3 reference/test_protocol_ref.py
-Optional: SIM_DIR=/path/to/wheelie340 also cross-checks ControlLaw + CodeEncoder against the design's
-simulation class Page340 (wheelie_sim.py).
 """
 import hashlib
 import json
@@ -25,19 +23,17 @@ class Packets(unittest.TestCase):
         # the app sets the session marker byte 5 = 1 like SuperDuper and control-test.html)
         self.assertEqual(P.control_packet(1, 3, 1).hex(), "00d10103010100000000")
 
-    def test_control_always_ten_bytes_and_valid(self):
-        for light in (0, 1):
-            for a in range(5):
-                for m in range(12):
+    def test_control_fields(self):
+        for light in (None, 0, 1):
+            for a in (None, 0, 1, 2, 3, 4):
+                for m in [None] + list(range(12)):
                     p = P.control_packet(light, a, m)
-                    self.assertEqual(len(p), 10)
-                    self.assertNotIn(0xFF, p)
                     self.assertEqual(p[:2], b"\x00\xd1")
-                    self.assertEqual(p[5], 1)
-                    self.assertEqual(p[6:], b"\x00\x00\x00\x00")
+                    self.assertEqual([p[2], p[3], p[4]], [0xFF if v is None else v for v in (light, a, m)])
+                    self.assertEqual(p[5:], b"\x01\x00\x00\x00\x00")
 
     def test_control_rejects(self):
-        for args in [(0, 5, 0), (0, 0, 12), (2, 0, 0), (0, -1, 0)]:
+        for args in [(0, 5, 0), (0, 0, 12), (2, 0, 0), (0, -1, 0), (0, 0xFF, 0), (0, 0, 0xFF)]:
             with self.assertRaises(ValueError):
                 P.control_packet(*args)
 
@@ -67,7 +63,7 @@ class Packets(unittest.TestCase):
         self.assertEqual(P.controller_version_status(340)[0], "r340")
         self.assertEqual(P.controller_version_status(339), ("other", 339))
         self.assertEqual(P.controller_version_status(0)[0], "unknown")
-        self.assertEqual(P.controller_version_status(0x5401)[0], "r340")   # byte-swapped 16-bit
+        self.assertEqual(P.controller_version_status(0x5401)[0], "unknown")   # only the page's reading counts
 
 
 class Units(unittest.TestCase):
@@ -109,197 +105,169 @@ class Units(unittest.TestCase):
         self.assertEqual(e.mi[1], 0.0)
 
 
-def rot(v, axis, deg):
-    a = math.radians(deg)
-    k = P.normalized(axis)
-    c, s = math.cos(a), math.sin(a)
-    kx = P.cross(k, v)
-    kd = P.dot(k, v)
-    return tuple(v[i] * c + kx[i] * s + k[i] * kd * (1 - c) for i in range(3))
+class AssistButtons(unittest.TestCase):
+    def test_one_level_per_tap(self):
+        for level in range(5):
+            for up in (True, False):
+                r = P.AssistStepper().step(level, up, 10.0)
+                self.assertIn(r, ("ignore", "refuse", level + 1 if up else level - 1))
+        self.assertEqual(P.AssistStepper().step(4, True, 0.0), "ignore")
+        self.assertEqual(P.AssistStepper().step(0, False, 0.0), "ignore")
 
-
-class Calibration(unittest.TestCase):
-    def test_any_mounting_gives_positive_front_up(self):
-        rng = random.Random(1)
+    def test_fast_taps_never_make_the_lock_gesture(self):
+        s, level, now, at_zero = P.AssistStepper(), 0, 0.0, 0.0
         for _ in range(200):
-            g0 = P.normalized((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1)))
-            ax = P.normalized(P.cross(g0, P.normalized((rng.uniform(-1, 1), rng.uniform(-1, 1), rng.uniform(-1, 1)))))
-            # device rotates +20 deg about ax: gravity in the device frame turns -20 deg, gyro reads +ax
-            g_lift = rot(g0, ax, -20.0)
-            gyro = tuple(a * 20.0 for a in ax)
-            axis, sign = P.learn_axis(g0, g_lift, gyro)
-            self.assertIsNotNone(axis)
-            self.assertAlmostEqual(P.accel_pitch(g0, axis, g_lift), 20.0, places=6)
-            self.assertAlmostEqual(P.accel_pitch(g0, axis, rot(g0, ax, 10.0)), -10.0, places=6)
-            self.assertAlmostEqual(P.pitch_rate(axis, sign, tuple(a * 30.0 for a in ax)), 30.0, places=6)
-            self.assertAlmostEqual(P.lean_angle(axis, g0), 0.0, places=6)
+            now += 0.12
+            if level == 0:
+                at_zero = now
+            r = s.step(level, True, now)
+            if isinstance(r, int):
+                self.assertEqual(r, level + 1)
+                level = r
+            if level == 4:
+                break
+        self.assertEqual(level, 4)
+        self.assertGreater(now - at_zero, 4.5)
 
-    def test_rejects(self):
-        g0 = (0.0, -1.0, 0.0)
-        ax = (1.0, 0.0, 0.0)
-        self.assertEqual(P.learn_axis(g0, rot(g0, ax, -8), (8, 0, 0))[1], "tilt")
-        self.assertEqual(P.learn_axis(g0, rot(g0, ax, -20), (2, 0, 0))[1], "gyro")
-        self.assertEqual(P.learn_axis(g0, rot(g0, ax, -20), (20, 15, 0))[1], "axis")
+    def test_gap(self):
+        s = P.AssistStepper()
+        self.assertEqual(s.step(1, True, 1.0), 2)
+        self.assertEqual(s.step(2, True, 1.05), "ignore")
+        self.assertEqual(s.step(2, True, 1.11), 3)
+        self.assertEqual(s.step(3, True, 1.25), 4)        # not from 0: no wait
 
 
-class Filter(unittest.TestCase):
-    def test_gyro_led_and_trim_limit(self):
-        f = P.PitchFilter()
-        f.reset(0.0)
-        for _ in range(50):                 # 0.5 s of a 17 degree accelerometer error, no rotation
-            f.update(0.01, 0.0, 17.0)
-        self.assertLessEqual(f.pitch, 0.75 + 1e-9)   # design: at most 0.75 degrees
-        f.reset(0.0)
-        for _ in range(100):                # 1 s at 20 deg/s, accelerometer agrees
-            f.update(0.01, 20.0, f.pitch)
-        self.assertAlmostEqual(f.pitch, 20.0, places=6)
-        self.assertGreater(f.rate, 19.9)
+def load(name):
+    with open(os.path.join(HERE, name)) as f:
+        return json.load(f)
 
-    def test_ignores_bad_dt(self):
-        f = P.PitchFilter()
-        f.update(0.0, 100.0, 50.0)
-        f.update(0.6, 100.0, 50.0)
-        self.assertEqual((f.pitch, f.rate), (0.0, 0.0))
+
+class SameAsPage(unittest.TestCase):
+    """Replays page_trace.json, the answers of wheelie-assist.html's own code."""
+    @classmethod
+    def setUpClass(cls):
+        cls.t = load("page_trace.json")
+
+    def test_page_is_the_shipped_one(self):
+        self.assertEqual(self.t["pageSha256"], "cb50e82602db0d2a8e1f20be1685514c014dccd4d9a4c389752cb3443affc5e5")
+
+    def test_frames(self):
+        for f in self.t["frames"]:
+            p = P.control_packet(f["light"], None, f["code"])
+            self.assertEqual(p.hex(), f["hex"])
+            self.assertEqual(p[3], 0xFF)                  # the page never writes a level
+
+    def test_version_gate(self):
+        for v in self.t["versions"]:
+            self.assertEqual({"r340": "ok", "other": "refuse", "unknown": "ask"}[P.controller_version_status(v["value"])[0]], v["gate"])
+
+    def test_wz_codes(self):
+        """wz_codes.json: 2 s at level 3, polled every 10 ms, writes acknowledged after 20 ms, one code per 50 ms."""
+        s, slots, held, ack = P.CodeSender(), [], None, None
+        for t in range(0, 2000, 10):
+            if ack is not None and t >= ack:
+                s.acknowledged()
+                ack = None
+            code = s.next(3, float(t))
+            if code is not None:
+                held, ack = code, t + 20
+            if t % 50 == 0:
+                slots.append(held)
+        self.assertEqual(slots, self.t["wzCodes"])
+
+    def test_level_rule(self):
+        for v in self.t["levels"]:
+            self.assertEqual(P.level_rule(v["c"], v["prev"], v["full"]), v["k"], v)
+
+    def test_ground_power(self):
+        for v in self.t["ground"]:
+            self.assertEqual(P.ControlLaw.ground_percent(float(v["limit"]), v["kmax"]), v["percent"], v)
+
+    def test_law(self):
+        for run in self.t["law"]:
+            law = P.ControlLaw(float(run["limit"]), run["kmax"])
+            for i, s in enumerate(run["steps"]):
+                got = law.step(s["now"], s["last"], s["pitch"], s["rate"], s["lean"]) + (law.latch, law.fault)
+                self.assertEqual(got, (s["k"], s["stop"], s["latch"], s["fault"]), (run["limit"], run["kmax"], i))
+
+    def test_sender(self):
+        s = P.CodeSender()
+        for e in self.t["sender"]:
+            if e["event"] == "ack":
+                s.acknowledged()
+            elif e["event"] == "fail":
+                s.failed()
+            self.assertEqual(s.next(e["k"], e["t"]), e["code"], e)
+
+    def test_calibration_and_filter(self):
+        for i, c in enumerate(self.t["calibration"]):
+            cal, why = P.calibrate(c["g0"], c["g1"], c["gyro"], [(s["acc"], s["omega"], s["dt"]) for s in c["samples"]])
+            self.assertEqual(why or "", c["reason"], i)
+            if cal is None:
+                continue
+            for a, b in zip(cal["axis"], c["axis"]):
+                self.assertAlmostEqual(a, b, places=9)
+            for k in ("sign", "lift", "axisErr", "pitch"):
+                self.assertAlmostEqual(cal[k], c[k], places=6)
+            f = P.PitchFilter()
+            f.reset(cal["pitch"])
+            for r in c["ride"]:
+                f.update(r["dt"], P.pitch_rate(cal["axis"], cal["sign"], r["omega"]), P.accel_pitch(c["g0"], cal["axis"], r["acc"]))
+                self.assertAlmostEqual(f.pitch, r["pitch"], places=6)
+                self.assertAlmostEqual(f.rate, r["rate"], places=6)
+                if r["dt"] > 0:
+                    self.assertAlmostEqual(P.lean_angle(cal["axis"], r["acc"]), r["lean"], places=6)
 
 
 class Law(unittest.TestCase):
-    def test_level_ground_gives_top(self):
-        for cmax, top in [(0.5, 4), (0.62, 4), (0.75, 6), (0.88, 7), (1.0, 8)]:
-            law = P.ControlLaw(limit=16, cmax=cmax)
-            self.assertEqual(law.step(0.0, 0.0, 0.0), top)
+    def test_first_ride_settings(self):
+        self.assertEqual(P.ControlLaw.ground_percent(10.0, 4), 38)     # what the rider's documents say
 
-    def test_zero_at_limit_and_fade(self):
-        law = P.ControlLaw(limit=16, band=12, cmax=1.0)
-        self.assertEqual(law.step(0, 16.0, 0.0), 0)
-        law = P.ControlLaw(limit=16, band=12, cmax=1.0)
-        self.assertEqual(law.step(0, 10.0, 0.0), 4)            # half way through the band -> 50 %
-        law = P.ControlLaw(limit=16, band=12, cmax=1.0)
-        self.assertEqual(law.step(0, 4.0, 40.0), 0)            # 4 + 0.3 * 40 = 16 predicted: no power
-
-    def test_rate_damping_rising_only(self):
-        up = P.ControlLaw(limit=22, cmax=1.0)
-        dn = P.ControlLaw(limit=22, cmax=1.0)
-        self.assertLess(up.step(0, 10, 20), dn.step(0, 10, -20) + 1)
-        self.assertEqual(up.c, (22 - (10 + 0.3 * 20)) / 12)
-        self.assertEqual(dn.c, min(1.0, (22 - (10 - 0.15 * 20)) / 12))
-
-    def test_hard_latch(self):
-        law = P.ControlLaw(limit=16, cmax=1.0)
-        law.step(0.0, 23.0, 0.0)                               # 16 + 6 + 1: latch
-        self.assertTrue(law.latch)
-        self.assertEqual(law.step(0.05, 5.0, 0.0), 0)
-        self.assertEqual(law.step(0.30, 5.0, 0.0), 0)
-        law.step(0.40, 5.0, 0.0)                               # 0.35 s below 8 degrees: clears, still 0
-        self.assertFalse(law.latch)
-        self.assertEqual(law.step(0.45, 0.0, 0.0), 8)
-
-    def test_top_snap(self):
-        law = P.ControlLaw(limit=16, cmax=0.5)
-        self.assertEqual(law.step(0.0, 0.0, 0.0), 4)
-        self.assertEqual(law.step(0.05, 12.0, 0.0), 1)
-        self.assertEqual(law.step(0.10, 0.0, 0.0), 4)          # back to 50 %, not stuck at 37.5 %
-        old = P.ControlLaw(limit=16, cmax=0.5, top_snap=False)
-        old.step(0.0, 0.0, 0.0)
-        old.step(0.05, 12.0, 0.0)
-        self.assertEqual(old.step(0.10, 0.0, 0.0), 3)          # what Page340 would do
+    def test_no_power_at_or_above_the_limit(self):
+        for eighths in range(4, 9):
+            for limit in range(6, 35, 2):
+                for over in (0.0, 0.5, 5.9):
+                    self.assertEqual(P.ControlLaw(float(limit), eighths).step(0, 0, limit + over, -200.0, 0), (0, False))
 
 
-class Encoder(unittest.TestCase):
+class Sender(unittest.TestCase):
     def test_absolute_levels_through_controller_rule(self):
         rng = random.Random(2)
-        enc = P.CodeEncoder()
-        t, k = 0.0, 5
-        codes, ks = [], []
-        for _ in range(3000):
-            t += 0.05
+        s, k, codes, ks = P.CodeSender(), 5, [], []
+        for i in range(3000):
             if rng.random() < 0.1:
                 k = rng.randrange(9)
-            codes.append(enc.next(t, k))
+            c = s.next(k, i * 50.0)
+            s.acknowledged()
+            self.assertTrue(2 <= c <= 11)                 # never 0 or 1
+            codes.append(c)
             ks.append(k)
-        seen = P.controller_view(codes)
-        for i, (c, k) in enumerate(zip(codes, ks)):
-            self.assertIn(c, (k + 2, k + 3))
-            if seen[i] is not None:
-                self.assertLessEqual(seen[i], max(ks[max(0, i - 4):i + 1]))   # never above a recent request
-            if seen[i] is not None and i > 0 and ks[i] < ks[i - 1]:
-                self.assertEqual(seen[i], ks[i])                              # a fall acts at once
-
-    def test_heartbeat_150ms(self):
-        enc = P.CodeEncoder()
-        codes = [enc.next(i * 0.05, 3) for i in range(20)]
-        changes = [i for i in range(1, 20) if codes[i] != codes[i - 1]]
-        self.assertEqual(codes[0], 5)
-        self.assertTrue(all(b - a == 3 for a, b in zip(changes, changes[1:])))
-        self.assertEqual(set(codes), {5, 6})
-
-    def test_codes_never_zero_or_one(self):
-        enc = P.CodeEncoder()
-        for i in range(200):
-            self.assertGreaterEqual(enc.next(i * 0.05, i % 9), 2)
+        for i, seen in enumerate(P.controller_view(codes)):
+            if seen is None:
+                continue
+            self.assertLessEqual(seen, max(ks[max(0, i - 4):i + 1]))      # never above a recent request
+            if i > 0 and ks[i] < min(ks[max(0, i - 4):i]):
+                self.assertEqual(seen, ks[i])                              # a fall acts at once
 
 
-class Safety(unittest.TestCase):
-    def test_sequence(self):
-        m = P.SafetyMonitor()
-        self.assertEqual(m.evaluate(0.0, 0.0, 0, 0), "ok")
-        self.assertEqual(m.evaluate(0.2, 0.05, 0, 0), "zero")
-        self.assertEqual(m.evaluate(0.4, 0.05, 0, 0)[0], "latch")
-        self.assertEqual(m.evaluate(1.0, 1.0, 0, 55), "ok")
-        self.assertEqual(m.evaluate(1.39, 1.39, 0, 55), "ok")
-        self.assertEqual(m.evaluate(1.41, 1.41, 0, 55), ("latch", "bike on its side"))
-        self.assertEqual(m.evaluate(2.0, 2.0, 61, 0), ("latch", "pitch out of range"))
+def same(a, b):
+    """Equal, with room for the last bit of floating-point functions that differ between computers."""
+    if isinstance(a, dict):
+        return isinstance(b, dict) and a.keys() == b.keys() and all(same(a[k], b[k]) for k in a)
+    if isinstance(a, list):
+        return isinstance(b, list) and len(a) == len(b) and all(same(x, y) for x, y in zip(a, b))
+    if isinstance(a, float) and isinstance(b, float):
+        return math.isclose(a, b, rel_tol=1e-9, abs_tol=1e-9)
+    return a == b
 
 
 class VectorsUpToDate(unittest.TestCase):
     def test_vectors_match_reference(self):
         import gen_vectors
-        path = os.path.join(HERE, "vectors.json")
-        with open(path) as f:
-            on_disk = json.load(f)
-        fresh = json.loads(json.dumps({
-            "controlLaw": gen_vectors.law_scenarios(),
-            "encoder": gen_vectors.encoder_vector(),
-            "energy": gen_vectors.energy_vector(),
-            "records": gen_vectors.record_vectors(),
-            "calibration": gen_vectors.calibration_vectors(),
-            "pitchFilter": gen_vectors.pitch_filter_vector(),
-        }, sort_keys=True))
+        on_disk, fresh = load("vectors.json"), json.loads(json.dumps(gen_vectors.build()))
+        self.assertEqual(sorted(on_disk), sorted(fresh))
         for k, v in fresh.items():
-            self.assertEqual(on_disk[k], v, k + " in vectors.json is stale: run gen_vectors.py")
-
-
-@unittest.skipUnless(os.environ.get("SIM_DIR"), "set SIM_DIR to the wheelie340 folder to cross-check Page340")
-class CrossCheckPage340(unittest.TestCase):
-    def test_same_levels_and_codes_as_design_sim(self):
-        sys.path.insert(0, os.environ["SIM_DIR"])
-        from wheelie_sim import Page340
-        rng = random.Random(4)
-        for run in range(40):
-            limit = rng.choice([16.0, 22.0, 26.0])
-            band = rng.choice([8.0, 12.0])
-            sim = Page340(set_angle=limit - band / 2.0, band=band, cmax=1.0)
-            law = P.ControlLaw(limit=limit, band=band, cmax=1.0, top_snap=False)
-            enc = P.CodeEncoder(fast_fall=False)
-            t = 0.0
-            for i in range(400):
-                t += 0.05
-                pitch = rng.uniform(-5, limit + 10)
-                rate = rng.uniform(-120, 120)
-                sim.pitch, sim.rate = pitch, rate
-                code_sim = sim.tick(t)
-                k = law.step(t, pitch, rate)
-                self.assertEqual(k, sim.k, (run, i))
-                self.assertEqual(enc.next(t, k), code_sim, (run, i))
-            # filter
-            from wheelie_sim import Page340 as PP
-            s2 = PP()
-            f = P.PitchFilter()
-            for i in range(200):
-                dt, r, a = rng.choice([0.01, 0.017]), rng.uniform(-90, 90), rng.uniform(-20, 40)
-                s2.motion(dt, r, a, 9.8)
-                f.update(dt, r, a)
-                self.assertAlmostEqual(f.pitch, s2.pitch, places=9)
-                self.assertAlmostEqual(f.rate, s2.rate, places=9)
+            self.assertTrue(same(on_disk[k], v), k + " in vectors.json is stale: run gen_vectors.py")
 
 
 if __name__ == "__main__":

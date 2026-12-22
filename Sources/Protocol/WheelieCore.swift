@@ -1,50 +1,42 @@
 import Foundation
 
-// r340 wheelie assist, phone side: pitch filter, control law, code encoder, calibration maths, safety checks.
-// Follows wheelie_design.md section 4 (r340) and the simulation class Page340. Pure logic, no frameworks
-// beyond Foundation. Python twin: reference/protocol_ref.py
+// r340 wheelie assist, phone side: pitch filter, control law, code sender, calibration, arming checks.
+// A port of the reference page wheelie-assist.html (blocks wz-enc and wz-ctl), operation by operation.
+// Pure logic, nothing beyond Foundation. Python twin: reference/protocol_ref.py.
+// reference/page_trace.json holds what the page's own code answers; the tests check both ports against it.
+// Times in the law and the code sender are milliseconds, as in the page.
 
 // MARK: - Settings
 
 struct WheelieSettings: Codable, Equatable {
-    /// Power is zero at and above this pitch. First-ride default 16 degrees.
-    var limitDeg: Double = 16
-    /// Highest power the assist hands out, percent of full +4. First-ride default 50 %.
-    var maxPowerPct: Int = 50
-    /// Advanced: the fade starts this many degrees below the limit.
-    var bandDeg: Double = 12
-    /// Advanced: look-ahead while the front is rising / falling.
-    var lookUpS: Double = 0.30
-    var lookDownS: Double = 0.15
+    /// No +4 power at and above this front wheel angle, degrees.
+    var limitDeg: Int = 10
+    /// Highest power the assist allows, in eighths of full +4 power: 4 is 50 %, 8 is 100 %.
+    var maxEighths: Int = 4
 
-    static let limitRange: ClosedRange<Double> = 14...34
-    static let limitStep: Double = 2
-    static let maxPowerChoices = [50, 62, 75, 88, 100]
-    static let bandRange: ClosedRange<Double> = 6...20
-    static let lookUpRange: ClosedRange<Double> = 0.15...0.45
-    static let lookDownRange: ClosedRange<Double> = 0.05...0.30
+    static let limitRange: ClosedRange<Int> = 6...34
+    static let limitStep = 2
+    static let maxChoices = [4, 5, 6, 7, 8]
+    /// Percent of full +4 power per level, as the page shows it.
+    static let percent = [0, 12, 25, 38, 50, 62, 75, 88, 100]
 
-    var cmax: Double { Double(maxPowerPct) / 100.0 }
+    var maxPercent: Int { Self.percent[min(max(maxEighths, 0), 8)] }
 
-    func clamped() -> WheelieSettings {
-        var s = self
-        s.limitDeg = min(max(limitDeg, Self.limitRange.lowerBound), Self.limitRange.upperBound)
-        if !Self.maxPowerChoices.contains(maxPowerPct) { s.maxPowerPct = 50 }
-        s.bandDeg = min(max(bandDeg, Self.bandRange.lowerBound), Self.bandRange.upperBound)
-        s.lookUpS = min(max(lookUpS, Self.lookUpRange.lowerBound), Self.lookUpRange.upperBound)
-        s.lookDownS = min(max(lookDownS, Self.lookDownRange.lowerBound), Self.lookDownRange.upperBound)
-        return s
+    /// Stored values that the screens do not offer fall back to the first-ride settings.
+    func validated() -> WheelieSettings {
+        let ok = Self.limitRange.contains(limitDeg) && limitDeg % Self.limitStep == 0 && Self.maxChoices.contains(maxEighths)
+        return ok ? self : WheelieSettings()
     }
 }
 
 // MARK: - Pitch filter
 
-/// Gyro-led pitch: angle = integral of the gyro rate about the calibrated axis, plus an accelerometer trim of
+/// Angle = integral of the gyro rate about the calibrated axis, plus an accelerometer trim of
 /// (accelerometer angle - angle) / 1 s limited to 1.5 deg/s. Rate for the control law: 50 ms low-pass.
 struct PitchFilter {
-    var tauRate = 0.05
-    var trimTau = 1.0
-    var trimMax = 1.5
+    static let tauRate = 0.05
+    static let trimTau = 1.0
+    static let trimMax = 1.5
     private(set) var pitch = 0.0
     private(set) var rate = 0.0
 
@@ -54,140 +46,247 @@ struct PitchFilter {
     }
 
     mutating func update(dt: Double, rawRate: Double, accelAngle: Double) {
-        if dt <= 0 || dt > 0.5 { return }
-        let a = dt / (tauRate + dt)
-        rate += a * (rawRate - rate)
-        var trim = (accelAngle - pitch) / trimTau
-        trim = max(-trimMax, min(trimMax, trim))
+        guard dt > 0, dt < 0.5 else { return }
+        rate += dt / (Self.tauRate + dt) * (rawRate - rate)
+        let trim = max(-Self.trimMax, min(Self.trimMax, (accelAngle - pitch) / Self.trimTau))
         pitch += (rawRate + trim) * dt
+    }
+}
+
+// MARK: - Level rule
+
+enum LevelRule {
+    static let maxLevel = 8
+
+    /// Power command 0...1 to a level 0...8. Falls at once (rounded down). A rise needs c * 8 >= previous + 1.35;
+    /// with a full margin it goes straight to the top level for the max power.
+    static func level(_ command: Double, previous: Int?, full: Bool) -> Int {
+        var c = command
+        if !(c > 0) { c = 0 }   // also catches NaN
+        if c > 1 { c = 1 }
+        let x = c * Double(maxLevel)
+        let floorX = Int(x.rounded(.down))
+        guard let prev = previous, prev >= 0 else { return min(maxLevel, floorX) }
+        if floorX < prev { return floorX }
+        if full && floorX > prev { return min(maxLevel, floorX) }
+        if x >= Double(prev) + 1.35 { return min(maxLevel, Int((x - 0.35).rounded(.down))) }
+        return min(maxLevel, prev)
     }
 }
 
 // MARK: - Control law
 
-/// Progressive fade with rate damping, levels 0...8 (12.5 % each). Evaluated every 50 ms.
-///   T = lookUp if rate > 0 else lookDown;  pred = pitch + T * rate
-///   c = clamp((limit - pred) / band, 0, 1) * maxPower;  c = 0 at or above the limit
-///   at limit + 6 latch c = 0 until pitch < 8 degrees for 0.3 s
-///   level = c * 8, down at once (rounded down); a rise needs c * 8 >= level + 1.35
-/// App deviation (topSnap): once c is back at max power the level returns to the top for that max power;
-/// without it the hysteresis could never climb back to an integer top (4 at 50 %).
+struct LawResult: Equatable {
+    var level: Int
+    var reason: String
+    /// The phone lies on its side: stop the assist (send byte 0).
+    var stop: Bool
+}
+
+/// Zero at and above the limit. Below it, power fades over 12 degrees, judged by where the front will be 0.30 s
+/// ahead while rising and 0.15 s ahead while falling. At limit + 6 degrees it latches off until the front has been
+/// under 8 degrees for 0.3 s.
 struct ControlLaw {
-    static let hyst = 0.35
+    static let band = 12.0
+    static let lookUp = 0.30
+    static let lookDown = 0.15
     static let hard = 6.0
     static let rearmBelow = 8.0
-    static let rearmHold = 0.3
+    static let rearmMs = 300.0
+    static let riseMs = 500.0
+    static let stallMs = 100.0
+    static let lostMs = 300.0
+    static let pitchMin = -20.0
+    static let pitchMax = 60.0
+    static let sideDeg = 50.0
+    static let sideMs = 400.0
 
-    var limit: Double
-    var band: Double
-    var lookUp: Double
-    var lookDown: Double
-    var cmax: Double
-    var topSnap = true
-
-    private(set) var level = 8
-    private(set) var c = 0.0
+    let limit: Double
+    let maxEighths: Int
+    private(set) var level: Int? = nil
     private(set) var latched = false
+    /// Motion data lost or angle out of range. Power stays at zero until a new ARM.
+    private(set) var fault = false
+    private(set) var faultReason = ""
+    private var full = false
     private var lowSince: Double? = nil
+    private var sideSince: Double? = nil
+    private var riseSince: Double? = nil
 
-    init(limit: Double, band: Double, lookUp: Double, lookDown: Double, cmax: Double, topSnap: Bool = true) {
+    init(limit: Double, maxEighths: Int) {
         self.limit = limit
-        self.band = band
-        self.lookUp = lookUp
-        self.lookDown = lookDown
-        self.cmax = cmax
-        self.topSnap = topSnap
-        self.c = cmax
+        self.maxEighths = maxEighths
     }
 
     init(settings: WheelieSettings) {
-        self.init(limit: settings.limitDeg, band: settings.bandDeg, lookUp: settings.lookUpS,
-                  lookDown: settings.lookDownS, cmax: settings.cmax)
+        self.init(limit: Double(settings.limitDeg), maxEighths: settings.maxEighths)
     }
 
-    var top: Int { min(8, Int((cmax * 8.0 + 1e-9).rounded(.down))) }
-
-    mutating func reset() {
-        level = 8
-        latched = false
-        lowSince = nil
-    }
-
-    @discardableResult
-    mutating func step(t: Double, pitch: Double, rate: Double) -> Int {
-        let cut = limit
-        let look = rate > 0 ? lookUp : lookDown
-        let pred = pitch + look * rate
-        var cc = (cut - pred) / band
-        if pitch >= cut { cc = 0.0 }
-        if pitch >= cut + Self.hard { latched = true }
+    /// Power command 0...1 from pitch and rate.
+    mutating func command(pitch: Double, rate: Double, now: Double) -> Double {
+        let look = rate > 0 ? Self.lookUp : Self.lookDown
+        let predicted = pitch + look * rate
+        let margin = (limit - predicted) / Self.band
+        var x = max(0.0, min(1.0, margin)) * (Double(maxEighths) / 8.0)
+        full = margin >= 1
+        if pitch >= limit {
+            x = 0
+            full = false
+        }
+        if pitch >= limit + Self.hard { latched = true }
         if latched {
             if pitch < Self.rearmBelow {
-                if lowSince == nil { lowSince = t }
-                if let since = lowSince, t - since > Self.rearmHold { latched = false }
+                let since = lowSince ?? now
+                lowSince = since
+                if now - since >= Self.rearmMs {
+                    latched = false
+                    lowSince = nil
+                }
             } else {
                 lowSince = nil
             }
-            cc = 0.0
+            if latched {
+                x = 0
+                full = false
+            }
         }
-        c = max(0.0, min(1.0, cc)) * cmax
-        let x = c * 8.0
-        if x < Double(level) {
-            level = Int(x.rounded(.down))
+        return x
+    }
+
+    /// The level rule plus a timed rise: once c * 8 >= level + 1 has held for 0.5 s, rise to c * 8 rounded down.
+    private mutating func setLevel(_ x: Double, now: Double) -> Int {
+        var k = LevelRule.level(x, previous: level, full: full)
+        if let prev = level, k <= prev, x * 8 >= Double(prev) + 1 {
+            let since = riseSince ?? now
+            riseSince = since
+            if now - since >= Self.riseMs {
+                k = min(8, Int((x * 8).rounded(.down)))
+                riseSince = nil
+            }
         } else {
-            if x >= Double(level) + 1.0 + Self.hyst {
-                level = min(8, Int((x - Self.hyst).rounded(.down)))
-            }
-            if topSnap && x >= cmax * 8.0 - 1e-9 && level < top {
-                level = top
-            }
+            riseSince = nil
         }
-        return level
+        level = k
+        return k
+    }
+
+    private mutating func zero(_ reason: String, stop: Bool = false) -> LawResult {
+        level = 0
+        return LawResult(level: 0, reason: reason, stop: stop)
+    }
+
+    /// One evaluation, once per write slot. lastMotion is when the last motion sample arrived.
+    mutating func step(now: Double, lastMotion: Double?, pitch: Double, rate: Double, lean: Double) -> LawResult {
+        let gap = lastMotion.map { now - $0 } ?? Double.infinity
+        if lean > Self.sideDeg && gap < Self.stallMs {
+            let since = sideSince ?? now
+            sideSince = since
+            if now - since >= Self.sideMs { return zero("phone on its side", stop: true) }
+        } else {
+            sideSince = nil
+        }
+        if fault {
+            riseSince = nil
+            return zero(faultReason)
+        }
+        if gap >= Self.lostMs {
+            fault = true
+            faultReason = "motion sensor stopped"
+            return zero(faultReason)
+        }
+        if !(pitch >= Self.pitchMin && pitch <= Self.pitchMax) {   // also catches NaN
+            fault = true
+            faultReason = "angle out of range"
+            return zero(faultReason)
+        }
+        if gap >= Self.stallMs {
+            riseSince = nil
+            return zero("motion sensor late")
+        }
+        let x = command(pitch: pitch, rate: rate, now: now)
+        let k = setLevel(x, now: now)
+        return LawResult(level: k, reason: latched ? "over the limit" : "", stop: false)
+    }
+
+    /// The level shown while not armed: same law and level rule, without the fault checks.
+    mutating func preview(pitch: Double, rate: Double, now: Double) -> Int {
+        let x = command(pitch: pitch, rate: rate, now: now)
+        return setLevel(x, now: now)
+    }
+
+    /// Percent of full +4 power on level ground, standing still, for these settings.
+    static func groundPercent(_ settings: WheelieSettings) -> Int {
+        var law = ControlLaw(settings: settings)
+        return WheelieSettings.percent[law.preview(pitch: 0, rate: 0, now: 0)]
     }
 }
 
-// MARK: - r340 code encoder
+// MARK: - Code sender
 
-/// Level k (0...8) is sent on the drive-mode byte as the codes k+2 and k+3, alternating every >= 150 ms; the
-/// lower code goes first after a level change. The r340 controller uses the lower of the last two distinct
-/// codes, so levels are absolute and any change of the byte is the heartbeat.
-/// App deviation (fastFall): on a fall the new lower code is sent at once instead of waiting for the flip.
-struct CodeEncoder {
-    static let heartbeat = 0.150
-    var fastFall = true
-    private(set) var lastCode: Int? = nil
-    private var lastFlip = -1.0
-    private var levelSent: Int? = nil
+/// Level k (0...8) is sent as the codes k+2 and k+3, alternating. The controller takes the lower of the last two
+/// different codes, so a lost or repeated code never raises power. A write starts at most every 50 ms and never while
+/// one is pending; each code is held for at least 150 ms; after a level change the lower code goes first. A fall goes
+/// out in the next free slot, a rise waits for the hold. 0 means assist off and is never sent from here; 1 is the
+/// display's own start-up value and is never sent at all.
+struct CodeSender {
+    static let slotMs = 50.0
+    static let holdMs = 150.0
+    static let off = 0
 
-    init(fastFall: Bool = true) { self.fastFall = fastFall }
-
-    mutating func reset() {
-        lastCode = nil
-        lastFlip = -1.0
-        levelSent = nil
+    private struct Undo {
+        let level: Int?
+        let code: Int?
+        let since: Double
     }
 
-    mutating func next(t: Double, level k: Int) -> Int {
-        let base = k + 2
-        let last = lastCode
-        var falling = false
-        if let sent = levelSent, k < sent { falling = true }
-        var code: Int
-        if let l = last, !(l < base || l > base + 1), !(fastFall && falling && l != base) {
-            if t - lastFlip >= Self.heartbeat - 1e-9 {
-                code = (l == base) ? base + 1 : base
-            } else if let sent = levelSent, k > sent, l == base {
-                code = base + 1
-            } else {
-                code = l
+    private(set) var level: Int? = nil
+    private(set) var code: Int? = nil
+    /// When the latest write started.
+    private(set) var last = -1e12
+    private(set) var pending = false
+    private var since = -1e12
+    private var undo: Undo? = nil
+
+    func ready(now: Double) -> Bool { !pending && now - last >= Self.slotMs }
+
+    /// The code to write now, or nil when no write may start.
+    mutating func next(level wanted: Int, now: Double) -> Int? {
+        guard ready(now: now) else { return nil }
+        let k = min(max(wanted, 0), LevelRule.maxLevel)
+        let low = k + 2, high = k + 3
+        var newCode = low
+        var newLevel = k
+        if let held = code, let sent = level, k >= sent {
+            newCode = held
+            newLevel = sent
+            if now - since >= Self.holdMs {
+                newCode = held == low ? high : low
+                newLevel = k
             }
-        } else {
-            code = base
         }
-        if code != last { lastFlip = t }
-        lastCode = code
-        levelSent = k
-        return code
+        undo = Undo(level: level, code: code, since: since)
+        if newCode != code { since = now }
+        level = newLevel
+        code = newCode
+        last = now
+        pending = true
+        return newCode
+    }
+
+    mutating func acknowledged() {
+        pending = false
+        undo = nil
+    }
+
+    /// The display never got this write, so forget it.
+    mutating func failed() {
+        if let u = undo {
+            level = u.level
+            code = u.code
+            since = u.since
+            undo = nil
+        }
+        pending = false
     }
 }
 
@@ -211,50 +310,76 @@ struct Vec3: Equatable, Codable {
     }
 }
 
-struct MountCalibration: Codable, Equatable {
-    var level: Vec3     // gravity direction with the bike level (device frame)
-    var axis: Vec3      // pitch axis, unit
-    var sign: Double    // +1 or -1: gyro sign that makes front-up positive
+/// One motion sample of the calibration lift. acceleration includes gravity; omega is in deg/s.
+struct LiftSample {
+    var acceleration: Vec3
+    var omega: Vec3
+    var dt: Double
+}
+
+struct MountCalibration: Equatable {
+    var level: Vec3        // gravity direction with the bike level (device frame)
+    var axis: Vec3         // pitch axis, unit
+    var sign: Double       // +1 or -1: gyro sign that makes front-up positive
+    var lift: Double       // angle of the calibration lift, degrees
+    var axisError: Double  // disagreement of the gravity and gyro axes, degrees
+    var pitch: Double      // filter angle at the end of the lift, degrees
     var date: Date
 }
 
 enum CalibrationError: Error, Equatable {
-    case tilt, gyro, axis
+    case tilt, gyro, axis, scale, negative
     var message: String {
         switch self {
-        case .tilt: return "The front was not lifted far enough (at least 12 degrees)."
-        case .gyro: return "The gyro saw no rotation. Lift the front again, a little slower."
-        case .axis: return "The phone turned sideways while lifting. Lift straight up and try again."
+        case .tilt: return "The front was not lifted far enough."
+        case .gyro: return "The gyro saw no turn."
+        case .axis: return "The phone turned sideways during the lift. Lift the front straight up."
+        case .scale: return "The gyro and the tilt sensor disagree on the size of the lift. Check that the phone is tight in its mount."
+        case .negative: return "The lift read as front-down. Start with both wheels on the ground and lift the front."
         }
     }
 }
 
 enum MountMath {
     static let deg = 180.0 / Double.pi
-    static let minTilt = 12.0
-    static let minGyro = 4.0
+    /// How far the front must be up before the lift is judged.
+    static let liftTilt = 12.0
+    static let minTilt = 6.0
+    static let minGyro = 6.0
     static let maxAxisError = 20.0
+    static let scaleRange: ClosedRange<Double> = 0.5...2.0
 
     static func tilt(_ a: Vec3, _ b: Vec3) -> Double {
         acos(max(-1.0, min(1.0, a.normalized.dot(b.normalized)))) * deg
     }
 
-    /// Learns the pitch axis from the level gravity, the lifted gravity and the integrated gyro (degrees).
-    static func learnAxis(level g0: Vec3, lifted gLift: Vec3, gyroIntegral: Vec3) -> Result<(axis: Vec3, sign: Double), CalibrationError> {
-        let a = g0.normalized, b = gLift.normalized
-        let tiltDeg = acos(max(-1.0, min(1.0, a.dot(b)))) * deg
-        if tiltDeg < minTilt { return .failure(.tilt) }
+    /// Learns how the phone is mounted from gravity at rest, gravity with the front up, the gyro integrated over the
+    /// lift (degrees) and the lift's samples, which are replayed through the real filter.
+    static func calibrate(level g0: Vec3, lifted g1: Vec3, gyro: Vec3, samples: [LiftSample],
+                          date: Date = Date()) -> Result<MountCalibration, CalibrationError> {
+        let a = g0.normalized, b = g1.normalized
+        guard tilt(a, b) >= minTilt else { return .failure(.tilt) }
         let axis = a.cross(b).normalized
-        let about = gyroIntegral.dot(axis)
-        if abs(about) < minGyro { return .failure(.gyro) }
-        let gdir = gyroIntegral.normalized
-        let err = acos(max(-1.0, min(1.0, abs(gdir.dot(axis))))) * deg
-        if err > maxAxisError { return .failure(.axis) }
-        return .success((axis: axis, sign: about > 0 ? 1.0 : -1.0))
+        let turned = gyro.length
+        guard turned >= minGyro else { return .failure(.gyro) }
+        let about = gyro.dot(axis)
+        let err = acos(max(0.0, min(1.0, abs(about / turned)))) * deg
+        guard err <= maxAxisError else { return .failure(.axis) }
+        let sign = about >= 0 ? 1.0 : -1.0
+        let lift = accelPitch(level: a, axis: axis, acceleration: b)
+        guard scaleRange.contains(abs(about) / lift) else { return .failure(.scale) }
+        var filter = PitchFilter()
+        for s in samples {
+            filter.update(dt: s.dt, rawRate: pitchRate(axis: axis, sign: sign, omegaDeg: s.omega),
+                          accelAngle: accelPitch(level: a, axis: axis, acceleration: s.acceleration))
+        }
+        if !samples.isEmpty && !(filter.pitch > 0) { return .failure(.negative) }
+        return .success(MountCalibration(level: a, axis: axis, sign: sign, lift: lift, axisError: err,
+                                         pitch: samples.isEmpty ? lift : filter.pitch, date: date))
     }
 
-    /// Front-up angle of gravity g relative to level, about the learned axis (degrees).
-    static func accelPitch(level g0: Vec3, axis: Vec3, gravity g: Vec3) -> Double {
+    /// Front-up angle of the measured acceleration relative to level, about the learned axis (degrees).
+    static func accelPitch(level g0: Vec3, axis: Vec3, acceleration g: Vec3) -> Double {
         let a = g0.normalized, n = g.normalized
         return atan2(a.cross(n).dot(axis), a.dot(n)) * deg
     }
@@ -264,44 +389,7 @@ enum MountMath {
     }
 
     static func lean(axis: Vec3, gravity g: Vec3) -> Double {
-        let n = g.normalized
-        return asin(max(0.0, min(1.0, abs(n.dot(axis))))) * deg
-    }
-}
-
-// MARK: - Safety
-
-enum SafetyVerdict: Equatable {
-    case ok
-    case zero              // send level 0 this tick
-    case latch(String)     // level 0 until a new ARM tap
-}
-
-/// No motion event for 100 ms: level 0. For 300 ms, pitch outside -20...60, or lean over 50 degrees for 0.4 s:
-/// latch at level 0 until the rider arms again.
-struct SafetyMonitor {
-    static let stallZero = 0.10
-    static let stallLatch = 0.30
-    static let leanLimit = 50.0
-    static let leanHold = 0.4
-    static let pitchMin = -20.0
-    static let pitchMax = 60.0
-    private var leanSince: Double? = nil
-
-    mutating func reset() { leanSince = nil }
-
-    mutating func evaluate(now: Double, lastMotion: Double, pitch: Double, lean: Double) -> SafetyVerdict {
-        let age = now - lastMotion
-        if age > Self.stallLatch { return .latch("motion sensor stalled") }
-        if pitch < Self.pitchMin || pitch > Self.pitchMax { return .latch("pitch out of range") }
-        if lean > Self.leanLimit {
-            if leanSince == nil { leanSince = now }
-            if let since = leanSince, now - since >= Self.leanHold { return .latch("bike on its side") }
-        } else {
-            leanSince = nil
-        }
-        if age > Self.stallZero { return .zero }
-        return .ok
+        asin(max(0.0, min(1.0, abs(g.normalized.dot(axis))))) * deg
     }
 }
 
@@ -313,33 +401,38 @@ struct ArmingInputs {
     var calibrated: Bool
     var screenAwake: Bool
     var foreground: Bool
-    var steadyLevelSeconds: Double   // how long pitch has been within 8 degrees and |rate| < 5 deg/s
+    var motionFresh: Bool            // a motion sample arrived within the last 100 ms
+    var steadyLevelMs: Double        // how long pitch has been within 8 degrees and the rate under 5 deg/s
     var motionHz: Double
     var medianAckMs: Double?
 }
 
 enum Arming {
-    static let steadyNeeded = 1.0
+    static let steadyNeededMs = 1000.0
     static let minMotionHz = 50.0
     static let maxMedianAckMs = 80.0
     static let levelTolerance = 8.0
     static let rateTolerance = 5.0
+
+    static func isSteady(pitch: Double, rate: Double) -> Bool {
+        abs(pitch) <= levelTolerance && abs(rate) < rateTolerance
+    }
 
     /// Reasons arming is refused; empty means the rider may arm.
     static func blockers(_ i: ArmingInputs) -> [String] {
         var out: [String] = []
         if !i.signedIn { out.append("Not connected and signed in to the bike.") }
         if !i.versionOK { out.append("Controller firmware r340 is not confirmed.") }
-        if !i.calibrated { out.append("Calibrate the phone mount first.") }
+        if !i.calibrated { out.append("Calibrate first, with the phone in its mount.") }
         if !i.foreground { out.append("The app must be in front.") }
-        if !i.screenAwake { out.append("Screen keep-awake is not active.") }
-        if i.motionHz < minMotionHz { out.append("Motion sensor too slow (\(Int(i.motionHz)) Hz, needs 50).") }
+        if !i.screenAwake { out.append("The screen is not being kept on.") }
+        if !i.motionFresh || i.motionHz < minMotionHz { out.append("The motion sensor is not running fast enough.") }
         if let m = i.medianAckMs {
-            if m >= maxMedianAckMs { out.append("Bluetooth too slow (median \(Int(m)) ms, needs under 80).") }
+            if m >= maxMedianAckMs { out.append("Bluetooth is slow: writes take \(Int(m)) ms, the limit is 80.") }
         } else {
-            out.append("Bluetooth link not measured yet.")
+            out.append("Bluetooth write time not measured yet.")
         }
-        if i.steadyLevelSeconds < steadyNeeded { out.append("Hold the bike level and still for 1 s.") }
+        if !i.motionFresh || i.steadyLevelMs < steadyNeededMs { out.append("Front down and still for 1 second.") }
         return out
     }
 }

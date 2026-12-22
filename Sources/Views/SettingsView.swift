@@ -2,7 +2,6 @@ import SwiftUI
 
 struct SettingsView: View {
     @EnvironmentObject var model: AppModel
-    @State private var showAdvanced = false
 
     var body: some View {
         NavigationView {
@@ -30,11 +29,13 @@ struct SettingsView: View {
                 }
 
                 wheelieSection
+                parkLockSection
 
                 Section("Display") {
                     LabeledContent("Remembered", value: model.rememberedName ?? "none")
                     if model.rememberedName != nil {
                         Button("Forget this display", role: .destructive) { model.forgetDevice() }
+                            .disabled(model.wheelieSnap.mode.isActive)
                     }
                     NavigationLink("Diagnostics") { DiagnosticsView() }
                 }
@@ -62,42 +63,39 @@ struct SettingsView: View {
     }
 
     private var wheelieSection: some View {
-        let active = model.wheelieSnap.mode.isActive
-        return Section {
+        Section {
             Stepper(value: $model.settings.wheelie.limitDeg, in: WheelieSettings.limitRange, step: WheelieSettings.limitStep) {
-                Text("Limit angle: \(Int(model.settings.wheelie.limitDeg))°")
+                Text("Limit angle: \(model.settings.wheelie.limitDeg)°")
             }
-            Picker("Max power", selection: $model.settings.wheelie.maxPowerPct) {
-                ForEach(WheelieSettings.maxPowerChoices, id: \.self) { Text("\($0) %").tag($0) }
-            }
-            Button("First-ride defaults (16°, 50 %)") {
-                model.settings.wheelie.limitDeg = 16
-                model.settings.wheelie.maxPowerPct = 50
-            }
-            DisclosureGroup("Advanced", isExpanded: $showAdvanced) {
-                Stepper(value: $model.settings.wheelie.bandDeg, in: WheelieSettings.bandRange, step: 1) {
-                    Text("Fade band: \(Int(model.settings.wheelie.bandDeg))°")
-                }
-                Stepper(value: $model.settings.wheelie.lookUpS, in: WheelieSettings.lookUpRange, step: 0.05) {
-                    Text(String(format: "Look-ahead rising: %.2f s", model.settings.wheelie.lookUpS))
-                }
-                Stepper(value: $model.settings.wheelie.lookDownS, in: WheelieSettings.lookDownRange, step: 0.05) {
-                    Text(String(format: "Look-ahead falling: %.2f s", model.settings.wheelie.lookDownS))
-                }
-                Button("Design defaults (12°, 0.30 s, 0.15 s)") {
-                    model.settings.wheelie.bandDeg = 12
-                    model.settings.wheelie.lookUpS = 0.30
-                    model.settings.wheelie.lookDownS = 0.15
+            Picker("Max power", selection: $model.settings.wheelie.maxEighths) {
+                ForEach(WheelieSettings.maxChoices, id: \.self) { k in
+                    Text("\(WheelieSettings.percent[k]) %").tag(k)
                 }
             }
+            Button("First-ride settings (10°, 50 %)") { model.settings.wheelie = WheelieSettings() }
             Toggle("r340 is flashed (shows the wheelie screen)", isOn: $model.settings.acknowledgedR340)
-            Toggle("Allow arming when the display reports no controller version", isOn: $model.settings.allowUnreadableVersion)
+            Toggle("Allow ARM when the firmware version cannot be read", isOn: $model.allowUnreadableVersion)
+                .disabled(!model.phase.isReady)
         } header: {
             Text("Wheelie assist")
         } footer: {
-            Text("A version the display reports as anything other than 340 always refuses arming. Settings cannot change while the assist is armed.")
+            Text("The last switch can be turned on only while connected, and it goes off when the bike disconnects. Use it only if you flashed r340 yourself. A bike that reports any other version is always refused.")
         }
-        .disabled(active)
+        .disabled(model.wheelieSnap.mode.isActive)
+    }
+
+    private var parkLockSection: some View {
+        Section {
+            Text("The bike starts locked every time it is switched on. Locked means no drive from the throttle or the pedals at any level.")
+            Text("To unlock, close the throttle, keep the pedals still, and set these levels on the bike's display: +3, +2, +3, +4. It unlocks about 0.2 s after the throttle has been closed.")
+            Text("To lock, stand still with the throttle closed and go from level 0 to +4 within 4 seconds. Then open the throttle about half to check that nothing happens.")
+            Text("For the 20 mph cap, set +1, +2, +1, 0 on the display while unlocked. The unlock code lifts the cap.")
+        } header: {
+            Text("Park lock")
+        } footer: {
+            Text("The app never sends these codes. The lock is not a brake and will not hold the bike on a slope. If drive stops in the middle of a ride, the controller may have restarted: stop, then unlock it again.")
+        }
+        .font(.callout)
     }
 }
 

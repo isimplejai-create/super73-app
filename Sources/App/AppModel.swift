@@ -10,8 +10,6 @@ struct AppSettings: Codable, Equatable {
     var wheelie = WheelieSettings()
     /// The rider confirmed that controller firmware r340 is flashed (gate in front of the wheelie screen).
     var acknowledgedR340 = false
-    /// Allow arming when the display does not report a readable controller version (FAFA).
-    var allowUnreadableVersion = false
 }
 
 struct Trip: Codable, Identifiable, Equatable {
@@ -68,6 +66,12 @@ final class AppModel: NSObject, ObservableObject {
     @Published var ackMedianMs: Double? = nil
     @Published var ackLastMs: Double? = nil
     @Published var logLines: [String] = []
+    /// Why the last tap on an assist button did nothing.
+    @Published var assistNotice: String? = nil
+    /// Arm although the display has not reported a readable controller version. Holds for this connection only.
+    @Published var allowUnreadableVersion = false {
+        didSet { if oldValue != allowUnreadableVersion { pushVersionGate() } }
+    }
     @Published var settings: AppSettings {
         didSet { settingsChanged(from: oldValue) }
     }
@@ -94,6 +98,7 @@ final class AppModel: NSObject, ObservableObject {
         var loaded = AppSettings()
         if let data = d.data(forKey: Keys.settings), let s = try? JSONDecoder().decode(AppSettings.self, from: data) {
             loaded = s
+            loaded.wheelie = s.wheelie.validated()
         }
         _settings = Published(initialValue: loaded)
         if let s = d.string(forKey: Keys.deviceID) { rememberedID = UUID(uuidString: s) }
@@ -109,8 +114,7 @@ final class AppModel: NSObject, ObservableObject {
 
         link.onEvent = { [weak self] e in self?.handle(e) }
         let w = wheelie
-        link.onQueueRecord = { r in w.bikeRecord(r) }
-        link.onQueueDisconnect = { w.linkDropped() }
+        link.onQueueDisconnect = { [weak w] in w?.linkDropped() }
         wheelie.onSnapshot = { [weak self] s in self?.wheelieSnap = s }
         wheelie.update(settings: settings.wheelie)
         pushVersionGate()
@@ -135,7 +139,7 @@ final class AppModel: NSObject, ObservableObject {
         // Earliest signal for screen lock, app switch, Control Center: stop the assist first.
         let task = UIApplication.shared.beginBackgroundTask(withName: "wheelie-stop", expirationHandler: nil)
         wheelie.setForeground(false)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { UIApplication.shared.endBackgroundTask(task) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { UIApplication.shared.endBackgroundTask(task) }
         persist()
     }
 
@@ -180,9 +184,7 @@ final class AppModel: NSObject, ObservableObject {
         if let data = try? JSONEncoder().encode(settings) { UserDefaults.standard.set(data, forKey: Keys.settings) }
         if old.keyHex != settings.keyHex, let k = BikeProtocol.parseHexKey(settings.keyHex) { link.setKey(k) }
         if old.wheelie != settings.wheelie { wheelie.update(settings: settings.wheelie) }
-        if old.acknowledgedR340 != settings.acknowledgedR340 || old.allowUnreadableVersion != settings.allowUnreadableVersion {
-            pushVersionGate()
-        }
+        if old.acknowledgedR340 != settings.acknowledgedR340 { pushVersionGate() }
     }
 
     /// Arming needs the r340 acknowledgement and, when the display reports a controller version, that it is 340.
@@ -191,7 +193,7 @@ final class AppModel: NSObject, ObservableObject {
         switch versionStatus {
         case .some(.r340): return true
         case .some(.other): return false
-        case .some(.unknown), .none: return settings.allowUnreadableVersion
+        case .some(.unknown), .none: return allowUnreadableVersion
         }
     }
 
@@ -215,8 +217,8 @@ final class AppModel: NSObject, ObservableObject {
         UserDefaults.standard.removeObject(forKey: Keys.deviceName)
     }
 
-    func setAssist(_ a: Int) { link.setControl(assist: a) }
-    func setLight(_ on: Bool) { link.setControl(light: on) }
+    func stepAssist(up: Bool) { link.stepAssist(up: up) }
+    func setLight(_ on: Bool) { link.setLight(on) }
 
     func startTrip() {
         guard currentTrip == nil else { return }
@@ -272,6 +274,9 @@ final class AppModel: NSObject, ObservableObject {
             phase = p
             if !p.isReady {
                 displaySpeedKmh = nil
+                control = nil
+                assistNotice = nil
+                allowUnreadableVersion = false
                 if controllerVersionRaw != nil || versionStatus != nil {
                     controllerVersionRaw = nil
                     versionStatus = nil
@@ -296,6 +301,8 @@ final class AppModel: NSObject, ObservableObject {
         case let .ackStats(median, last):
             ackMedianMs = median
             ackLastMs = last
+        case let .notice(text):
+            assistNotice = text
         case let .log(m):
             let f = DateFormatter()
             f.dateFormat = "HH:mm:ss"

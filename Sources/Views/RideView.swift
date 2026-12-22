@@ -6,7 +6,7 @@ struct RideView: View {
     @State private var showPicker = false
 
     private var unit: SpeedUnit { model.settings.unit }
-    private var controlsEnabled: Bool { model.phase.isReady && !model.wheelieSnap.mode.isActive && !protocolBlocked }
+    private var assistActive: Bool { model.wheelieSnap.mode.isActive }
     private var protocolBlocked: Bool {
         if let r = model.firmwareRevision { return r != "221122" }
         return false
@@ -45,9 +45,12 @@ struct RideView: View {
             HStack {
                 Button(model.rememberedName == nil ? "Choose display" : "Change display") { showPicker = true }
                     .buttonStyle(.bordered)
+                    .disabled(assistActive)
                 Spacer()
                 if model.phase.isReady {
-                    Button("Disconnect") { model.link.disconnect(forget: false) }.buttonStyle(.bordered)
+                    Button("Disconnect") { model.link.disconnect(forget: false) }
+                        .buttonStyle(.bordered)
+                        .disabled(assistActive)
                 } else if model.rememberedName != nil {
                     Button("Reconnect") { model.link.reconnect() }.buttonStyle(.borderedProminent)
                 }
@@ -95,32 +98,43 @@ struct RideView: View {
     private var controlsCard: some View {
         Card {
             Text("Assist").font(.headline)
-            HStack(spacing: 8) {
-                ForEach(0..<5, id: \.self) { a in
-                    let selected = model.control?.assist == a
-                    Button {
-                        model.setAssist(a)
-                    } label: {
-                        Text(assistLabel(a))
-                            .font(.title3.weight(.semibold))
-                            .frame(maxWidth: .infinity, minHeight: 48)
-                    }
-                    .buttonStyle(.plain)
-                    .background(RoundedRectangle(cornerRadius: 10).fill(selected ? Palette.accent : Color(white: 0.18)))
-                    .foregroundColor(selected ? .black : .primary)
-                    .disabled(!controlsEnabled)
-                    .opacity(controlsEnabled ? 1 : 0.4)
-                }
+            HStack(spacing: 12) {
+                assistButton(up: false)
+                Text(model.currentAssist.map(assistLabel) ?? "--")
+                    .font(.system(size: 34, weight: .bold, design: .rounded))
+                    .frame(maxWidth: .infinity)
+                assistButton(up: true)
             }
+            Text("Each tap moves one level.").font(.caption).foregroundColor(.secondary)
+            if let n = model.assistNotice {
+                Text(n).font(.footnote).foregroundColor(Palette.warn)
+            }
+            Text("No drive after switching on? The bike starts locked. Settings > Park lock shows how to unlock it.")
+                .font(.footnote).foregroundColor(.secondary)
             Toggle(isOn: Binding(get: { model.control?.light ?? false }, set: { model.setLight($0) })) {
                 Text("Lights").font(.headline)
             }
             .disabled(!model.phase.isReady || protocolBlocked)
-            if model.wheelieSnap.mode.isActive {
-                Text("Wheelie assist is active: assist is held at +4. Lights still work.")
-                    .font(.footnote).foregroundColor(Palette.warn)
-            }
         }
+    }
+
+    private func assistButton(up: Bool) -> some View {
+        let level = model.currentAssist
+        let atEnd = up ? (level ?? 4) >= 4 : (level ?? 0) <= 0
+        let enabled = !atEnd && !assistActive && !protocolBlocked
+        return Button {
+            model.stepAssist(up: up)
+        } label: {
+            Image(systemName: up ? "plus" : "minus")
+                .font(.title2.weight(.bold))
+                .frame(width: 84, height: 56)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .background(RoundedRectangle(cornerRadius: 10).fill(Color(white: 0.2)))
+        .disabled(!enabled)
+        .opacity(enabled ? 1 : 0.4)
+        .accessibilityLabel(up ? "Assist up one level" : "Assist down one level")
     }
 
     private var rideCard: some View {
