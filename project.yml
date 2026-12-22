@@ -1,0 +1,67 @@
+# XcodeGen spec. The workflow runs `xcodegen generate` to make Super73.xcodeproj; nothing hand-written.
+name: Super73
+options:
+  bundleIdPrefix: local.super73
+  deploymentTarget:
+    iOS: "16.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    SWIFT_STRICT_CONCURRENCY: minimal
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+targets:
+  Super73:
+    type: application
+    platform: iOS
+    sources:
+      - path: Sources
+    info:
+      path: Config/Info.plist
+      properties:
+        CFBundleDisplayName: RX Ride
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSRequiresIPhoneOS: true
+        UILaunchScreen: {}
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: false
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+        UIBackgroundModes:
+          - bluetooth-central
+        NSBluetoothAlwaysUsageDescription: "Connects to your SUPER73 RX display to read the bike's state and change assist, lights and the +4 wheelie limit."
+        NSLocationWhenInUseUsageDescription: "GPS speed and ride distance, used for the ride log and the energy and range estimate."
+        NSMotionUsageDescription: "Measures the bike's pitch from the phone's motion sensors for the +4 wheelie assist."
+    settings:
+      base:
+        PRODUCT_NAME: Super73
+        PRODUCT_BUNDLE_IDENTIFIER: local.super73.rx
+        TARGETED_DEVICE_FAMILY: "1"
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Automatic
+        ENABLE_PREVIEWS: NO
+  Super73Tests:
+    type: bundle.unit-test
+    platform: iOS
+    # Logic tests without a host app: the protocol sources are compiled straight into the test bundle.
+    sources:
+      - path: Tests
+      - path: Sources/Protocol
+      - path: reference/vectors.json
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: local.super73.rx.tests
+        GENERATE_INFOPLIST_FILE: YES
+schemes:
+  Super73:
+    build:
+      targets:
+        Super73: all
+        Super73Tests: [test]
+    test:
+      targets:
+        - Super73Tests

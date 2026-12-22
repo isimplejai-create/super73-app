@@ -1,0 +1,405 @@
+import Foundation
+import SwiftUI
+import CoreLocation
+import UIKit
+
+struct AppSettings: Codable, Equatable {
+    var unit: SpeedUnit = .mph
+    /// Empty = default key (20 bytes of 0xFF).
+    var keyHex: String = ""
+    var wheelie = WheelieSettings()
+    /// The rider confirmed that controller firmware r340 is flashed (gate in front of the wheelie screen).
+    var acknowledgedR340 = false
+    /// Allow arming when the display does not report a readable controller version (FAFA).
+    var allowUnreadableVersion = false
+}
+
+struct Trip: Codable, Identifiable, Equatable {
+    var id = UUID()
+    var start: Date
+    var end: Date?
+    var meters: Double = 0
+    var maxSpeedMps: Double = 0
+    var socStart: Int?
+    var socEnd: Int?
+    var secondsByAssist: [Double] = [0, 0, 0, 0, 0]
+
+    var duration: TimeInterval { (end ?? Date()).timeIntervalSince(start) }
+    var mainAssist: Int? {
+        guard let m = secondsByAssist.max(), m > 0 else { return nil }
+        return secondsByAssist.firstIndex(of: m)
+    }
+    var batteryUsed: Int? {
+        guard let a = socStart, let b = socEnd else { return nil }
+        return a - b
+    }
+}
+
+struct RecordSeen: Identifiable, Equatable {
+    let id: UInt16
+    var hex: String
+    var kind: String
+    var at: Date
+}
+
+/// UI model. Lives on the main thread; BikeLink and WheelieController post events to it on the main queue.
+final class AppModel: NSObject, ObservableObject {
+    let link: BikeLink
+    let wheelie: WheelieController
+
+    @Published var phase: LinkPhase = .starting
+    @Published var devices: [DiscoveredDisplay] = []
+    @Published var control: ControlState? = nil
+    @Published var displaySpeedKmh: Double? = nil
+    @Published var batteryPct: Int? = nil
+    @Published var odometerM: Int? = nil
+    @Published var displayRangeKm: Int? = nil
+    @Published var firmwareRevision: String? = nil
+    @Published var controllerVersionRaw: UInt32? = nil
+    @Published var versionStatus: ControllerVersionStatus? = nil
+    @Published var records: [UInt16: RecordSeen] = [:]
+    @Published var gpsSpeedMps: Double? = nil
+    @Published var locationStatus: CLAuthorizationStatus = .notDetermined
+    @Published var energy = EnergyEstimator()
+    @Published var trips: [Trip] = []
+    @Published var currentTrip: Trip? = nil
+    @Published var wheelieSnap = WheelieSnapshot()
+    @Published var rememberedName: String? = nil
+    @Published var ackMedianMs: Double? = nil
+    @Published var ackLastMs: Double? = nil
+    @Published var logLines: [String] = []
+    @Published var settings: AppSettings {
+        didSet { settingsChanged(from: oldValue) }
+    }
+
+    private(set) var rememberedID: UUID?
+    private let location = CLLocationManager()
+    private var distance = DistanceAccumulator()
+    private var tripTimer: Timer?
+    private var active = true
+
+    private enum Keys {
+        static let settings = "app.settings"
+        static let deviceID = "device.id"
+        static let deviceName = "device.name"
+        static let energy = "energy.estimator"
+        static let currentTrip = "trip.current"
+    }
+
+    override init() {
+        let link = BikeLink()
+        self.link = link
+        self.wheelie = WheelieController(link: link)
+        let d = UserDefaults.standard
+        var loaded = AppSettings()
+        if let data = d.data(forKey: Keys.settings), let s = try? JSONDecoder().decode(AppSettings.self, from: data) {
+            loaded = s
+        }
+        _settings = Published(initialValue: loaded)
+        if let s = d.string(forKey: Keys.deviceID) { rememberedID = UUID(uuidString: s) }
+        super.init()
+        rememberedName = d.string(forKey: Keys.deviceName)
+        if let data = d.data(forKey: Keys.energy), let e = try? JSONDecoder().decode(EnergyEstimator.self, from: data) {
+            energy = e
+        }
+        if let data = d.data(forKey: Keys.currentTrip), let t = try? JSONDecoder().decode(Trip.self, from: data) {
+            currentTrip = t
+        }
+        trips = TripStore.load()
+
+        link.onEvent = { [weak self] e in self?.handle(e) }
+        let w = wheelie
+        link.onQueueRecord = { r in w.bikeRecord(r) }
+        link.onQueueDisconnect = { w.linkDropped() }
+        wheelie.onSnapshot = { [weak self] s in self?.wheelieSnap = s }
+        wheelie.update(settings: settings.wheelie)
+        pushVersionGate()
+
+        location.delegate = self
+        location.desiredAccuracy = kCLLocationAccuracyBest
+        location.activityType = .otherNavigation
+        locationStatus = location.authorizationStatus
+        if currentTrip != nil { startTripTimer() }
+
+        NotificationCenter.default.addObserver(self, selector: #selector(willResignActive),
+                                               name: UIApplication.willResignActiveNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(willResignActive),
+                                               name: UIApplication.protectedDataWillBecomeUnavailableNotification, object: nil)
+
+        link.start(rememberedID: rememberedID, key: currentKey())
+    }
+
+    // MARK: - Lifecycle
+
+    @objc private func willResignActive() {
+        // Earliest signal for screen lock, app switch, Control Center: stop the assist first.
+        let task = UIApplication.shared.beginBackgroundTask(withName: "wheelie-stop", expirationHandler: nil)
+        wheelie.setForeground(false)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { UIApplication.shared.endBackgroundTask(task) }
+        persist()
+    }
+
+    func scenePhaseChanged(_ p: ScenePhase) {
+        switch p {
+        case .active:
+            active = true
+            wheelie.setForeground(true)
+            startLocationIfAllowed()
+            if !phase.isReady { link.reconnect() }
+        case .inactive:
+            wheelie.setForeground(false)
+        case .background:
+            active = false
+            wheelie.setForeground(false)
+            if currentTrip == nil { location.stopUpdatingLocation() }
+            persist()
+        @unknown default:
+            break
+        }
+    }
+
+    private func persist() {
+        let d = UserDefaults.standard
+        if let data = try? JSONEncoder().encode(energy) { d.set(data, forKey: Keys.energy) }
+        if let t = currentTrip, let data = try? JSONEncoder().encode(t) {
+            d.set(data, forKey: Keys.currentTrip)
+        } else {
+            d.removeObject(forKey: Keys.currentTrip)
+        }
+    }
+
+    // MARK: - Settings
+
+    private func currentKey() -> [UInt8] {
+        BikeProtocol.parseHexKey(settings.keyHex) ?? BikeProtocol.defaultKey
+    }
+
+    var keyIsValid: Bool { BikeProtocol.parseHexKey(settings.keyHex) != nil }
+
+    private func settingsChanged(from old: AppSettings) {
+        if let data = try? JSONEncoder().encode(settings) { UserDefaults.standard.set(data, forKey: Keys.settings) }
+        if old.keyHex != settings.keyHex, let k = BikeProtocol.parseHexKey(settings.keyHex) { link.setKey(k) }
+        if old.wheelie != settings.wheelie { wheelie.update(settings: settings.wheelie) }
+        if old.acknowledgedR340 != settings.acknowledgedR340 || old.allowUnreadableVersion != settings.allowUnreadableVersion {
+            pushVersionGate()
+        }
+    }
+
+    /// Arming needs the r340 acknowledgement and, when the display reports a controller version, that it is 340.
+    var versionOK: Bool {
+        guard settings.acknowledgedR340 else { return false }
+        switch versionStatus {
+        case .some(.r340): return true
+        case .some(.other): return false
+        case .some(.unknown), .none: return settings.allowUnreadableVersion
+        }
+    }
+
+    private func pushVersionGate() { wheelie.setVersionOK(versionOK) }
+
+    // MARK: - Commands
+
+    func choose(_ d: DiscoveredDisplay) {
+        rememberedID = d.id
+        rememberedName = d.name
+        UserDefaults.standard.set(d.id.uuidString, forKey: Keys.deviceID)
+        UserDefaults.standard.set(d.name, forKey: Keys.deviceName)
+        link.connect(to: d.id)
+    }
+
+    func forgetDevice() {
+        link.disconnect(forget: true)
+        rememberedID = nil
+        rememberedName = nil
+        UserDefaults.standard.removeObject(forKey: Keys.deviceID)
+        UserDefaults.standard.removeObject(forKey: Keys.deviceName)
+    }
+
+    func setAssist(_ a: Int) { link.setControl(assist: a) }
+    func setLight(_ on: Bool) { link.setControl(light: on) }
+
+    func startTrip() {
+        guard currentTrip == nil else { return }
+        currentTrip = Trip(start: Date(), socStart: batteryPct)
+        distance.reset()
+        startTripTimer()
+        startLocationIfAllowed()
+        persist()
+    }
+
+    func endTrip() {
+        guard var t = currentTrip else { return }
+        t.end = Date()
+        if let b = batteryPct { t.socEnd = b }
+        trips.insert(t, at: 0)
+        TripStore.save(trips)
+        currentTrip = nil
+        tripTimer?.invalidate()
+        tripTimer = nil
+        persist()
+    }
+
+    func deleteTrips(at offsets: IndexSet) {
+        trips.remove(atOffsets: offsets)
+        TripStore.save(trips)
+    }
+
+    func resetEnergy() {
+        energy.clearHistory()
+        persist()
+    }
+
+    private func startTripTimer() {
+        tripTimer?.invalidate()
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
+            guard let self = self, var t = self.currentTrip else { return }
+            if self.phase.isReady, let a = self.control?.assist, (0...4).contains(a) { t.secondsByAssist[a] += 1 }
+            if let b = self.batteryPct {
+                if t.socStart == nil { t.socStart = b }
+                t.socEnd = b
+            }
+            self.currentTrip = t
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        tripTimer = timer
+    }
+
+    // MARK: - Link events
+
+    private func handle(_ e: LinkEvent) {
+        switch e {
+        case let .phase(p):
+            phase = p
+            if !p.isReady {
+                displaySpeedKmh = nil
+                if controllerVersionRaw != nil || versionStatus != nil {
+                    controllerVersionRaw = nil
+                    versionStatus = nil
+                    pushVersionGate()
+                }
+            }
+        case let .devices(d):
+            devices = d
+        case let .record(r, raw):
+            if let id = BikeProtocol.packetID(raw) {
+                records[id] = RecordSeen(id: id, hex: BikeProtocol.hex(raw), kind: r.kind, at: Date())
+            }
+            apply(r)
+        case let .control(c):
+            control = c
+        case let .firmwareRevision(s):
+            firmwareRevision = s
+        case let .connectedDevice(id, name):
+            rememberedID = id
+            if rememberedName == nil { rememberedName = name }
+            UserDefaults.standard.set(id.uuidString, forKey: Keys.deviceID)
+        case let .ackStats(median, last):
+            ackMedianMs = median
+            ackLastMs = last
+        case let .log(m):
+            let f = DateFormatter()
+            f.dateFormat = "HH:mm:ss"
+            logLines.append("[\(f.string(from: Date()))] \(m)")
+            if logLines.count > 200 { logLines.removeFirst(logLines.count - 200) }
+        }
+    }
+
+    private func apply(_ r: TelemetryRecord) {
+        switch r {
+        case let .battery(pct):
+            if batteryPct != pct {
+                batteryPct = pct
+                energy.soc(pct)
+                persist()
+            }
+        case let .speed(kmh):
+            displaySpeedKmh = kmh
+        case let .odometer(m):
+            odometerM = m
+        case let .range(km):
+            displayRangeKm = km
+        case let .versions(controller, _):
+            if controller != 0 || controllerVersionRaw == nil {
+                controllerVersionRaw = controller
+                versionStatus = controller == 0 ? nil : BikeProtocol.controllerVersionStatus(controller)
+                pushVersionGate()
+            }
+        default:
+            break
+        }
+    }
+
+    // MARK: - Derived values for the dashboard
+
+    var currentAssist: Int? { phase.isReady ? control?.assist : nil }
+
+    var whPerMileForCurrentMode: Double? {
+        guard let a = currentAssist else { return energy.overallWhPerMile }
+        return energy.whPerMile(level: a) ?? energy.overallWhPerMile
+    }
+
+    var estimatedRangeMiles: Double? {
+        guard let pct = batteryPct else { return nil }
+        return energy.rangeMiles(level: currentAssist ?? 0, percent: pct)
+    }
+
+    // MARK: - Location
+
+    func requestLocation() {
+        location.requestWhenInUseAuthorization()
+    }
+
+    private func startLocationIfAllowed() {
+        switch location.authorizationStatus {
+        case .authorizedWhenInUse, .authorizedAlways:
+            location.startUpdatingLocation()
+        case .notDetermined:
+            location.requestWhenInUseAuthorization()
+        default:
+            break
+        }
+    }
+}
+
+extension AppModel: CLLocationManagerDelegate {
+    func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
+        locationStatus = manager.authorizationStatus
+        if active { startLocationIfAllowed() }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
+        for loc in locations {
+            gpsSpeedMps = loc.speed >= 0 ? loc.speed : nil
+            let d = distance.add(lat: loc.coordinate.latitude, lon: loc.coordinate.longitude,
+                                 accuracy: loc.horizontalAccuracy)
+            if var t = currentTrip {
+                t.meters += d
+                if loc.speed > t.maxSpeedMps { t.maxSpeedMps = loc.speed }
+                currentTrip = t
+            }
+            if d > 0, let a = currentAssist {
+                energy.addDistance(level: a, miles: Units.metersToMiles(d))
+            }
+        }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
+        gpsSpeedMps = nil
+    }
+}
+
+enum TripStore {
+    private static var url: URL {
+        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+        return dir.appendingPathComponent("trips.json")
+    }
+
+    static func load() -> [Trip] {
+        guard let data = try? Data(contentsOf: url), let t = try? JSONDecoder().decode([Trip].self, from: data) else { return [] }
+        return t
+    }
+
+    static func save(_ trips: [Trip]) {
+        if let data = try? JSONEncoder().encode(trips) { try? data.write(to: url, options: .atomic) }
+    }
+}
