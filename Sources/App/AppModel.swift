@@ -135,11 +135,14 @@ final class AppModel: NSObject, ObservableObject {
 
     // MARK: - Lifecycle
 
-    @objc private func willResignActive() {
+    @MainActor @objc private func willResignActive() {
         // Earliest signal for screen lock, app switch, Control Center: stop the assist first.
         let task = UIApplication.shared.beginBackgroundTask(withName: "wheelie-stop", expirationHandler: nil)
         wheelie.setForeground(false)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { UIApplication.shared.endBackgroundTask(task) }
+        Task { @MainActor in
+            try? await Task.sleep(nanoseconds: 5_000_000_000)   // STOP is retried for up to 4 s
+            UIApplication.shared.endBackgroundTask(task)
+        }
         persist()
     }
 
