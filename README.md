@@ -1,8 +1,8 @@
 # RX Ride: iPhone app for the SUPER73 RX
 
 A native SwiftUI app for one bike: a SUPER73 RX with the COMODULE display on build 221122 (protocol v1) and a
-controller running custom firmware r340. It connects over Bluetooth, signs in, shows the ride, changes assist and
-lights, keeps a ride log, and runs the r340 +4 wheelie assist.
+controller running custom firmware r341. It connects over Bluetooth, signs in, shows the ride, changes assist and
+lights, keeps a ride log, and runs the r341 +4 wheelie assist.
 
 The app compiles and its unit tests pass, but it has not run on a phone or talked to the bike yet. See "What is verified"
 before riding.
@@ -18,7 +18,7 @@ before riding.
   estimates and say so on screen.
 - **Controls**: assist up or down one level per tap, lights on and off. A packet changes only the field it is for;
   the other fields are 0xFF, which the display leaves alone.
-- **Wheelie assist (+4 only, r340)**: see the next section.
+- **Wheelie assist (+4 only, r341)**: see the next section.
 - **Rides**: start and end a ride; each ride stores time, GPS distance, top speed, battery at start and end, and the
   assist level used most. Swipe to delete.
 - **Settings**: mph or km/h, sign-in key override (40 hex digits, empty = factory key), wheelie settings, how to
@@ -31,19 +31,19 @@ The bike starts locked every time it is switched on: no drive at any level. Unlo
 explains both.
 
 The assist buttons on the Ride screen are a minus and a plus. Each tap moves one level from the level the bike
-reports, writes are at least 0.1 s apart, and a tap is ignored while the previous one is still being sent. There is no
+reports, writes are at least 0.2 s apart, and a tap is ignored while the previous one is still being sent. There is no
 way to jump from 0 or +1 straight to +4, which with the throttle open would give full power at once. The app also
 refuses the step to +4 within 5 seconds of level 0, because going from 0 to +4 within 4 seconds at a standstill locks
 the bike. The buttons stay off until the bike's level has been read.
 
 ## Wheelie assist
 
-The app does what the r340 page `wheelie-assist.html` does. `reference/page_trace.json` holds the answers of the
+The app does what the r341 page `wheelie-assist.html` does. `reference/page_trace.json` holds the answers of the
 page's own code, and the Swift and Python versions are tested against it.
 
 - **Level.** ARM, the running assist and STOP never change the assist level. Put the bike at +4 on its display. The
   assist limits +4 only.
-- **Firmware.** Arming is refused unless the display reports controller version 340. If the version cannot be read,
+- **Firmware.** Arming is refused unless the display reports controller version 341. If the version cannot be read,
   a switch on the wheelie screen allows arming for this connection; it goes off when the bike disconnects.
 - **Angle.** Gyro turned into an angle about the calibrated axis, with a slow correction from the accelerometer of at
   most 1.5 degrees per second.
@@ -55,7 +55,7 @@ page's own code, and the Swift and Python versions are tested against it.
   degrees for 0.3 s.
 - **Settings**: limit angle 6 to 34 degrees in steps of 2 (first ride: 10), max power 50, 62, 75, 88 or 100 % (first
   ride: 50, which is 38 % on level ground). They cannot be changed while armed.
-- **ARM** needs: signed in, firmware 340, calibrated, app in front with the screen kept on, motion data at 50 Hz or
+- **ARM** needs: signed in, firmware 341, calibrated, app in front with the screen kept on, motion data at 50 Hz or
   more, median Bluetooth write time under 80 ms, and the front down and still for 1 second.
 - **After ARM** the controller starts limiting only once the throttle has been closed for 0.2 s with the pedals
   still. The app cannot see that. For the whole armed time it shows "ARMED: close the throttle for a moment. Until
@@ -63,7 +63,7 @@ page's own code, and the Swift and Python versions are tested against it.
 - **STOP** is always at the bottom of the wheelie screen and works whenever the bike is signed in, armed or not.
   Leaving the screen, switching apps or locking the phone sends STOP too.
 
-| Event | App | r340 controller, if the limit had started |
+| Event | App | r341 controller, if the limit had started |
 | --- | --- | --- |
 | STOP, another tab, app left, phone locked, phone on its side for 0.4 s | sends "off" (byte 0) until the bike confirms it, for at least 0.3 s and at most 4 s | locks if the throttle is open; plain +4 once it is closed |
 | No motion data for 0.1 s | level 0 until data returns | fades to zero |
@@ -71,7 +71,7 @@ page's own code, and the Swift and Python versions are tested against it.
 | A write pending over 0.25 s, 3 failed writes, Bluetooth lost | stops sending and says so | fades from 0.35 s, locks at 0.5 s |
 
 If the throttle was never closed after ARM, the limit had not started and +4 is not limited in any of these cases.
-The app's messages say so.
+The app's messages say so and tell you to close the throttle.
 
 The rear brake is the backup on every lift. The assist log (angle, rate, level, code, write time) can be shared as a
 CSV file from the wheelie screen.
@@ -121,7 +121,7 @@ default ones. It only uses the Bluetooth background mode, which a free personal 
 2. Ride tab > **Choose display**, pick the display (bike on, official SUPER73 app fully closed). iOS may ask to
    pair; accept. The status pill turns green when signed in.
 3. Check the dashboard against the bike's own screen, especially battery % and speed (see below).
-4. Before the first wheelie, do part 6 of `r340-ride-tests.txt` on the stand, with this app in place of the page.
+4. Before the first wheelie, do part 6 of `r341-ride-tests.txt` on the stand, with this app in place of the page.
 
 ## What is verified and what is not
 
@@ -131,7 +131,7 @@ Run on Linux:
   step. Nine of them replay `reference/page_trace.json`: about 3,500 control-law steps, 2,000 sending polls, 22
   calibrations, every packet the page can write, and the page's own `wz_codes.json`.
 
-Run by CI on a Mac (first run 2026-12-22, Xcode 16.4):
+Run by CI on a Mac (first run 2026-12-22, Xcode 16.4, before the change to r341):
 
 - The app compiles for iPhone with no errors and packages as an unsigned IPA.
 - The 27 Swift unit tests pass on an iPhone simulator. They cover `Sources/Protocol` only: packets, the code
@@ -150,10 +150,10 @@ Never run:
   app reads battery % from record `0200` byte 2 (CAN `0x200` data[0]) and speed from `0201` bytes 2-3 (CAN `0x201`
   data[0..1], 0.01 km/h). Both are labelled unverified until checked against the bike's screen; the Diagnostics
   screen shows the raw records. If `0200` never arrives, the energy and range estimate stays empty.
-- **0xFF fields.** That the display leaves a field alone when it gets 0xFF was read from the display's code. The r340
+- **0xFF fields.** That the display leaves a field alone when it gets 0xFF was read from the display's code. The r341
   page relies on it too. Nobody has tried it on the bike. If it were wrong, ARM would do nothing: step 6.2 of the ride
   tests shows that on the stand.
-- **Controller version.** The app reads record `FAFA`, bytes 2 to 5, as the page does. That r340 shows up there as 340
+- **Controller version.** The app reads record `FAFA`, bytes 2 to 5, as the page does. That r341 shows up there as 341
   has not been seen on the bike.
 - **Real link timing.** The connection interval iOS grants and the write-acknowledge times in the mount are not
   known. The app measures and logs them.
@@ -166,7 +166,7 @@ Never run:
 project.yml                  XcodeGen spec; the only place for Info.plist keys (Config/Info.plist is generated)
 Sources/App                  app entry, AppModel (rides, energy, settings, location)
 Sources/BLE/BikeLink.swift   CoreBluetooth: scan, connect, sign-in, telemetry, history reads, 00D1 writes
-Sources/Protocol             pure logic: packets, SHA-1 auth, decoding, control law, code sender, calibration, assist steps, units
+Sources/Protocol             pure logic: packets, SHA-1 auth, decoding, control law, code sender, calibration, assist steps, units, saved settings
 Sources/Motion               wheelie controller: CoreMotion, calibration, write loop, faults, STOP
 Sources/Views                SwiftUI screens
 Tests                        XCTests (protocol logic and the shared vectors)

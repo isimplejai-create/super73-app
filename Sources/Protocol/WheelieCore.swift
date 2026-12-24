@@ -1,6 +1,6 @@
 import Foundation
 
-// r340 wheelie assist, phone side: pitch filter, control law, code sender, calibration, arming checks.
+// r341 wheelie assist, phone side: pitch filter, control law, code sender, calibration, arming checks.
 // A port of the reference page wheelie-assist.html (blocks wz-enc and wz-ctl), operation by operation.
 // Pure logic, nothing beyond Foundation. Python twin: reference/protocol_ref.py.
 // reference/page_trace.json holds what the page's own code answers; the tests check both ports against it.
@@ -422,7 +422,7 @@ enum Arming {
     static func blockers(_ i: ArmingInputs) -> [String] {
         var out: [String] = []
         if !i.signedIn { out.append("Not connected and signed in to the bike.") }
-        if !i.versionOK { out.append("Controller firmware r340 is not confirmed.") }
+        if !i.versionOK { out.append("Controller firmware r341 is not confirmed.") }
         if !i.calibrated { out.append("Calibrate first, with the phone in its mount.") }
         if !i.foreground { out.append("The app must be in front.") }
         if !i.screenAwake { out.append("The screen is not being kept on.") }

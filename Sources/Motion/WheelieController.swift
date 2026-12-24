@@ -1,7 +1,7 @@
 import Foundation
 import CoreMotion
 
-// r340 wheelie assist, runtime half. Follows the reference page wheelie-assist.html. Everything runs on the BikeLink
+// r341 wheelie assist, runtime half. Follows the reference page wheelie-assist.html. Everything runs on the BikeLink
 // queue: motion samples, the write loop and link callbacks are serialised there, so they cannot race.
 //
 // No write from here touches the assist level. The rider puts the bike at +4 on its display.
@@ -155,7 +155,7 @@ final class WheelieController {
     func setVersionOK(_ ok: Bool) {
         queue.async {
             self.versionOK = ok
-            if !ok && self.mode.isArmed { self.beginStop("firmware r340 is no longer confirmed") }
+            if !ok && self.mode.isArmed { self.beginStop("firmware r341 is no longer confirmed") }
             self.publish(force: true)
         }
     }
@@ -238,7 +238,7 @@ final class WheelieController {
         switch mode {
         case .armed, .faulted:
             enterLinkLost("the bike disconnected",
-                          text: "Lost the bike while armed. If the limit had started, +4 gives no throttle power until you reconnect and tap STOP, or turn the bike off and on. If it had not started, +4 is not limited.")
+                          text: "Lost the bike while armed. Close the throttle. If the limit had started, +4 gives no throttle power until you reconnect and tap STOP, or turn the bike off and on. If it had not started, +4 is not limited.")
         case .stopping:
             finishStop(delivered: stopDelivered)
         case .idle, .linkLost:
@@ -426,7 +426,7 @@ final class WheelieController {
 
     private func stopTapped() {
         guard link.isReady || mode.isActive else {
-            message = "Not connected, so STOP cannot be sent. Connect, then tap STOP. Turning the bike off and on also clears the assist."
+            message = "Not connected, so STOP cannot be sent. Close the throttle. Connect, then tap STOP. Turning the bike off and on also clears the assist."
             publish(force: true)
             return
         }
@@ -456,7 +456,7 @@ final class WheelieController {
         if delivered {
             message = stopPrefix + " Close the throttle for a moment. After that +4 is normal, with no limit."
         } else {
-            message = stopPrefix + " The bike did not get STOP. If the limit had started, +4 gives no throttle power until you reconnect and tap STOP, or turn the bike off and on. If it had not started, +4 is not limited."
+            message = stopPrefix + " The bike did not get STOP. Close the throttle. If the limit had started, +4 gives no throttle power until you reconnect and tap STOP, or turn the bike off and on. If it had not started, +4 is not limited."
         }
         mode = .idle
         endLoop()
@@ -464,7 +464,7 @@ final class WheelieController {
 
     private func enterLinkLost(_ reason: String, text: String? = nil) {
         mode = .linkLost(reason)
-        message = text ?? "LINK problem: \(reason). The app has stopped sending. If the limit had started, +4 fades out and locks with no throttle power; tap STOP once the bike is connected. If it had not started, +4 is not limited."
+        message = text ?? "LINK problem: \(reason). The app has stopped sending. Close the throttle. If the limit had started, +4 gives no throttle power until you tap STOP with the bike connected, or turn the bike off and on. If it had not started, +4 is not limited."
         endLoop()
     }
 
@@ -543,7 +543,7 @@ final class WheelieController {
         }
         if law.fault && mode == .armed {
             mode = .faulted(law.faultReason)
-            message = "Fault: \(law.faultReason). The app is asking for zero power. If the limit had started, +4 gives no throttle power; if it had not, +4 is not limited. Tap STOP, then calibrate and ARM again."
+            message = "Fault: \(law.faultReason). Close the throttle. The app is asking for zero power. If the limit had started, +4 gives no throttle power. If it had not started, +4 is not limited until the throttle has been closed for a moment. Tap STOP, then calibrate and ARM again."
             publish(force: true)
         }
         guard let code = sender.next(level: result.level, now: t) else { return }

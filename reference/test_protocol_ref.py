@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests for the Python reference: documented packets, the r340 controller rule, the r340 page's own answers
+"""Tests for the Python reference: documented packets, the r341 controller rule, the r341 page's own answers
 (page_trace.json, written by page_trace.mjs), and that vectors.json is what the reference produces today.
 
 Run:  python3 reference/test_protocol_ref.py
@@ -60,10 +60,11 @@ class Packets(unittest.TestCase):
         self.assertEqual(P.decode_record(bytes.fromhex("0300"))["kind"], "invalid")
 
     def test_versions(self):
-        self.assertEqual(P.controller_version_status(340)[0], "r340")
-        self.assertEqual(P.controller_version_status(339), ("other", 339))
+        self.assertEqual(P.controller_version_status(341), ("r341", 341))
+        for other in (339, 340, 342):
+            self.assertEqual(P.controller_version_status(other), ("other", other))
         self.assertEqual(P.controller_version_status(0)[0], "unknown")
-        self.assertEqual(P.controller_version_status(0x5401)[0], "unknown")   # only the page's reading counts
+        self.assertEqual(P.controller_version_status(0x5501)[0], "unknown")   # only the page's reading counts
 
 
 class Units(unittest.TestCase):
@@ -133,8 +134,9 @@ class AssistButtons(unittest.TestCase):
         s = P.AssistStepper()
         self.assertEqual(s.step(1, True, 1.0), 2)
         self.assertEqual(s.step(2, True, 1.05), "ignore")
-        self.assertEqual(s.step(2, True, 1.11), 3)
-        self.assertEqual(s.step(3, True, 1.25), 4)        # not from 0: no wait
+        self.assertEqual(s.step(2, True, 1.19), "ignore")
+        self.assertEqual(s.step(2, True, 1.21), 3)
+        self.assertEqual(s.step(3, True, 1.45), 4)        # not from 0: no wait
 
 
 def load(name):
@@ -149,7 +151,7 @@ class SameAsPage(unittest.TestCase):
         cls.t = load("page_trace.json")
 
     def test_page_is_the_shipped_one(self):
-        self.assertEqual(self.t["pageSha256"], "cb50e82602db0d2a8e1f20be1685514c014dccd4d9a4c389752cb3443affc5e5")
+        self.assertEqual(self.t["pageSha256"], "22441766f7fc52a5fd61c3daa49e21df6aa6f4c3b123292a0666b978eed7e5a2")
 
     def test_frames(self):
         for f in self.t["frames"]:
@@ -159,7 +161,7 @@ class SameAsPage(unittest.TestCase):
 
     def test_version_gate(self):
         for v in self.t["versions"]:
-            self.assertEqual({"r340": "ok", "other": "refuse", "unknown": "ask"}[P.controller_version_status(v["value"])[0]], v["gate"])
+            self.assertEqual({"r341": "ok", "other": "refuse", "unknown": "ask"}[P.controller_version_status(v["value"])[0]], v["gate"])
 
     def test_wz_codes(self):
         """wz_codes.json: 2 s at level 3, polled every 10 ms, writes acknowledged after 20 ms, one code per 50 ms."""

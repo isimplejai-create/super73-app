@@ -71,7 +71,7 @@ enum TelemetryRecord: Equatable {
 }
 
 enum ControllerVersionStatus: Equatable {
-    case r340
+    case r341
     case other(Int)
     case unknown(UInt32)
 }
@@ -182,10 +182,10 @@ enum BikeProtocol {
         }
     }
 
-    /// FAFA bytes 2...5, big-endian, read the same way as the reference page: exactly 340 is r340; another
+    /// FAFA bytes 2...5, big-endian, read the same way as the reference page: exactly 341 is r341; another
     /// value in 300...399 is another build; anything else counts as not readable.
     static func controllerVersionStatus(_ v: UInt32) -> ControllerVersionStatus {
-        if v == 340 { return .r340 }
+        if v == 341 { return .r341 }
         if (300...399).contains(v) { return .other(Int(v)) }
         return .unknown(v)
     }
@@ -217,11 +217,14 @@ enum AssistStep: Equatable {
     case refuse(String)
 }
 
-/// Rules for the assist buttons on the ride screen: one level per tap, writes at least 100 ms apart, and no step
+/// Rules for the assist buttons on the ride screen: one level per tap, writes at least 200 ms apart, and no step
 /// to +4 within 5 s of level 0. From level 0 or +1 straight to +4 with the throttle open gives full power at once,
 /// and at a standstill 0 to +4 within 4 s locks the bike, so the app does neither.
+/// Why 200 ms: on r341 and r340, levels that reach the controller faster than about one per 50 ms right after the
+/// throttle is closed can make the motor push harder for about 0.1 s. Nobody has measured how fast the display
+/// passes its level on, so the app leaves more room.
 struct AssistStepper {
-    static let minGap = 0.1
+    static let minGap = 0.2
     static let lockGuard = 5.0
     private var lastSend: Double? = nil
     private var lastAtZero: Double? = nil

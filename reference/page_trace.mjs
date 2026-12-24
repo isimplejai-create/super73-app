@@ -1,4 +1,4 @@
-// Runs the code blocks of the r340 page (wheelie-assist.html) and records what they answer in page_trace.json.
+// Runs the code blocks of the r341 page (wheelie-assist.html) and records what they answer in page_trace.json.
 // The Python and Swift ports are replayed against that file, so both are checked against the page itself.
 //
 //   node reference/page_trace.mjs <wheelie-assist.html> <wz_codes.json>
@@ -26,7 +26,7 @@ out.frames = [];
 for (const light of [null, 0, 1]) for (const code of [null, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
   out.frames.push({ light, code, hex: hex(payload(code === null ? 0xFF : code, light === null ? 0xFF : light)) });
 
-out.versions = [0, 1, 299, 300, 339, 340, 341, 399, 400, 70000, 0x5401, 0x01540000].map(ver => {
+out.versions = [0, 1, 299, 300, 339, 340, 341, 399, 400, 70000, 0x5501, 0x01550000].map(ver => {
   const g = WZC.versionGate({ ver, failed: false, confirmed: false });
   return { value: ver, gate: g.ok ? "ok" : (g.ask ? "ask" : "refuse") };
 });

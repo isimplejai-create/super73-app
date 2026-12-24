@@ -84,6 +84,26 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(Arming.blockers(bad).count, 2)
     }
 
+    /// What a build for r340 saved. Its confirmation must not count for r341, and nothing else may be lost.
+    func testSettingsFromTheR340BuildStillLoad() throws {
+        let key = String(repeating: "a5", count: 20)
+        let saved = "{\"unit\":\"kmh\",\"keyHex\":\"\(key)\",\"wheelie\":{\"limitDeg\":14,\"maxEighths\":6},\"acknowledgedR340\":true}"
+        let s = try JSONDecoder().decode(AppSettings.self, from: Data(saved.utf8))
+        XCTAssertEqual(s.unit, .kmh)
+        XCTAssertEqual(s.keyHex, key)
+        XCTAssertEqual(s.wheelie, WheelieSettings(limitDeg: 14, maxEighths: 6))
+        XCTAssertFalse(s.acknowledgedR341)
+    }
+
+    func testSettingsSurviveSaving() throws {
+        var s = AppSettings()
+        s.unit = .kmh
+        s.keyHex = String(repeating: "0f", count: 20)
+        s.wheelie = WheelieSettings(limitDeg: 12, maxEighths: 5)
+        s.acknowledgedR341 = true
+        XCTAssertEqual(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(s)), s)
+    }
+
     func testEnergyEstimate() {
         var e = EnergyEstimator()
         e.soc(80)

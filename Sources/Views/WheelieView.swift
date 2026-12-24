@@ -7,10 +7,10 @@ struct WheelieView: View {
     var body: some View {
         NavigationView {
             Group {
-                if model.settings.acknowledgedR340 {
+                if model.settings.acknowledgedR341 {
                     WheelieMainView()
                 } else {
-                    R340GateView()
+                    R341GateView()
                 }
             }
             .navigationTitle("Wheelie assist")
@@ -20,22 +20,22 @@ struct WheelieView: View {
     }
 }
 
-/// Shown until the rider confirms the controller runs r340. The codes mean something else on older firmware.
-struct R340GateView: View {
+/// Shown until the rider confirms the controller runs r341. The codes mean something else on older firmware.
+struct R341GateView: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("The wheelie assist needs controller firmware r340")
+                Text("The wheelie assist needs controller firmware r341")
                     .font(.title2.weight(.bold))
-                Text("On older firmware the same codes give the wrong power. Continue only if r340 is on your controller.")
+                Text("On older firmware the same codes give the wrong power. Continue only if r341 is on your controller.")
                 Text("The assist cuts +4 power as the front wheel comes up. It cannot push the front down. The rear brake is your backup: cover it on every lift.")
                 Text("First ride: limit 10°, max power 50 %, open space, gear on. Raise one setting at a time.")
                 Button {
-                    model.settings.acknowledgedR340 = true
+                    model.settings.acknowledgedR341 = true
                 } label: {
-                    Text("r340 is on my controller").frame(maxWidth: .infinity, minHeight: 50)
+                    Text("r341 is on my controller").frame(maxWidth: .infinity, minHeight: 50)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Palette.warn)
@@ -88,12 +88,12 @@ struct WheelieMainView: View {
 
     private var versionPill: StatusPill {
         switch model.versionStatus {
-        case .some(.r340):
-            return StatusPill(text: "firmware r340", color: Palette.ok)
+        case .some(.r341):
+            return StatusPill(text: "firmware r341", color: Palette.ok)
         case let .some(.other(n)):
-            return StatusPill(text: "firmware r\(n), needs r340", color: Palette.danger)
+            return StatusPill(text: "firmware r\(n), needs r341", color: Palette.danger)
         case .some(.unknown), .none:
-            return StatusPill(text: model.allowUnreadableVersion ? "firmware r340 (you confirmed)" : "firmware not read",
+            return StatusPill(text: model.allowUnreadableVersion ? "firmware r341 (you confirmed)" : "firmware not read",
                               color: Palette.warn)
         }
     }
@@ -126,7 +126,7 @@ struct WheelieMainView: View {
                 .font(.footnote)
             Text("ARM does not change the level. Put the bike at +4 on its display yourself. The assist limits +4 only.")
                 .font(.footnote)
-            Text("If the app stops or loses the bike after the limit has started, +4 gives no throttle power until you reconnect and tap STOP, or turn the bike off and on. Levels 0 to +3 are unaffected.")
+            Text("If the app stops or loses the bike while armed, close the throttle. If the limit had started, +4 may give no throttle power until you reconnect and tap STOP, or turn the bike off and on. If it had not started, +4 is not limited. Levels 0 to +3 are unaffected.")
                 .font(.footnote)
             Text("Stay on this screen. Leaving it, or locking the phone, sends STOP.")
                 .font(.footnote)
@@ -249,18 +249,18 @@ struct WheelieMainView: View {
 
     @ViewBuilder private var versionCard: some View {
         switch model.versionStatus {
-        case .some(.r340):
+        case .some(.r341):
             EmptyView()
         case let .some(.other(n)):
             Card {
                 Text("Controller firmware").font(.headline)
-                Text("The assist needs controller firmware 340. The bike reports \(n).")
+                Text("The assist needs controller firmware 341. The bike reports \(n).")
                     .font(.footnote).foregroundColor(Palette.danger)
             }
         case .some(.unknown), .none:
             Card {
                 Text("Controller firmware").font(.headline)
-                Text("The controller version has not been read. Continue only if you flashed r340 yourself. On older firmware these settings give the wrong power.")
+                Text("The controller version has not been read. Continue only if you flashed r341 yourself. On older firmware these settings give the wrong power.")
                     .font(.footnote)
                 Toggle("Allow ARM for this connection", isOn: $model.allowUnreadableVersion)
                     .disabled(!model.phase.isReady || active)

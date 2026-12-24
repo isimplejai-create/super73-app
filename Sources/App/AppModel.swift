@@ -3,15 +3,6 @@ import SwiftUI
 import CoreLocation
 import UIKit
 
-struct AppSettings: Codable, Equatable {
-    var unit: SpeedUnit = .mph
-    /// Empty = default key (20 bytes of 0xFF).
-    var keyHex: String = ""
-    var wheelie = WheelieSettings()
-    /// The rider confirmed that controller firmware r340 is flashed (gate in front of the wheelie screen).
-    var acknowledgedR340 = false
-}
-
 struct Trip: Codable, Identifiable, Equatable {
     var id = UUID()
     var start: Date
@@ -187,14 +178,14 @@ final class AppModel: NSObject, ObservableObject {
         if let data = try? JSONEncoder().encode(settings) { UserDefaults.standard.set(data, forKey: Keys.settings) }
         if old.keyHex != settings.keyHex, let k = BikeProtocol.parseHexKey(settings.keyHex) { link.setKey(k) }
         if old.wheelie != settings.wheelie { wheelie.update(settings: settings.wheelie) }
-        if old.acknowledgedR340 != settings.acknowledgedR340 { pushVersionGate() }
+        if old.acknowledgedR341 != settings.acknowledgedR341 { pushVersionGate() }
     }
 
-    /// Arming needs the r340 acknowledgement and, when the display reports a controller version, that it is 340.
+    /// Arming needs the r341 acknowledgement and, when the display reports a controller version, that it is 341.
     var versionOK: Bool {
-        guard settings.acknowledgedR340 else { return false }
+        guard settings.acknowledgedR341 else { return false }
         switch versionStatus {
-        case .some(.r340): return true
+        case .some(.r341): return true
         case .some(.other): return false
         case .some(.unknown), .none: return allowUnreadableVersion
         }

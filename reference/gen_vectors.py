@@ -72,8 +72,8 @@ def record_vectors():
         "0201ffff000000000000",          # 655.35 km/h: implausible -> invalid
         "02005a00000000000000",          # 90 %
         "02006500000000000000",          # 101 %: invalid
+        "fafa00000155000000a1",          # controller 341
         "fafa00000154000000a1",          # controller 340
-        "fafa00000153000000a1",          # controller 339
         "fafa00000000 00000000",         # nothing yet
         "fcfc000136e600080001",          # stm 0x000136, variant 0x00e6 = 230
         "00d0030001500a000000",          # v2 record: unknown on v1
@@ -90,7 +90,7 @@ def record_vectors():
 
 
 def version_vectors():
-    vals = [340, 339, 338, 310, 0, 0x01540000, 0x5401, 0x00005401, 0x0000FFFF, 0x12345678, 0x0153, 399, 400, 299]
+    vals = [341, 340, 339, 342, 338, 310, 0, 0x01550000, 0x5501, 0x00005501, 0x0000FFFF, 0x12345678, 0x0153, 399, 400, 299]
     out = []
     for v in vals:
         s, n = P.controller_version_status(v)
@@ -155,7 +155,7 @@ def stepper_vector():
     rng = random.Random(17)
     st, level, now, events = P.AssistStepper(), 0, 100.0, []
     for _ in range(300):
-        now = round(now + rng.choice([0.05, 0.2, 0.2, 0.4, 1.0, 3.0]), 3)
+        now = round(now + rng.choice([0.05, 0.15, 0.25, 0.4, 1.0, 3.0]), 3)
         if rng.random() < 0.05:
             level = rng.randrange(5)                       # the rider uses the display
             st.note(level, now)

@@ -6,7 +6,7 @@ gen_vectors.py writes vectors.json from these functions; the Swift XCTests read 
 two implementations are checked against one set of numbers.
 
 Sources of truth:
-  docs/ble_protocol.md (protocol v1, display build 221122) and the r340 page wheelie-assist.html. page_trace.json
+  docs/ble_protocol.md (protocol v1, display build 221122) and the r341 page wheelie-assist.html. page_trace.json
   holds the page's own answers (written by page_trace.mjs); test_protocol_ref.py replays them here.
 """
 import hashlib
@@ -107,17 +107,18 @@ def decode_record(p):
     return {"kind": "unknown", "id": rid}
 
 def controller_version_status(v):
-    """('r340', 340) | ('other', n) | ('unknown', v). FAFA bytes 2..5 big-endian, as the reference page reads it."""
-    if v == 340:
-        return ("r340", 340)
+    """('r341', 341) | ('other', n) | ('unknown', v). FAFA bytes 2..5 big-endian, as the reference page reads it."""
+    if v == 341:
+        return ("r341", 341)
     if 300 <= v <= 399:
         return ("other", v)
     return ("unknown", v)
 
 class AssistStepper:
-    """The ride screen's assist buttons: one level per tap, writes at least 100 ms apart, no step to +4 within 5 s
-    of level 0 (at a standstill 0 to +4 within 4 s is the lock gesture)."""
-    MIN_GAP = 0.1
+    """The ride screen's assist buttons: one level per tap, writes at least 200 ms apart, no step to +4 within 5 s
+    of level 0 (at a standstill 0 to +4 within 4 s is the lock gesture). Why 200 ms: see AssistStepper in
+    BikeProtocol.swift."""
+    MIN_GAP = 0.2
     LOCK_GUARD = 5.0
     def __init__(self):
         self.last_send = None
@@ -283,7 +284,7 @@ def calibrate(g0, g1, gyro, samples):
     return {"axis": axis, "sign": sign, "lift": lift, "axisErr": err, "pitch": f.pitch if samples else lift}, None
 
 # ---------------------------------------------------------------------------------------------------
-# Port of wheelie-assist.html (r340): pitch filter, level rule, control law, code sender. Times in ms.
+# Port of wheelie-assist.html (r341): pitch filter, level rule, control law, code sender. Times in ms.
 
 class PitchFilter:
     TAU_RATE, TRIM_TAU, TRIM_MAX = 0.05, 1.0, 1.5
@@ -424,7 +425,7 @@ class CodeSender:
         self.pending = False
 
 def controller_view(codes):
-    """What r340 does with a stream of codes: level = lower of the last two different codes - 2."""
+    """What r341 does with a stream of codes: level = lower of the last two different codes - 2."""
     cur = prev = None
     out = []
     for c in codes:

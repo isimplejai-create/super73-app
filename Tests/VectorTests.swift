@@ -2,7 +2,7 @@ import XCTest
 
 // Checks the Swift protocol logic against reference/vectors.json, which the Python reference
 // (reference/protocol_ref.py) generates, and the wheelie logic against reference/page_trace.json, which holds
-// the answers of the r340 page's own code.
+// the answers of the r341 page's own code.
 
 private struct Vectors: Decodable {
     struct Control: Decodable { let light: Int?; let assist: Int?; let mode: Int?; let hex: String? }
@@ -131,7 +131,7 @@ final class VectorTests: XCTestCase {
     func testVersions() throws {
         for v in try vectors().versions {
             switch BikeProtocol.controllerVersionStatus(v.value) {
-            case .r340: XCTAssertEqual(v.status, "r340", "\(v.value)")
+            case .r341: XCTAssertEqual(v.status, "r341", "\(v.value)")
             case let .other(n): XCTAssertEqual(v.status, "other", "\(v.value)"); XCTAssertEqual(n, v.number)
             case let .unknown(x): XCTAssertEqual(v.status, "unknown", "\(v.value)"); XCTAssertEqual(Int(x), v.number)
             }
@@ -224,7 +224,7 @@ final class PageTests: XCTestCase {
         for v in try page().versions {
             let gate: String
             switch BikeProtocol.controllerVersionStatus(v.value) {
-            case .r340: gate = "ok"
+            case .r341: gate = "ok"
             case .other: gate = "refuse"
             case .unknown: gate = "ask"
             }

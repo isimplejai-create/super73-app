@@ -1,11 +1,11 @@
 # STATUS (resume here)
 
-Native iPhone app for the SUPER73 RX (display build 221122, protocol v1) with controller firmware r340.
-Updated 2026-12-22. Local git repository on `main`, no remote. Nothing pushed; the GitHub repository does not exist yet.
+Native iPhone app for the SUPER73 RX (display build 221122, protocol v1) with controller firmware r341.
+Updated 2026-12-23. The r341 changes are committed on `main` but not pushed, so CI has not built them yet.
 
 ## Done
 - [x] App written: Bluetooth, ride screen, ride log, settings, wheelie assist.
-- [x] Wheelie assist brought in line with the shipped page `wheelie-assist.html` (sha256 cb50e826...). The control
+- [x] Wheelie assist brought in line with the shipped r340 page `wheelie-assist.html` (sha256 cb50e826...). The control
       law, level rule, code sender, filter and calibration are ports of the page's code. `reference/page_trace.json`
       holds what the page's own code answers, and the Python and Swift tests replay it.
 - [x] ARM, the running assist and STOP never write the assist level. The assist buttons move one level per tap.
@@ -25,10 +25,10 @@ Updated 2026-12-22. Local git repository on `main`, no remote. Nothing pushed; t
 ## On the bike, before riding
 - [ ] The display leaves a field alone when it gets 0xFF (read from its code, never tried). Lights and assist buttons
       show it first; ride-test step 6.2 shows it for the assist.
-- [ ] The display reports controller version 340 (record FAFA).
+- [ ] The display reports controller version 341 (record FAFA).
 - [ ] Battery % and speed match the bike's own screen.
 - [ ] Median write time in the mount. The app refuses ARM at 80 ms or more.
-- [ ] Part 6 of `r340-ride-tests.txt` on the stand, with the app in place of the page.
+- [ ] Part 6 of `r341-ride-tests.txt` on the stand, with the app in place of the page.
 
 ## How to resume
 Read README.md, then PREP-REPORT.md for the page-versus-app comparison and the likely compile problems.
@@ -44,3 +44,14 @@ After changing `reference/protocol_ref.py` run `python3 reference/gen_vectors.py
 - Added the `release` job: each build is published as release "RX Ride build N" with `RX-Ride-build-N.ipa`
   (artifact downloads are blocked from the cloud workspace, and a release gives the owner a plain .ipa link).
 - Next: the owner installs with AltStore and reports what the screens, the Bluetooth sign-in and the dashboard do.
+
+## 2026-12-23: moved to controller version 341
+- r341 replaces r340, which was never flashed. The wheelie codes and the timing are the same; the bike reports 341.
+- The app arms only when the bike reports 341. 340 is refused like any other version.
+- The confirmation that the firmware is flashed has to be given again. The other saved settings are kept; two new Swift
+  tests cover this, and they have not run yet.
+- Assist buttons: writes at least 0.2 s apart (was 0.1 s). The reason is in the comment on `AssistStepper`.
+- Messages about a lost link, a STOP that did not arrive and a sensor fault now tell the rider to close the throttle.
+- `reference/page_trace.json` comes from the r341 page (sha256 22441766...). `python3 reference/test_protocol_ref.py`: 27
+  tests pass.
+- Next: push, check that CI builds the app and the Swift tests pass, then install that build.

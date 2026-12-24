@@ -3,6 +3,10 @@
 2026-12-22. Reference page: `wheelie-assist.html`, sha256 cb50e82602db0d2a8e1f20be1685514c014dccd4d9a4c389752cb3443affc5e5.
 "Page" below is that file. Nothing here has been compiled.
 
+This is the record of the work against the r340 page. Since 2026-12-23 the app needs controller firmware r341 and follows
+the r341 page. That page accepts version 341 only (row 25), and its fault and lost-link messages no longer state the
+loss of power as fact (row 24 and point 3 of section 5). STATUS.md lists what changed.
+
 ## 1. Page versus app
 
 | # | Block | Page | App before | Now |
