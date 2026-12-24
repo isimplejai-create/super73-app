@@ -65,6 +65,7 @@ After changing `reference/protocol_ref.py` run `python3 reference/gen_vectors.py
   lock did not take, the bike has full power. Do not follow that text. `python3 reference/test_protocol_ref.py`: 35 tests
   pass; one of them checks this advice.
 - Build 6 supersedes builds 4 and 5. New in it: the lock check is to be made on level ground, because on a hill an
-  unlocked bike at level 0 can look locked; the park-lock footer says that a restart nobody asked for is a fault, and to
-  go back to r339 if it happens a second time; the last line of the Settings tab shows the build number, which CI takes
-  from the run number and compares with the name of the release. `python3 reference/test_protocol_ref.py`: 36 tests pass.
+  unlocked bike at level 0 can look locked; the unlock text says that the code ends at +4, with full power, and to go
+  down before opening the throttle; the park-lock footer says that a restart nobody asked for is a fault, and to go back
+  to r339 if it happens a second time; the last line of the Settings tab shows the build number, which CI takes from the
+  run number and compares with the name of the release. `python3 reference/test_protocol_ref.py`: 36 tests pass.
