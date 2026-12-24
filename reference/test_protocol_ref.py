@@ -9,6 +9,7 @@ import json
 import math
 import os
 import random
+import re
 import sys
 import unittest
 
@@ -149,7 +150,73 @@ class AssistButtons(unittest.TestCase):
         self.assertEqual(s.step(2, True, 2.2), "ignore")   # 0.2 s after its start, 0.01 s after its end
         self.assertEqual(s.step(2, True, 2.38), "ignore")
         self.assertEqual(s.step(2, True, 2.4), 3)
-        self.assertEqual(s.step(2, True, 5.0), "ignore")   # a write that never ends blocks every tap
+        self.assertEqual(s.step(2, True, 5.6), "ignore")   # no answer after 3 s: still blocked
+        s.finished(6.0)                                    # the late answer, or the end of the connection
+        self.assertEqual(s.step(3, True, 6.1), "ignore")
+        self.assertEqual(s.step(3, True, 6.21), 4)
+
+    def test_wait_before_4_counts_from_leaving_0(self):
+        s = P.AssistStepper()                              # the write from 0 to +1 takes 1.5 s
+        self.assertEqual(s.step(0, True, 0.0), 1)
+        s.note(1, 1.5)
+        s.finished(1.5)
+        self.assertEqual(s.step(1, True, 1.8), 2)
+        s.finished(1.85)
+        self.assertEqual(s.step(2, True, 2.1), 3)
+        s.finished(2.15)
+        self.assertEqual(s.step(3, True, 5.0), "refuse")   # 5 s after the tap, 3.5 s after the bike left 0
+        self.assertEqual(s.step(3, True, 6.4), "refuse")
+        self.assertEqual(s.step(3, True, 6.6), 4)
+
+    def test_wait_before_4_after_a_write_from_0_without_an_answer(self):
+        s = P.AssistStepper()
+        self.assertEqual(s.step(0, True, 0.0), 1)
+        s.note(1, 0.2)                                     # the bike reports +1, but the write is not over yet
+        s.finished(1.5)
+        self.assertEqual(s.step(3, True, 5.3), "refuse")
+        self.assertEqual(s.step(3, True, 6.6), 4)
+
+    def test_wait_before_4_when_the_display_leaves_0(self):
+        s = P.AssistStepper()
+        s.note(0, 0.0)                                     # at 0 for a minute, then the rider uses the display
+        s.note(1, 60.0)
+        self.assertEqual(s.step(3, True, 64.9), "refuse")
+        self.assertEqual(s.step(3, True, 65.1), 4)
+
+
+class LateAnswers(unittest.TestCase):
+    def test_a_late_answer_belongs_to_the_older_write(self):
+        w = P.UnansweredWrites()
+        self.assertIsNone(w.answered("155F"))              # nothing is late: the answer is for the open write
+        w.add("level", "155F")                             # no answer in time; STOP is written next
+        self.assertIsNone(w.answered("1564"))              # another characteristic
+        self.assertEqual(w.answered("155F"), "level")      # not STOP's answer
+        self.assertIsNone(w.answered("155F"))              # this one is
+
+    def test_several_late_answers_and_the_end_of_the_connection(self):
+        w = P.UnansweredWrites()
+        for name, char in (("level", "155F"), ("selector", "1564"), ("STOP", "155F")):
+            w.add(name, char)
+        self.assertEqual(w.answered("155F"), "level")      # oldest first
+        self.assertEqual(w.end(), ["selector", "STOP"])
+        self.assertIsNone(w.answered("155F"))              # a new connection starts with none
+        self.assertEqual(w.end(), [])
+
+
+class AppTexts(unittest.TestCase):
+    """The app cannot know whether +4 has power, nor whether a write arrived when only its answer is missing."""
+    def test_no_such_thing_is_stated_as_a_fact(self):
+        root, power = os.path.join(HERE, "..", "Sources"), 0
+        for folder, _, names in os.walk(root):
+            for name in names:
+                with open(os.path.join(folder, name), encoding="utf-8") as f:
+                    text = "".join(line for line in f if not line.lstrip().startswith("//"))
+                for m in re.finditer(r".{0,13}no throttle power", text):
+                    power += 1
+                    self.assertTrue(m.group().endswith("+4 may give no throttle power"), (name, m.group()))
+                bad = re.findall(r"did not get|did not take|could not be sent|writes? failed|writes sent|No \+4 power", text)
+                self.assertEqual(bad, [], name)
+        self.assertEqual(power, 6)
 
 
 def load(name):
@@ -164,7 +231,7 @@ class SameAsPage(unittest.TestCase):
         cls.t = load("page_trace.json")
 
     def test_page_is_the_shipped_one(self):
-        self.assertEqual(self.t["pageSha256"], "39f2c7abc576c5f8ddbbfeb47359c3963877c103236cd3b6ad2923659089054b")
+        self.assertEqual(self.t["pageSha256"], "bb350dca5405c172b8f62770a596b53e82d45b2f3daec11188a12abb6fb30c52")
 
     def test_frames(self):
         for f in self.t["frames"]:

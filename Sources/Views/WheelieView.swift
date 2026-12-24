@@ -230,7 +230,7 @@ struct WheelieMainView: View {
                     in: WheelieSettings.limitRange, step: WheelieSettings.limitStep) {
                 Text("Limit angle: \(settings.limitDeg)°")
             }
-            Text("No +4 power at this angle or above. Power starts to fade 12° below it.")
+            Text("The assist allows no +4 power at this angle or above. Power starts to fade 12° below it.")
                 .font(.caption).foregroundColor(.secondary)
             Picker("Max power", selection: Binding(get: { settings.maxEighths }, set: { model.settings.wheelie.maxEighths = $0 })) {
                 ForEach(WheelieSettings.maxChoices, id: \.self) { k in
@@ -271,7 +271,7 @@ struct WheelieMainView: View {
     private var logCard: some View {
         Card {
             Text("Assist log").font(.headline)
-            Text("\(snap.sent) writes sent, \(snap.failed) failed. The log holds the angle, rate, level, code and write time.")
+            Text("\(snap.sent) writes confirmed, \(snap.failed) not confirmed. The log holds the angle, rate, level, code and write time.")
                 .font(.footnote).foregroundColor(.secondary)
             HStack {
                 Button("Prepare log") { model.wheelie.exportLog { logURL = $0 } }

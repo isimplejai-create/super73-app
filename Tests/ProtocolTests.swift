@@ -93,7 +93,68 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(stepper.step(from: 2, up: true, now: 2.2), .ignore)    // 0.2 s after its start, 0.01 s after its end
         XCTAssertEqual(stepper.step(from: 2, up: true, now: 2.38), .ignore)
         XCTAssertEqual(stepper.step(from: 2, up: true, now: 2.4), .send(3))   // the ignored taps did not start the gap again
-        XCTAssertEqual(stepper.step(from: 2, up: true, now: 5.0), .ignore)    // a write that never ends blocks every tap
+        XCTAssertEqual(stepper.step(from: 2, up: true, now: 5.6), .ignore)    // no answer after 3 s: still blocked
+        stepper.finished(now: 6.0)                                             // the late answer, or the end of the connection
+        XCTAssertEqual(stepper.step(from: 3, up: true, now: 6.1), .ignore)
+        XCTAssertEqual(stepper.step(from: 3, up: true, now: 6.21), .send(4))
+    }
+
+    private func refused(_ s: AssistStep) -> Bool {
+        if case .refuse = s { return true }
+        return false
+    }
+
+    /// The write from 0 to +1 takes 1.5 s. The 5 s before +4 count from its end, not from the tap.
+    func testWaitBefore4CountsFromLeaving0() {
+        var stepper = AssistStepper()
+        XCTAssertEqual(stepper.step(from: 0, up: true, now: 0), .send(1))
+        stepper.note(level: 1, now: 1.5)
+        stepper.finished(now: 1.5)
+        XCTAssertEqual(stepper.step(from: 1, up: true, now: 1.8), .send(2))
+        stepper.finished(now: 1.85)
+        XCTAssertEqual(stepper.step(from: 2, up: true, now: 2.1), .send(3))
+        stepper.finished(now: 2.15)
+        XCTAssertTrue(refused(stepper.step(from: 3, up: true, now: 5.0)))
+        XCTAssertTrue(refused(stepper.step(from: 3, up: true, now: 6.4)))
+        XCTAssertEqual(stepper.step(from: 3, up: true, now: 6.6), .send(4))
+    }
+
+    func testWaitBefore4AfterAWriteFrom0WithoutAnAnswer() {
+        var stepper = AssistStepper()
+        XCTAssertEqual(stepper.step(from: 0, up: true, now: 0), .send(1))
+        stepper.note(level: 1, now: 0.2)   // the bike reports +1, but the write is not over yet
+        stepper.finished(now: 1.5)
+        XCTAssertTrue(refused(stepper.step(from: 3, up: true, now: 5.3)))
+        XCTAssertEqual(stepper.step(from: 3, up: true, now: 6.6), .send(4))
+    }
+
+    func testWaitBefore4WhenTheDisplayLeaves0() {
+        var stepper = AssistStepper()
+        stepper.note(level: 0, now: 0)     // at 0 for a minute, then the rider uses the display
+        stepper.note(level: 1, now: 60)
+        XCTAssertTrue(refused(stepper.step(from: 3, up: true, now: 64.9)))
+        XCTAssertEqual(stepper.step(from: 3, up: true, now: 65.1), .send(4))
+    }
+
+    /// A level write gets no answer in time and STOP is written next. The first answer is still the level's.
+    func testALateAnswerBelongsToTheOlderWrite() {
+        var writes = UnansweredWrites<String>()
+        XCTAssertNil(writes.answered(on: "155F"))              // nothing is late: the answer is for the open write
+        writes.add("level", to: "155F")
+        XCTAssertNil(writes.answered(on: "1564"))              // another characteristic
+        XCTAssertEqual(writes.answered(on: "155F"), "level")   // not STOP's answer
+        XCTAssertNil(writes.answered(on: "155F"))              // this one is
+    }
+
+    func testSeveralLateAnswersAndTheEndOfTheConnection() {
+        var writes = UnansweredWrites<String>()
+        writes.add("level", to: "155F")
+        writes.add("selector", to: "1564")
+        writes.add("STOP", to: "155F")
+        XCTAssertEqual(writes.answered(on: "155F"), "level")   // oldest first
+        XCTAssertEqual(writes.end(), ["selector", "STOP"])
+        XCTAssertNil(writes.answered(on: "155F"))              // a new connection starts with none
+        XCTAssertTrue(writes.end().isEmpty)
     }
 
     /// What a build for r340 saved. Its confirmation must not count for r341, and nothing else may be lost.

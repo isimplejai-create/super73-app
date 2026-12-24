@@ -60,6 +60,13 @@ struct LinkError: Error, CustomStringConvertible {
     init(_ d: String) { description = d }
 }
 
+/// No answer in 3 s. A write may have reached the bike all the same.
+struct NoAnswer: Error, CustomStringConvertible {
+    let description = "no answer in 3 s"
+}
+
+enum WriteEnd { case confirmed, failed, noAnswer }
+
 final class BikeLink: NSObject {
     let queue = DispatchQueue(label: "super73.link", qos: .userInteractive)
 
@@ -103,10 +110,13 @@ final class BikeLink: NSObject {
         let data: Data?
         let enable: Bool
         let done: (Result<Data?, Error>) -> Void
+        /// Only for a write that ended with NoAnswer: called once when its answer comes after all or the connection ends.
+        var late: ((Result<Data?, Error>) -> Void)? = nil
         var started: Double = 0
     }
     private var ops: [Op] = []
     private var current: Op?
+    private var unanswered = UnansweredWrites<Op>()
     private var opTimeout: DispatchWorkItem?
     private var lastLatched: UInt16?
 
@@ -150,7 +160,10 @@ final class BikeLink: NSObject {
     func connect(to id: UUID) {
         queue.async {
             self.stopScanOnQueue()
-            if let p = self.peripheral, p.identifier != id { self.central?.cancelPeripheralConnection(p) }
+            if let p = self.peripheral, p.identifier != id {
+                self.central?.cancelPeripheralConnection(p)
+                self.resetSession()   // its answers must not count for the new display
+            }
             self.rememberedID = id
             self.wantConnection = true
             self.connectRemembered()
@@ -200,13 +213,29 @@ final class BikeLink: NSObject {
             case let .refuse(why):
                 self.emit(.notice(why))
             case let .send(level):
-                self.writeControl(light: nil, assist: level, mode: nil) { [weak self] ok, _ in
-                    guard let self = self else { return }
-                    self.stepper.finished(now: self.now())
-                    self.emit(.notice(ok ? nil : "The bike did not take the new assist level."))
-                }
+                self.writeLevel(level)
             }
         }
+    }
+
+    private static let levelNotConfirmed = "The bike has not confirmed the new assist level."
+
+    private func writeLevel(_ level: Int) {
+        writeControl(light: nil, assist: level, mode: nil, done: { [weak self] end, _ in
+            switch end {
+            case .confirmed: self?.levelWriteOver(true)
+            case .failed: self?.levelWriteOver(false)
+            case .noAnswer:
+                // The write may still reach the bike, and a second one right behind it. So the stepper is not told that
+                // this one is over, and it ignores taps until the answer comes or the connection ends.
+                self?.emit(.notice(BikeLink.levelNotConfirmed + " The assist buttons stay off until it answers. To get them back sooner, tap Disconnect, then Reconnect."))
+            }
+        }, late: { [weak self] ok in self?.levelWriteOver(ok) })
+    }
+
+    private func levelWriteOver(_ ok: Bool) {
+        stepper.finished(now: now())
+        emit(.notice(ok ? nil : BikeLink.levelNotConfirmed))
     }
 
     /// Writes ten history selectors (harmless) to measure write-acknowledge time before arming.
@@ -225,10 +254,11 @@ final class BikeLink: NSObject {
     func writeWheelie(code: Int, done: @escaping (Bool, Double) -> Void) {
         let light = pendingLight
         pendingLight = nil
-        writeControl(light: light, assist: nil, mode: code) { [weak self] ok, ms in
+        writeControl(light: light, assist: nil, mode: code, done: { [weak self] end, ms in
+            let ok = end == .confirmed
             if !ok, let self = self, self.pendingLight == nil { self.pendingLight = light }
             done(ok, ms)
-        }
+        })
     }
 
     func beginWheelie() { wheelieActive = true }
@@ -242,14 +272,17 @@ final class BikeLink: NSObject {
     }
 
     private func writeLight(_ on: Bool) {
-        writeControl(light: on, assist: nil, mode: nil) { _, _ in }
+        writeControl(light: on, assist: nil, mode: nil, done: { _, _ in })
     }
 
-    /// Writes one 00D1 packet with response; nil fields are left alone. done(ok, ackMs) runs on the queue.
-    private func writeControl(light: Bool?, assist: Int?, mode: Int?, done: @escaping (Bool, Double) -> Void) {
+    /// Writes one 00D1 packet with response; nil fields are left alone. done(end, ackMs) runs once on the queue. After
+    /// .noAnswer, late(ok) runs once too: when the answer comes after all (true if the bike took the write), or with
+    /// false when the connection ends.
+    private func writeControl(light: Bool?, assist: Int?, mode: Int?, done: @escaping (WriteEnd, Double) -> Void,
+                              late: ((Bool) -> Void)? = nil) {
         guard isReady, let rx = chars[BikeUUID.rx],
               let packet = try? BikeProtocol.controlPacket(light: light, assist: assist, mode: mode) else {
-            done(false, 0)
+            done(.failed, 0)
             return
         }
         let t0 = now()
@@ -259,19 +292,32 @@ final class BikeLink: NSObject {
             switch result {
             case .success:
                 self.recordAck(ms)
-                if let v = light { self.control.light = v }
-                if let v = assist {
-                    self.control.assist = v
-                    self.stepper.note(level: v, now: self.now())
-                }
-                if let v = mode { self.control.mode = v }
-                if light != nil || assist != nil { self.emit(.control(self.control)) }
-                done(true, ms)
+                self.taken(light: light, assist: assist, mode: mode)
+                done(.confirmed, ms)
             case let .failure(e):
-                self.log("control write failed: \(e)")
-                done(false, ms)
+                self.log("control write not confirmed: \(e)")
+                done(e is NoAnswer ? .noAnswer : .failed, ms)
             }
+        }, late: { [weak self] result in
+            guard let self = self else { return }
+            var ok = false
+            if case .success = result {
+                ok = true
+                self.taken(light: light, assist: assist, mode: mode)
+            }
+            late?(ok)
         }))
+    }
+
+    /// The bike has confirmed these fields.
+    private func taken(light: Bool?, assist: Int?, mode: Int?) {
+        if let v = light { control.light = v }
+        if let v = assist {
+            control.assist = v
+            stepper.note(level: v, now: now())
+        }
+        if let v = mode { control.mode = v }
+        if light != nil || assist != nil { emit(.control(control)) }
     }
 
     // MARK: - Internals
@@ -340,6 +386,7 @@ final class BikeLink: NSObject {
         opTimeout = nil
         chars.removeAll()   // first, so a failure handler cannot queue a new operation
         for op in pending { op.done(.failure(LinkError("disconnected"))) }
+        for op in unanswered.end() { op.late?(.failure(LinkError("disconnected"))) }
         pollTimer?.cancel()
         pollTimer = nil
         lastLatched = nil
@@ -374,14 +421,23 @@ final class BikeLink: NSObject {
         case .write: p.writeValue(op.data ?? Data(), for: op.char, type: .withResponse)
         case .notify: p.setNotifyValue(op.enable, for: op.char)
         }
-        let w = DispatchWorkItem { [weak self] in self?.finish(nil, .failure(LinkError("timeout"))) }
+        let w = DispatchWorkItem { [weak self] in self?.noAnswer() }
         opTimeout = w
         queue.asyncAfter(deadline: .now() + 3, execute: w)
     }
 
-    private func finish(_ char: CBCharacteristic?, _ result: Result<Data?, Error>) {
+    /// 3 s are over: go on with the next operation. The answer to a write can still come, so the write is kept.
+    private func noAnswer() {
         guard let op = current else { return }
-        if let c = char, c.uuid != op.char.uuid { return }
+        current = nil
+        opTimeout = nil
+        if op.kind == .write { unanswered.add(op, to: op.char.uuid.uuidString) }
+        op.done(.failure(NoAnswer()))
+        pump()
+    }
+
+    private func finish(_ kind: OpKind, _ char: CBCharacteristic, _ result: Result<Data?, Error>) {
+        guard let op = current, op.kind == kind, op.char.uuid == char.uuid else { return }
         current = nil
         opTimeout?.cancel()
         opTimeout = nil
@@ -439,7 +495,7 @@ final class BikeLink: NSObject {
             }
             self.write(BikeUUID.authResponse, response) { r2 in
                 if case let .failure(e) = r2 {
-                    self.setPhase(.failed("Sign-in write failed: \(e)"))
+                    self.setPhase(.failed("Sign-in not confirmed: \(e)"))
                     return
                 }
                 self.read(BikeUUID.authState) { r3 in
@@ -689,7 +745,7 @@ extension BikeLink: CBPeripheralDelegate {
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
         if let op = current, op.kind == .read, op.char.uuid == characteristic.uuid {
-            if let e = error { finish(characteristic, .failure(e)) } else { finish(characteristic, .success(characteristic.value)) }
+            if let e = error { finish(.read, characteristic, .failure(e)) } else { finish(.read, characteristic, .success(characteristic.value)) }
             return
         }
         if characteristic.uuid.uuidString.uppercased() == BikeUUID.telemetry, error == nil, let v = characteristic.value {
@@ -698,10 +754,16 @@ extension BikeLink: CBPeripheralDelegate {
     }
 
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
-        if let e = error { finish(characteristic, .failure(e)) } else { finish(characteristic, .success(nil)) }
+        let result: Result<Data?, Error>
+        if let e = error { result = .failure(e) } else { result = .success(nil) }
+        if let op = unanswered.answered(on: characteristic.uuid.uuidString) {
+            op.late?(result)
+        } else {
+            finish(.write, characteristic, result)
+        }
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
-        if let e = error { finish(characteristic, .failure(e)) } else { finish(characteristic, .success(nil)) }
+        if let e = error { finish(.notify, characteristic, .failure(e)) } else { finish(.notify, characteristic, .success(nil)) }
     }
 }

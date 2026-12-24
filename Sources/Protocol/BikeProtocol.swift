@@ -218,8 +218,8 @@ enum AssistStep: Equatable {
 }
 
 /// Rules for the assist buttons on the ride screen: one level per tap, no write within 200 ms after the last one
-/// was over, and no step to +4 within 5 s of level 0. From level 0 or +1 straight to +4 with the throttle open gives
-/// full power at once, and at a standstill 0 to +4 within 4 s locks the bike, so the app does neither.
+/// was over, and no step to +4 within 5 s after the bike left level 0. From level 0 or +1 straight to +4 with the
+/// throttle open gives full power at once, and at a standstill 0 to +4 within 4 s locks the bike, so the app does neither.
 /// Why 200 ms: on r341 and r340, levels that reach the controller faster than about one per 50 ms right after the
 /// throttle is closed can make the motor push harder for about 0.1 s. Nobody has measured how fast the display
 /// passes its level on, so the app leaves more room. The gap counts from the end of a write, not from its start, so that
@@ -228,17 +228,24 @@ struct AssistStepper {
     static let minGap = 0.2
     static let lockGuard = 5.0
     private var writing = false
+    /// The open write started at level 0.
+    private var fromZero = false
     private var lastEnd: Double? = nil
+    private var lastLevel: Int? = nil
     private var lastAtZero: Double? = nil
 
     /// Call for every level the bike reports.
     mutating func note(level: Int, now: Double) {
-        if level == 0 { lastAtZero = now }
+        if level == 0 || lastLevel == 0 { lastAtZero = now }   // at 0, or left it at some time since the last report
+        lastLevel = level
     }
 
-    /// Call when the write of the level that step gave is over, acknowledged or failed.
+    /// Call when the write of the level that step gave is over: acknowledged, failed, or the connection has ended.
+    /// Not when an answer is only late: the write may still reach the bike.
     mutating func finished(now: Double) {
+        if fromZero { lastAtZero = now }   // the bike left 0 during the write, so no later than now
         writing = false
+        fromZero = false
         lastEnd = now
     }
 
@@ -253,6 +260,32 @@ struct AssistStepper {
             return .refuse("Wait a few seconds before +4. Going from 0 to +4 within 4 seconds at a stop locks the bike.")
         }
         writing = true
+        fromZero = current == 0
         return .send(target)
+    }
+}
+
+// MARK: - Late answers
+
+/// Writes that got no answer in time. The answer can still come. The display answers writes in the order it got them,
+/// so the next answer on a characteristic belongs to the oldest of these, not to a newer write.
+struct UnansweredWrites<Write> {
+    private var waiting: [(characteristic: String, write: Write)] = []
+
+    mutating func add(_ write: Write, to characteristic: String) {
+        waiting.append((characteristic: characteristic, write: write))
+    }
+
+    /// The late write this answer belongs to. nil: the answer is for the write that is open now.
+    mutating func answered(on characteristic: String) -> Write? {
+        guard let i = waiting.firstIndex(where: { $0.characteristic == characteristic }) else { return nil }
+        return waiting.remove(at: i).write
+    }
+
+    /// The connection is over, so no answer will come any more. Returns the writes that never got one.
+    mutating func end() -> [Write] {
+        let writes = waiting.map { $0.write }
+        waiting.removeAll()
+        return writes
     }
 }

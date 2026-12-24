@@ -31,10 +31,12 @@ The bike starts locked every time it is switched on: no drive at any level. Unlo
 explains both.
 
 The assist buttons on the Ride screen are a minus and a plus. Each tap moves one level from the level the bike
-reports. A tap is ignored while the last one is still being sent and for 0.2 s after that. There is no way to jump from
-0 or +1 straight to +4, which with the throttle open would give full power at once. The app also refuses the step to +4
-within 5 seconds of level 0, because going from 0 to +4 within 4 seconds at a standstill locks the bike. The buttons
-stay off until the bike's level has been read.
+reports. A tap is ignored while the last one is still being sent and for 0.2 s after that. If the bike does not answer
+within 3 s, taps are ignored until the answer comes or the connection ends, because the write may still arrive. The app
+says so and names the way out: Disconnect, then Reconnect. There is no way to jump from 0 or +1 straight to +4, which
+with the throttle open would give full power at once. The app also refuses the step to +4 within 5 seconds after the
+bike has left level 0, because going from 0 to +4 within 4 seconds at a standstill locks the bike. The buttons stay off
+until the bike's level has been read.
 
 ## Wheelie assist
 
@@ -127,9 +129,9 @@ default ones. It only uses the Bluetooth background mode, which a free personal 
 
 Run on Linux:
 
-- `python3 reference/test_protocol_ref.py`: 28 tests of the Python reference, which follows `Sources/Protocol` step by
-  step. Nine of them replay `reference/page_trace.json`: about 3,500 control-law steps, 2,000 sending polls, 22
-  calibrations, every packet the page can write, and the page's own `wz_codes.json`.
+- `python3 reference/test_protocol_ref.py`: 34 tests of the Python reference, which follows `Sources/Protocol` step by
+  step, and of the app's message texts. Nine of them replay `reference/page_trace.json`: about 3,500 control-law steps,
+  2,000 sending polls, 22 calibrations, every packet the page can write, and the page's own `wz_codes.json`.
 
 Run by CI on a Mac (first run 2026-12-22, Xcode 16.4, before the change to r341):
 
@@ -166,7 +168,7 @@ Never run:
 project.yml                  XcodeGen spec; the only place for Info.plist keys (Config/Info.plist is generated)
 Sources/App                  app entry, AppModel (rides, energy, settings, location)
 Sources/BLE/BikeLink.swift   CoreBluetooth: scan, connect, sign-in, telemetry, history reads, 00D1 writes
-Sources/Protocol             pure logic: packets, SHA-1 auth, decoding, control law, code sender, calibration, assist steps, units, saved settings
+Sources/Protocol             pure logic: packets, SHA-1 auth, decoding, control law, code sender, calibration, assist steps, late answers, units, saved settings
 Sources/Motion               wheelie controller: CoreMotion, calibration, write loop, faults, STOP
 Sources/Views                SwiftUI screens
 Tests                        XCTests (protocol logic and the shared vectors)

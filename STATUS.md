@@ -1,7 +1,7 @@
 # STATUS (resume here)
 
 Native iPhone app for the SUPER73 RX (display build 221122, protocol v1) with controller firmware r341.
-Updated 2026-12-23. The r341 changes are committed on `main` but not pushed, so CI has not built them yet.
+Updated 2026-12-23. CI result for the r341 changes: see the last section.
 
 ## Done
 - [x] App written: Bluetooth, ride screen, ride log, settings, wheelie assist.
@@ -48,11 +48,14 @@ After changing `reference/protocol_ref.py` run `python3 reference/gen_vectors.py
 ## 2026-12-23: moved to controller version 341
 - r341 replaces r340, which was never flashed. The wheelie codes and the timing are the same; the bike reports 341.
 - The app arms only when the bike reports 341. 340 is refused like any other version.
-- The confirmation that the firmware is flashed has to be given again. The other saved settings are kept; two new Swift
-  tests cover this. They have not run yet, and neither has the new one for the assist buttons.
-- Assist buttons: no level write within 0.2 s after the last one was over (was 0.1 s from start to start). The reason
-  is in the comment on `AssistStepper`.
-- Messages about a lost link, a STOP that did not arrive and a sensor fault now tell the rider to close the throttle.
-- `reference/page_trace.json` comes from the r341 page (sha256 39f2c7ab...). `python3 reference/test_protocol_ref.py`: 28
+- The confirmation that the firmware is flashed has to be given again. The other saved settings are kept.
+- Assist buttons: no level write within 0.2 s after the last one was over (was 0.1 s from start to start), none while a
+  write has no answer, and no +4 within 5 s after the bike has left level 0. The reasons are in the comments on
+  `AssistStepper` and `UnansweredWrites`.
+- Messages about a lost link, a STOP without an answer and a sensor fault tell the rider to close the throttle. No text
+  says as a fact that +4 has no power, or that a write did not arrive when only its answer is missing.
+- `reference/page_trace.json` comes from the r341 page (sha256 bb350dca...). `python3 reference/test_protocol_ref.py`: 34
   tests pass.
-- Next: push, check that CI builds the app and the Swift tests pass, then install that build.
+- CI result (build and Swift tests) for these changes: to be filled in.
+- Install only a build whose Swift tests passed. One of them checks that the settings saved by the r340 build, with the
+  sign-in key, still load.

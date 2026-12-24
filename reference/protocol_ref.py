@@ -116,20 +116,26 @@ def controller_version_status(v):
 
 class AssistStepper:
     """The ride screen's assist buttons: one level per tap, no write within 200 ms after the last one was over, no
-    step to +4 within 5 s of level 0 (at a standstill 0 to +4 within 4 s is the lock gesture). Why 200 ms: see
-    AssistStepper in BikeProtocol.swift."""
+    step to +4 within 5 s after the bike left level 0 (at a standstill 0 to +4 within 4 s is the lock gesture). Why
+    200 ms: see AssistStepper in BikeProtocol.swift."""
     MIN_GAP = 0.2
     LOCK_GUARD = 5.0
     def __init__(self):
         self.writing = False
+        self.from_zero = False                             # the open write started at level 0
         self.last_end = None
+        self.last_level = None
         self.last_at_zero = None
     def note(self, level, now):
-        if level == 0:
+        """For every level the bike reports."""
+        if level == 0 or self.last_level == 0:             # at 0, or left it at some time since the last report
             self.last_at_zero = now
+        self.last_level = level
     def finished(self, now):
-        """The write of the level that step() gave is over: acknowledged or failed."""
-        self.writing, self.last_end = False, now
+        """The write of the level that step() gave is over: acknowledged, failed, or the connection has ended."""
+        if self.from_zero:                                 # the bike left 0 during the write, so no later than now
+            self.last_at_zero = now
+        self.writing, self.from_zero, self.last_end = False, False, now
     def step(self, current, up, now):
         """The level to send, "ignore" or "refuse". After a level, taps are ignored until finished()."""
         self.note(current, now)
@@ -140,8 +146,26 @@ class AssistStepper:
             return "ignore"
         if target == 4 and self.last_at_zero is not None and now - self.last_at_zero < self.LOCK_GUARD:
             return "refuse"
-        self.writing = True
+        self.writing, self.from_zero = True, current == 0
         return target
+
+class UnansweredWrites:
+    """Writes that got no answer in time. The answer can still come. The display answers writes in the order it got
+    them, so the next answer on a characteristic belongs to the oldest of these, not to a newer write."""
+    def __init__(self):
+        self.waiting = []
+    def add(self, write, characteristic):
+        self.waiting.append((characteristic, write))
+    def answered(self, characteristic):
+        """The late write this answer belongs to. None: the answer is for the write that is open now."""
+        for i, (c, _) in enumerate(self.waiting):
+            if c == characteristic:
+                return self.waiting.pop(i)[1]
+        return None
+    def end(self):
+        """The connection is over, so no answer will come any more. The writes that never got one."""
+        writes, self.waiting = [w for _, w in self.waiting], []
+        return writes
 
 # ---------------------------------------------------------------------------------------------------
 # Units and distance

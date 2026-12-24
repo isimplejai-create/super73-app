@@ -151,27 +151,49 @@ def energy_vector():
 
 
 def stepper_vector():
-    """Random taps on the assist buttons. A write takes a while, one in ten fails, and the bike's level follows when
-    the write is over. "done" is when that was, on the first tap after it; "ok" says whether the bike took the level."""
+    """Taps on the assist buttons: 300 random ones, then climbs from level 0 to +4. A write takes a while, one in ten
+    fails, and the bike's level follows when the write is over, or for some writes already before that. "done" is when
+    the write was over, on the first tap after it; "ok" says whether the bike took the level. All gaps are multiples of
+    0.07 s, so no tap falls exactly on the 0.2 s or the 5 s limit, where rounding would decide."""
     rng = random.Random(17)
-    st, level, now, events, write = P.AssistStepper(), 0, 100.0, [], None
-    for _ in range(300):
-        now = round(now + rng.choice([0.05, 0.15, 0.25, 0.4, 1.0, 3.0]), 3)
+    st, events = P.AssistStepper(), []
+    level, now, write = 0, 100.0, None
+
+    def tap(gap, up, display=None, slow=False):
+        nonlocal level, now, write
+        now = round(now + gap, 3)
         done = ok = None
-        if write is not None and write[0] <= now:
-            (done, sent, ok), write = write, None
+        if write is not None and write["end"] <= now:
+            done, ok = write["end"], write["ok"]
             if ok:
-                level = sent
+                level = write["level"]
                 st.note(level, done)
             st.finished(done)
-        if rng.random() < 0.05:
-            level = rng.randrange(5)                       # the rider uses the display
-            st.note(level, now)
-        up = rng.random() < 0.65
+            write = None
+        elif write is not None and write["early"]:
+            level = write["level"]                         # the bike reports the new level before the write is over
+        if display is not None:
+            level = display                                # the rider uses the display
         r = st.step(level, up, now)
         events.append({"now": now, "level": level, "up": up, "result": str(r), "done": done, "ok": ok})
         if isinstance(r, int):
-            write = (round(now + rng.choice([0.03, 0.06, 0.12, 0.19, 0.52]), 3), r, rng.random() < 0.9)
+            took = rng.choice([0.03, 0.06, 0.12, 0.19, 0.52, 1.53])
+            ok = rng.random() < 0.9
+            write = {"end": round(now + took, 3), "level": r, "ok": ok, "early": ok and rng.random() < 0.5}
+            if slow:                                       # reported at once, over only much later
+                write.update(end=round(now + 1.53, 3), ok=True, early=True)
+
+    for _ in range(300):
+        gap = rng.choice([0.07, 0.14, 0.28, 0.42, 1.05, 3.01])
+        tap(gap, rng.random() < 0.65, rng.randrange(5) if rng.random() < 0.05 else None)
+    for i in range(20):
+        if i % 2 == 0:
+            tap(10.01, True, display=0, slow=i % 4 == 0)   # leaves 0 with the button
+        else:
+            tap(10.01, False, display=0)
+            tap(10.01, True, display=1)                    # leaves 0 on the display, 10 s after the app saw it there
+        while level != 4:
+            tap(rng.choice([0.28, 0.49, 0.7]), True)
     return events
 
 
