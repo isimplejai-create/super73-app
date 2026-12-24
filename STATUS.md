@@ -56,6 +56,7 @@ After changing `reference/protocol_ref.py` run `python3 reference/gen_vectors.py
   says as a fact that +4 has no power, or that a write did not arrive when only its answer is missing.
 - `reference/page_trace.json` comes from the r341 page (sha256 bb350dca...). `python3 reference/test_protocol_ref.py`: 34
   tests pass.
-- CI result (build and Swift tests) for these changes: to be filled in.
+- CI result for these changes: run 51494196040 (commit 30ee99b) built the IPA and passed all 36 Swift tests. Release
+  build-4, `RX-Ride-build-4.ipa`, sha256 85535925ad7c09ace4c58062f80bc6238c3c2a415c8c7ce11d0ec93240c5141a.
 - Install only a build whose Swift tests passed. One of them checks that the settings saved by the r340 build, with the
   sign-in key, still load.
