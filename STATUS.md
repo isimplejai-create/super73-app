@@ -69,3 +69,6 @@ After changing `reference/protocol_ref.py` run `python3 reference/gen_vectors.py
   down before opening the throttle; the park-lock footer says that a restart nobody asked for is a fault, and to go back
   to r339 if it happens a second time; the last line of the Settings tab shows the build number, which CI takes from the
   run number and compares with the name of the release. `python3 reference/test_protocol_ref.py`: 36 tests pass.
+- CI result for build 6: run 51501403395 (commit facea1a) built the IPA and passed all 37 Swift tests. Release build-6,
+  `RX-Ride-build-6.ipa`, sha256 4ed7a40287343a3c9eb96939656ae29fe5e6851a28979670132d2c7c96a3c308. Do not install the
+  releases build-3 and build-4: their Settings screen describes an unsafe way to check the park lock.
