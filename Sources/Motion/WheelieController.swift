@@ -426,7 +426,7 @@ final class WheelieController {
 
     private func stopTapped() {
         guard link.isReady || mode.isActive else {
-            message = "Not connected, so STOP cannot be sent. Close the throttle. Connect, then tap STOP. Turning the bike off and on also clears the assist."
+            message = "Not connected, so STOP cannot be sent. Close the throttle. If the limit had started, +4 gives no throttle power until you reconnect and tap STOP, or turn the bike off and on. If it had not started, +4 is not limited."
             publish(force: true)
             return
         }

@@ -1,1803 +1,2403 @@
 {
  "assistSteps": [
   {
+   "done": null,
    "level": 0,
    "now": 101.0,
+   "ok": null,
    "result": "1",
    "up": true
   },
   {
+   "done": 101.12,
    "level": 1,
-   "now": 101.25,
+   "now": 104.0,
+   "ok": true,
    "result": "0",
    "up": false
   },
   {
-   "level": 0,
-   "now": 104.25,
-   "result": "1",
-   "up": true
-  },
-  {
+   "done": 104.03,
    "level": 1,
-   "now": 104.3,
+   "now": 104.15,
+   "ok": false,
    "result": "ignore",
    "up": false
   },
   {
+   "done": null,
    "level": 1,
-   "now": 104.7,
-   "result": "2",
-   "up": true
-  },
-  {
-   "level": 2,
-   "now": 104.95,
-   "result": "1",
-   "up": false
-  },
-  {
-   "level": 1,
-   "now": 107.95,
+   "now": 104.4,
+   "ok": null,
    "result": "0",
    "up": false
   },
   {
+   "done": 104.59,
    "level": 0,
-   "now": 108.0,
+   "now": 105.4,
+   "ok": true,
    "result": "ignore",
    "up": false
   },
   {
+   "done": null,
    "level": 0,
-   "now": 108.15,
+   "now": 105.55,
+   "ok": null,
    "result": "ignore",
    "up": false
   },
   {
+   "done": null,
    "level": 0,
-   "now": 109.15,
+   "now": 106.55,
+   "ok": null,
    "result": "ignore",
    "up": false
   },
   {
+   "done": null,
    "level": 0,
-   "now": 109.4,
+   "now": 106.8,
+   "ok": null,
    "result": "ignore",
    "up": false
   },
   {
+   "done": null,
    "level": 0,
-   "now": 112.4,
+   "now": 109.8,
+   "ok": null,
    "result": "1",
    "up": true
   },
   {
-   "level": 1,
-   "now": 113.4,
-   "result": "2",
-   "up": true
-  },
-  {
-   "level": 2,
-   "now": 114.4,
-   "result": "1",
-   "up": false
-  },
-  {
-   "level": 1,
-   "now": 115.4,
-   "result": "2",
-   "up": true
-  },
-  {
-   "level": 2,
-   "now": 115.65,
-   "result": "1",
-   "up": false
-  },
-  {
-   "level": 1,
-   "now": 118.65,
-   "result": "0",
-   "up": false
-  },
-  {
+   "done": null,
    "level": 0,
-   "now": 118.9,
-   "result": "1",
-   "up": true
-  },
-  {
-   "level": 1,
-   "now": 119.3,
-   "result": "2",
-   "up": true
-  },
-  {
-   "level": 2,
-   "now": 119.45,
+   "now": 110.2,
+   "ok": null,
    "result": "ignore",
    "up": true
   },
   {
+   "done": 110.32,
+   "level": 0,
+   "now": 113.2,
+   "ok": false,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": null,
    "level": 2,
-   "now": 119.7,
+   "now": 113.45,
+   "ok": null,
    "result": "3",
    "up": true
   },
   {
+   "done": 113.57,
    "level": 3,
-   "now": 122.7,
+   "now": 113.85,
+   "ok": true,
+   "result": "2",
+   "up": false
+  },
+  {
+   "done": 114.04,
+   "level": 2,
+   "now": 114.85,
+   "ok": true,
+   "result": "3",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 2,
+   "now": 114.9,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": 114.97,
+   "level": 3,
+   "now": 115.9,
+   "ok": true,
    "result": "refuse",
    "up": true
   },
   {
+   "done": null,
    "level": 3,
-   "now": 123.7,
+   "now": 116.05,
+   "ok": null,
    "result": "refuse",
    "up": true
   },
   {
+   "done": null,
    "level": 3,
-   "now": 123.95,
-   "result": "4",
+   "now": 116.3,
+   "ok": null,
+   "result": "refuse",
    "up": true
   },
   {
-   "level": 4,
-   "now": 124.2,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 124.45,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 2,
-   "now": 124.7,
-   "result": "3",
-   "up": true
-  },
-  {
+   "done": null,
    "level": 3,
-   "now": 124.75,
-   "result": "ignore",
+   "now": 117.3,
+   "ok": null,
+   "result": "refuse",
    "up": true
   },
   {
+   "done": null,
    "level": 3,
-   "now": 124.8,
-   "result": "ignore",
-   "up": false
-  },
-  {
-   "level": 4,
-   "now": 125.2,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 125.35,
-   "result": "3",
-   "up": false
-  },
-  {
-   "level": 3,
-   "now": 126.35,
-   "result": "4",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 126.6,
-   "result": "3",
-   "up": false
-  },
-  {
-   "level": 3,
-   "now": 126.75,
-   "result": "ignore",
-   "up": false
-  },
-  {
-   "level": 3,
-   "now": 127.0,
+   "now": 117.35,
+   "ok": null,
    "result": "2",
    "up": false
   },
   {
-   "level": 3,
-   "now": 127.25,
-   "result": "4",
+   "done": 117.38,
+   "level": 2,
+   "now": 117.6,
+   "ok": true,
+   "result": "3",
    "up": true
   },
   {
+   "done": null,
+   "level": 2,
+   "now": 117.65,
+   "ok": null,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": 117.66,
    "level": 4,
-   "now": 127.5,
+   "now": 118.05,
+   "ok": true,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 118.2,
+   "ok": null,
    "result": "3",
    "up": false
   },
   {
+   "done": null,
+   "level": 4,
+   "now": 118.35,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 118.5,
+   "ok": null,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 118.55,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": 118.72,
    "level": 3,
-   "now": 127.9,
+   "now": 118.8,
+   "ok": true,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 119.2,
+   "ok": null,
+   "result": "2",
+   "up": false
+  },
+  {
+   "done": 119.32,
+   "level": 2,
+   "now": 119.6,
+   "ok": true,
+   "result": "3",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 2,
+   "now": 119.75,
+   "ok": null,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": 120.12,
+   "level": 3,
+   "now": 120.75,
+   "ok": true,
    "result": "4",
    "up": true
   },
   {
+   "done": 120.94,
    "level": 4,
-   "now": 128.9,
+   "now": 121.15,
+   "ok": true,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
    "level": 4,
-   "now": 129.9,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 3,
-   "now": 130.15,
-   "result": "4",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 130.55,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 133.55,
+   "now": 124.15,
+   "ok": null,
    "result": "3",
    "up": false
   },
   {
+   "done": 124.21,
    "level": 3,
-   "now": 133.7,
+   "now": 124.4,
+   "ok": true,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 125.4,
+   "ok": null,
    "result": "ignore",
    "up": true
   },
   {
-   "level": 3,
-   "now": 133.85,
-   "result": "4",
-   "up": true
-  },
-  {
+   "done": null,
    "level": 4,
-   "now": 136.85,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 136.9,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 137.9,
+   "now": 125.8,
+   "ok": null,
    "result": "3",
    "up": false
   },
   {
+   "done": 126.32,
    "level": 3,
-   "now": 138.05,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 3,
-   "now": 138.2,
+   "now": 126.8,
+   "ok": true,
    "result": "4",
    "up": true
   },
   {
-   "level": 4,
-   "now": 139.2,
+   "done": 126.86,
+   "level": 3,
+   "now": 126.95,
+   "ok": false,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
+   "level": 3,
+   "now": 127.95,
+   "ok": null,
+   "result": "4",
+   "up": true
+  },
+  {
+   "done": 127.98,
    "level": 4,
-   "now": 139.25,
+   "now": 128.95,
+   "ok": true,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
    "level": 4,
-   "now": 142.25,
+   "now": 129.1,
+   "ok": null,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
    "level": 4,
-   "now": 142.65,
+   "now": 130.1,
+   "ok": null,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
+   "level": 2,
+   "now": 130.5,
+   "ok": null,
+   "result": "3",
+   "up": true
+  },
+  {
+   "done": 130.53,
+   "level": 3,
+   "now": 130.9,
+   "ok": true,
+   "result": "4",
+   "up": true
+  },
+  {
+   "done": 130.93,
    "level": 4,
-   "now": 143.65,
+   "now": 131.9,
+   "ok": true,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
    "level": 4,
-   "now": 143.9,
+   "now": 131.95,
+   "ok": null,
    "result": "3",
    "up": false
   },
   {
+   "done": null,
+   "level": 4,
+   "now": 132.0,
+   "ok": null,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 132.05,
+   "ok": null,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 132.2,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": 132.47,
    "level": 3,
-   "now": 144.3,
+   "now": 132.6,
+   "ok": true,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 132.65,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 133.65,
+   "ok": null,
    "result": "4",
    "up": true
   },
   {
+   "done": null,
+   "level": 3,
+   "now": 134.05,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": 134.17,
    "level": 4,
+   "now": 134.3,
+   "ok": true,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 134.35,
+   "ok": null,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 134.6,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 135.6,
+   "ok": null,
+   "result": "3",
+   "up": false
+  },
+  {
+   "done": 135.72,
+   "level": 3,
+   "now": 135.85,
+   "ok": true,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 136.1,
+   "ok": null,
+   "result": "4",
+   "up": true
+  },
+  {
+   "done": 136.16,
+   "level": 4,
+   "now": 137.1,
+   "ok": true,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 137.5,
+   "ok": null,
+   "result": "3",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 137.65,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": 138.02,
+   "level": 3,
+   "now": 138.65,
+   "ok": true,
+   "result": "4",
+   "up": true
+  },
+  {
+   "done": 138.77,
+   "level": 3,
+   "now": 139.05,
+   "ok": false,
+   "result": "4",
+   "up": true
+  },
+  {
+   "done": 139.11,
+   "level": 4,
+   "now": 139.45,
+   "ok": true,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 139.85,
+   "ok": null,
+   "result": "3",
+   "up": false
+  },
+  {
+   "done": 139.97,
+   "level": 4,
+   "now": 140.25,
+   "ok": false,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 140.3,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 140.35,
+   "ok": null,
+   "result": "3",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 140.4,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": 140.54,
+   "level": 3,
+   "now": 140.65,
+   "ok": true,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 140.8,
+   "ok": null,
+   "result": "2",
+   "up": false
+  },
+  {
+   "done": 140.92,
+   "level": 2,
+   "now": 141.05,
+   "ok": true,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 2,
+   "now": 141.2,
+   "ok": null,
+   "result": "1",
+   "up": false
+  },
+  {
+   "done": 141.32,
+   "level": 1,
+   "now": 141.35,
+   "ok": true,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 1,
    "now": 144.35,
-   "result": "ignore",
+   "ok": null,
+   "result": "2",
    "up": true
   },
   {
-   "level": 0,
+   "done": 144.38,
+   "level": 2,
    "now": 147.35,
-   "result": "1",
-   "up": true
-  },
-  {
-   "level": 1,
-   "now": 147.6,
-   "result": "0",
-   "up": false
-  },
-  {
-   "level": 0,
-   "now": 147.65,
-   "result": "ignore",
-   "up": false
-  },
-  {
-   "level": 0,
-   "now": 147.7,
-   "result": "ignore",
-   "up": false
-  },
-  {
-   "level": 0,
-   "now": 147.85,
-   "result": "1",
-   "up": true
-  },
-  {
-   "level": 1,
-   "now": 148.25,
-   "result": "2",
-   "up": true
-  },
-  {
-   "level": 2,
-   "now": 148.3,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 2,
-   "now": 149.3,
+   "ok": true,
    "result": "3",
    "up": true
   },
   {
+   "done": 147.38,
    "level": 3,
-   "now": 150.3,
+   "now": 148.35,
+   "ok": true,
    "result": "2",
    "up": false
   },
   {
+   "done": 148.54,
    "level": 2,
-   "now": 150.7,
+   "now": 149.35,
+   "ok": true,
    "result": "3",
    "up": true
   },
   {
+   "done": 149.41,
    "level": 3,
-   "now": 150.95,
-   "result": "2",
-   "up": false
-  },
-  {
-   "level": 2,
-   "now": 151.0,
+   "now": 149.5,
+   "ok": true,
    "result": "ignore",
    "up": false
   },
   {
-   "level": 2,
-   "now": 151.25,
-   "result": "3",
-   "up": true
-  },
-  {
+   "done": null,
    "level": 3,
-   "now": 152.25,
-   "result": "2",
-   "up": false
-  },
-  {
-   "level": 2,
    "now": 152.5,
-   "result": "3",
-   "up": true
-  },
-  {
-   "level": 3,
-   "now": 152.55,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 3,
-   "now": 152.7,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 3,
-   "now": 153.7,
+   "ok": null,
    "result": "2",
    "up": false
   },
   {
+   "done": 152.56,
+   "level": 2,
+   "now": 152.9,
+   "ok": true,
+   "result": "1",
+   "up": false
+  },
+  {
+   "done": 153.02,
+   "level": 1,
+   "now": 153.05,
+   "ok": true,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 1,
+   "now": 153.45,
+   "ok": null,
+   "result": "2",
+   "up": true
+  },
+  {
+   "done": 153.51,
    "level": 2,
    "now": 153.85,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 2,
-   "now": 154.25,
+   "ok": true,
    "result": "3",
    "up": true
   },
   {
+   "done": 154.04,
    "level": 3,
-   "now": 155.25,
-   "result": "2",
-   "up": false
-  },
-  {
-   "level": 2,
-   "now": 158.25,
-   "result": "3",
-   "up": true
-  },
-  {
-   "level": 3,
-   "now": 159.25,
+   "now": 156.85,
+   "ok": true,
    "result": "4",
    "up": true
   },
   {
-   "level": 4,
-   "now": 159.5,
+   "done": null,
+   "level": 3,
+   "now": 157.0,
+   "ok": null,
    "result": "ignore",
    "up": true
   },
   {
-   "level": 4,
-   "now": 160.5,
-   "result": "3",
+   "done": 157.04,
+   "level": 3,
+   "now": 157.4,
+   "ok": false,
+   "result": "2",
    "up": false
   },
   {
+   "done": 157.43,
    "level": 3,
-   "now": 160.65,
+   "now": 157.55,
+   "ok": false,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
    "level": 3,
-   "now": 160.9,
+   "now": 157.7,
+   "ok": null,
    "result": "4",
    "up": true
   },
   {
+   "done": 157.73,
    "level": 4,
-   "now": 161.9,
+   "now": 157.95,
+   "ok": true,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
    "level": 4,
-   "now": 162.05,
+   "now": 158.2,
+   "ok": null,
    "result": "ignore",
    "up": true
   },
   {
-   "level": 0,
-   "now": 162.3,
-   "result": "1",
+   "done": null,
+   "level": 4,
+   "now": 159.2,
+   "ok": null,
+   "result": "ignore",
    "up": true
   },
   {
-   "level": 1,
-   "now": 162.35,
+   "done": null,
+   "level": 4,
+   "now": 159.45,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 162.45,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 163.45,
+   "ok": null,
+   "result": "3",
+   "up": false
+  },
+  {
+   "done": 163.57,
+   "level": 3,
+   "now": 163.7,
+   "ok": true,
    "result": "ignore",
    "up": false
   },
   {
-   "level": 1,
-   "now": 162.75,
-   "result": "2",
-   "up": true
-  },
-  {
-   "level": 2,
-   "now": 163.0,
-   "result": "3",
-   "up": true
-  },
-  {
+   "done": null,
    "level": 3,
-   "now": 163.4,
-   "result": "2",
+   "now": 164.7,
+   "ok": null,
+   "result": "4",
+   "up": true
+  },
+  {
+   "done": 164.89,
+   "level": 4,
+   "now": 165.1,
+   "ok": true,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 166.1,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 167.1,
+   "ok": null,
+   "result": "3",
    "up": false
   },
   {
-   "level": 2,
-   "now": 166.4,
-   "result": "3",
-   "up": true
-  },
-  {
+   "done": 167.13,
    "level": 3,
-   "now": 166.65,
-   "result": "refuse",
-   "up": true
-  },
-  {
-   "level": 3,
-   "now": 166.8,
-   "result": "2",
+   "now": 167.15,
+   "ok": true,
+   "result": "ignore",
    "up": false
   },
   {
-   "level": 2,
-   "now": 169.8,
-   "result": "1",
-   "up": false
-  },
-  {
-   "level": 1,
-   "now": 170.05,
-   "result": "2",
-   "up": true
-  },
-  {
-   "level": 2,
-   "now": 170.3,
-   "result": "3",
-   "up": true
-  },
-  {
+   "done": null,
    "level": 3,
+   "now": 170.15,
+   "ok": null,
+   "result": "4",
+   "up": true
+  },
+  {
+   "done": 170.21,
+   "level": 2,
    "now": 170.55,
+   "ok": true,
+   "result": "3",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 2,
+   "now": 170.6,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": 171.07,
+   "level": 3,
+   "now": 173.6,
+   "ok": true,
    "result": "4",
    "up": true
   },
   {
-   "level": 4,
-   "now": 173.55,
+   "done": null,
+   "level": 3,
+   "now": 173.65,
+   "ok": null,
    "result": "ignore",
    "up": true
   },
   {
-   "level": 4,
-   "now": 173.6,
+   "done": null,
+   "level": 3,
+   "now": 173.7,
+   "ok": null,
    "result": "ignore",
    "up": true
   },
   {
-   "level": 4,
-   "now": 173.85,
+   "done": null,
+   "level": 3,
+   "now": 173.95,
+   "ok": null,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 174.0,
+   "ok": null,
    "result": "ignore",
    "up": true
   },
   {
+   "done": 174.12,
    "level": 4,
-   "now": 174.25,
+   "now": 177.0,
+   "ok": true,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 177.05,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 180.05,
+   "ok": null,
    "result": "3",
    "up": false
   },
   {
+   "done": 180.17,
    "level": 3,
-   "now": 174.65,
-   "result": "2",
+   "now": 180.2,
+   "ok": true,
+   "result": "ignore",
    "up": false
   },
   {
-   "level": 2,
-   "now": 175.05,
-   "result": "3",
+   "done": null,
+   "level": 3,
+   "now": 183.2,
+   "ok": null,
+   "result": "4",
    "up": true
   },
   {
+   "done": null,
    "level": 3,
-   "now": 175.3,
-   "result": "2",
-   "up": false
-  },
-  {
-   "level": 2,
-   "now": 175.45,
+   "now": 183.25,
+   "ok": null,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
+   "level": 3,
+   "now": 183.3,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": 183.39,
+   "level": 4,
+   "now": 186.3,
+   "ok": true,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 187.3,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 190.3,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 190.45,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 190.6,
+   "ok": null,
+   "result": "3",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 191.0,
+   "ok": null,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": 191.12,
+   "level": 3,
+   "now": 192.0,
+   "ok": true,
+   "result": "2",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 192.05,
+   "ok": null,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": 192.06,
    "level": 2,
-   "now": 175.85,
+   "now": 192.3,
+   "ok": true,
+   "result": "3",
+   "up": true
+  },
+  {
+   "done": 192.33,
+   "level": 3,
+   "now": 193.3,
+   "ok": true,
+   "result": "4",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 193.55,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": 193.82,
+   "level": 3,
+   "now": 196.55,
+   "ok": false,
+   "result": "2",
+   "up": false
+  },
+  {
+   "done": 196.67,
+   "level": 2,
+   "now": 199.55,
+   "ok": true,
+   "result": "3",
+   "up": true
+  },
+  {
+   "done": 199.67,
+   "level": 3,
+   "now": 199.95,
+   "ok": true,
+   "result": "4",
+   "up": true
+  },
+  {
+   "done": 200.01,
+   "level": 4,
+   "now": 200.1,
+   "ok": true,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 200.15,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 200.55,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 200.8,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 200.85,
+   "ok": null,
+   "result": "3",
+   "up": false
+  },
+  {
+   "done": 200.97,
+   "level": 3,
+   "now": 201.0,
+   "ok": true,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 201.25,
+   "ok": null,
+   "result": "2",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 201.3,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 201.35,
+   "ok": null,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": 201.44,
+   "level": 2,
+   "now": 201.6,
+   "ok": true,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 2,
+   "now": 202.0,
+   "ok": null,
    "result": "1",
    "up": false
   },
   {
-   "level": 1,
-   "now": 176.1,
-   "result": "0",
-   "up": false
-  },
-  {
+   "done": null,
    "level": 0,
-   "now": 177.1,
-   "result": "1",
+   "now": 202.05,
+   "ok": null,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 0,
+   "now": 202.2,
+   "ok": null,
+   "result": "ignore",
    "up": true
   },
   {
+   "done": null,
+   "level": 0,
+   "now": 202.35,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": 202.52,
    "level": 1,
-   "now": 180.1,
+   "now": 203.35,
+   "ok": true,
    "result": "2",
    "up": true
   },
   {
+   "done": null,
+   "level": 1,
+   "now": 203.4,
+   "ok": null,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": 203.54,
+   "level": 1,
+   "now": 203.8,
+   "ok": false,
+   "result": "2",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 0,
+   "now": 203.85,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 0,
+   "now": 204.1,
+   "ok": null,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": 204.32,
    "level": 2,
-   "now": 180.5,
+   "now": 207.1,
+   "ok": true,
    "result": "3",
    "up": true
   },
   {
+   "done": 207.22,
    "level": 3,
-   "now": 180.9,
+   "now": 207.25,
+   "ok": true,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 207.5,
+   "ok": null,
    "result": "refuse",
    "up": true
   },
   {
+   "done": null,
    "level": 3,
-   "now": 183.9,
+   "now": 207.75,
+   "ok": null,
+   "result": "refuse",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 210.75,
+   "ok": null,
    "result": "4",
    "up": true
   },
   {
-   "level": 4,
-   "now": 184.3,
-   "result": "3",
-   "up": false
-  },
-  {
-   "level": 0,
-   "now": 184.7,
-   "result": "1",
-   "up": true
-  },
-  {
-   "level": 1,
-   "now": 187.7,
-   "result": "0",
-   "up": false
-  },
-  {
-   "level": 0,
-   "now": 187.85,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 0,
-   "now": 188.0,
-   "result": "1",
-   "up": true
-  },
-  {
-   "level": 1,
-   "now": 188.05,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 1,
-   "now": 188.1,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 1,
-   "now": 189.1,
-   "result": "2",
-   "up": true
-  },
-  {
-   "level": 2,
-   "now": 192.1,
-   "result": "3",
-   "up": true
-  },
-  {
-   "level": 0,
-   "now": 193.1,
-   "result": "ignore",
-   "up": false
-  },
-  {
-   "level": 0,
-   "now": 193.35,
-   "result": "ignore",
-   "up": false
-  },
-  {
-   "level": 0,
-   "now": 196.35,
-   "result": "1",
-   "up": true
-  },
-  {
-   "level": 1,
-   "now": 196.6,
-   "result": "0",
-   "up": false
-  },
-  {
-   "level": 0,
-   "now": 197.6,
-   "result": "1",
-   "up": true
-  },
-  {
-   "level": 1,
-   "now": 198.0,
-   "result": "0",
-   "up": false
-  },
-  {
-   "level": 0,
-   "now": 198.4,
-   "result": "1",
-   "up": true
-  },
-  {
-   "level": 1,
-   "now": 199.4,
-   "result": "2",
-   "up": true
-  },
-  {
-   "level": 2,
-   "now": 200.4,
-   "result": "1",
-   "up": false
-  },
-  {
-   "level": 1,
-   "now": 200.45,
-   "result": "ignore",
-   "up": false
-  },
-  {
-   "level": 1,
-   "now": 200.5,
-   "result": "ignore",
-   "up": false
-  },
-  {
-   "level": 1,
-   "now": 203.5,
-   "result": "2",
-   "up": true
-  },
-  {
-   "level": 2,
-   "now": 203.65,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 2,
-   "now": 206.65,
-   "result": "3",
-   "up": true
-  },
-  {
+   "done": null,
    "level": 3,
-   "now": 207.65,
-   "result": "4",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 208.05,
-   "result": "3",
-   "up": false
-  },
-  {
-   "level": 3,
-   "now": 208.3,
-   "result": "4",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 208.35,
+   "now": 211.0,
+   "ok": null,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
+   "level": 3,
+   "now": 211.05,
+   "ok": null,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": 211.27,
    "level": 4,
-   "now": 211.35,
+   "now": 214.05,
+   "ok": true,
    "result": "3",
    "up": false
   },
   {
+   "done": 214.17,
    "level": 3,
-   "now": 212.35,
+   "now": 217.05,
+   "ok": true,
    "result": "2",
    "up": false
   },
   {
+   "done": 217.08,
    "level": 2,
-   "now": 212.4,
+   "now": 217.1,
+   "ok": true,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 2,
+   "now": 217.15,
+   "ok": null,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
    "level": 2,
-   "now": 215.4,
+   "now": 217.55,
+   "ok": null,
    "result": "3",
    "up": true
   },
   {
+   "done": 217.61,
    "level": 3,
-   "now": 215.45,
+   "now": 217.95,
+   "ok": true,
+   "result": "4",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 218.1,
+   "ok": null,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": 218.14,
+   "level": 4,
+   "now": 218.25,
+   "ok": true,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
+   "level": 4,
+   "now": 218.65,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 219.65,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 220.05,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 220.3,
+   "ok": null,
+   "result": "3",
+   "up": false
+  },
+  {
+   "done": 220.49,
    "level": 3,
-   "now": 218.45,
+   "now": 220.7,
+   "ok": true,
    "result": "2",
    "up": false
   },
   {
+   "done": null,
+   "level": 3,
+   "now": 221.1,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": 221.22,
    "level": 2,
-   "now": 221.45,
+   "now": 221.25,
+   "ok": true,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 2,
+   "now": 221.5,
+   "ok": null,
+   "result": "1",
+   "up": false
+  },
+  {
+   "done": 221.62,
+   "level": 2,
+   "now": 222.5,
+   "ok": false,
    "result": "3",
    "up": true
   },
   {
-   "level": 3,
-   "now": 221.6,
+   "done": null,
+   "level": 2,
+   "now": 222.55,
+   "ok": null,
    "result": "ignore",
    "up": false
   },
   {
+   "done": 222.56,
    "level": 3,
-   "now": 224.6,
+   "now": 222.6,
+   "ok": true,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 222.85,
+   "ok": null,
    "result": "4",
    "up": true
   },
   {
+   "done": 222.91,
    "level": 4,
-   "now": 225.0,
+   "now": 223.85,
+   "ok": true,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
    "level": 4,
-   "now": 225.4,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 225.8,
+   "now": 224.85,
+   "ok": null,
    "result": "3",
    "up": false
   },
   {
+   "done": 224.88,
    "level": 3,
-   "now": 226.05,
+   "now": 227.85,
+   "ok": true,
    "result": "4",
    "up": true
   },
   {
+   "done": 228.37,
    "level": 4,
-   "now": 229.05,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 232.05,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 232.2,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 232.35,
+   "now": 228.85,
+   "ok": true,
    "result": "3",
    "up": false
   },
   {
+   "done": 228.88,
+   "level": 4,
+   "now": 229.1,
+   "ok": false,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 230.1,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 231.1,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 234.1,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 234.5,
+   "ok": null,
+   "result": "3",
+   "up": false
+  },
+  {
+   "done": 235.02,
    "level": 3,
-   "now": 233.35,
+   "now": 237.5,
+   "ok": true,
    "result": "4",
    "up": true
   },
   {
-   "level": 4,
-   "now": 233.6,
+   "done": null,
+   "level": 3,
+   "now": 237.65,
+   "ok": null,
    "result": "ignore",
    "up": true
   },
   {
+   "done": 237.69,
    "level": 4,
-   "now": 233.75,
+   "now": 238.65,
+   "ok": true,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
    "level": 4,
-   "now": 234.0,
+   "now": 239.65,
+   "ok": null,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
    "level": 4,
-   "now": 237.0,
+   "now": 239.8,
+   "ok": null,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
+   "level": 4,
+   "now": 239.95,
+   "ok": null,
+   "result": "3",
+   "up": false
+  },
+  {
+   "done": null,
    "level": 4,
    "now": 240.0,
+   "ok": null,
    "result": "ignore",
-   "up": true
+   "up": false
   },
   {
+   "done": 240.14,
    "level": 4,
-   "now": 240.05,
+   "now": 240.4,
+   "ok": false,
    "result": "3",
    "up": false
   },
   {
+   "done": 240.46,
    "level": 3,
-   "now": 240.3,
+   "now": 240.65,
+   "ok": true,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 240.7,
+   "ok": null,
    "result": "4",
    "up": true
   },
   {
+   "done": null,
+   "level": 3,
+   "now": 240.75,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": 241.22,
+   "level": 3,
+   "now": 241.75,
+   "ok": false,
+   "result": "4",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 242.15,
+   "ok": null,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": 242.27,
    "level": 4,
-   "now": 243.3,
+   "now": 242.4,
+   "ok": true,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 242.55,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 243.55,
+   "ok": null,
    "result": "3",
    "up": false
   },
   {
+   "done": null,
+   "level": 4,
+   "now": 243.6,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 243.85,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": 244.07,
    "level": 3,
-   "now": 243.55,
+   "now": 244.25,
+   "ok": true,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 244.4,
+   "ok": null,
    "result": "2",
    "up": false
   },
   {
+   "done": 244.46,
    "level": 2,
-   "now": 244.55,
+   "now": 244.65,
+   "ok": true,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 2,
+   "now": 244.9,
+   "ok": null,
    "result": "3",
    "up": true
   },
   {
-   "level": 3,
-   "now": 244.95,
-   "result": "4",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 245.0,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
+   "done": null,
+   "level": 2,
    "now": 245.15,
-   "result": "3",
-   "up": false
-  },
-  {
-   "level": 3,
-   "now": 245.2,
+   "ok": null,
    "result": "ignore",
    "up": true
   },
   {
-   "level": 3,
-   "now": 245.6,
-   "result": "4",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 245.85,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 245.9,
-   "result": "3",
-   "up": false
-  },
-  {
+   "done": 245.42,
    "level": 3,
    "now": 246.15,
-   "result": "4",
-   "up": true
+   "ok": true,
+   "result": "2",
+   "up": false
   },
   {
-   "level": 4,
+   "done": 246.27,
+   "level": 2,
    "now": 246.55,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 249.55,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 249.7,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 249.95,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 250.95,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 251.95,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 252.2,
+   "ok": true,
    "result": "3",
-   "up": false
-  },
-  {
-   "level": 3,
-   "now": 252.35,
-   "result": "ignore",
    "up": true
   },
   {
+   "done": 246.61,
    "level": 3,
-   "now": 252.4,
+   "now": 247.55,
+   "ok": true,
    "result": "4",
    "up": true
   },
   {
+   "done": 247.67,
    "level": 4,
-   "now": 252.65,
+   "now": 247.8,
+   "ok": true,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 247.85,
+   "ok": null,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
    "level": 4,
-   "now": 252.8,
+   "now": 250.85,
+   "ok": null,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
    "level": 4,
-   "now": 253.8,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 253.85,
+   "now": 251.85,
+   "ok": null,
    "result": "3",
    "up": false
   },
   {
+   "done": 251.88,
    "level": 3,
-   "now": 254.25,
+   "now": 252.85,
+   "ok": true,
    "result": "4",
    "up": true
   },
   {
+   "done": 252.91,
    "level": 4,
-   "now": 255.25,
-   "result": "3",
-   "up": false
-  },
-  {
-   "level": 0,
-   "now": 255.3,
+   "now": 253.25,
+   "ok": true,
    "result": "ignore",
    "up": true
   },
   {
-   "level": 0,
-   "now": 255.55,
+   "done": null,
+   "level": 4,
+   "now": 256.25,
+   "ok": null,
    "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 256.5,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 256.65,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 256.7,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 256.75,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 257.0,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 257.15,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 257.4,
+   "ok": null,
+   "result": "3",
    "up": false
   },
   {
-   "level": 2,
-   "now": 258.55,
-   "result": "3",
-   "up": true
-  },
-  {
+   "done": 257.43,
    "level": 3,
-   "now": 258.8,
-   "result": "refuse",
-   "up": true
-  },
-  {
-   "level": 3,
-   "now": 261.8,
-   "result": "2",
-   "up": false
-  },
-  {
-   "level": 2,
-   "now": 262.05,
-   "result": "3",
-   "up": true
-  },
-  {
-   "level": 3,
-   "now": 262.3,
+   "now": 258.4,
+   "ok": true,
    "result": "4",
    "up": true
   },
   {
+   "done": 258.52,
    "level": 4,
-   "now": 265.3,
+   "now": 259.4,
+   "ok": true,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
    "level": 4,
-   "now": 266.3,
+   "now": 259.45,
+   "ok": null,
    "result": "3",
    "up": false
   },
   {
+   "done": null,
+   "level": 4,
+   "now": 259.5,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": 259.51,
    "level": 3,
-   "now": 266.55,
+   "now": 259.55,
+   "ok": true,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 260.55,
+   "ok": null,
    "result": "4",
    "up": true
   },
   {
-   "level": 4,
-   "now": 266.6,
-   "result": "ignore",
-   "up": false
-  },
-  {
-   "level": 4,
-   "now": 269.6,
-   "result": "3",
-   "up": false
-  },
-  {
-   "level": 2,
-   "now": 269.85,
-   "result": "1",
-   "up": false
-  },
-  {
-   "level": 1,
-   "now": 269.9,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 1,
-   "now": 270.05,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 1,
-   "now": 270.3,
-   "result": "0",
-   "up": false
-  },
-  {
+   "done": 260.67,
    "level": 0,
-   "now": 270.7,
-   "result": "1",
-   "up": true
-  },
-  {
-   "level": 1,
-   "now": 271.1,
-   "result": "2",
-   "up": true
-  },
-  {
-   "level": 2,
-   "now": 271.25,
+   "now": 263.55,
+   "ok": true,
    "result": "ignore",
    "up": false
   },
   {
-   "level": 1,
-   "now": 271.65,
-   "result": "0",
-   "up": false
-  },
-  {
+   "done": null,
    "level": 0,
-   "now": 271.8,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 0,
-   "now": 272.2,
+   "now": 264.55,
+   "ok": null,
    "result": "1",
    "up": true
   },
   {
+   "done": 264.61,
    "level": 1,
-   "now": 273.2,
+   "now": 264.95,
+   "ok": true,
    "result": "2",
    "up": true
   },
   {
+   "done": 265.07,
    "level": 2,
-   "now": 273.6,
-   "result": "3",
-   "up": true
-  },
-  {
-   "level": 3,
-   "now": 273.85,
-   "result": "2",
+   "now": 265.2,
+   "ok": true,
+   "result": "ignore",
    "up": false
   },
   {
+   "done": null,
    "level": 2,
-   "now": 274.25,
-   "result": "3",
-   "up": true
+   "now": 265.6,
+   "ok": null,
+   "result": "1",
+   "up": false
   },
   {
+   "done": 265.66,
    "level": 1,
-   "now": 277.25,
-   "result": "2",
-   "up": true
-  },
-  {
-   "level": 2,
-   "now": 280.25,
-   "result": "3",
-   "up": true
-  },
-  {
-   "level": 3,
-   "now": 283.25,
-   "result": "4",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 284.25,
+   "now": 265.75,
+   "ok": true,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
+   "level": 1,
+   "now": 266.15,
+   "ok": null,
+   "result": "2",
+   "up": true
+  },
+  {
+   "done": 266.18,
+   "level": 2,
+   "now": 266.2,
+   "ok": true,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 2,
+   "now": 269.2,
+   "ok": null,
+   "result": "1",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 2,
+   "now": 269.25,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": 269.32,
+   "level": 3,
+   "now": 270.25,
+   "ok": true,
+   "result": "4",
+   "up": true
+  },
+  {
+   "done": 270.31,
+   "level": 4,
+   "now": 270.4,
+   "ok": true,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 270.65,
+   "ok": null,
+   "result": "3",
+   "up": false
+  },
+  {
+   "done": 270.77,
+   "level": 3,
+   "now": 273.65,
+   "ok": true,
+   "result": "4",
+   "up": true
+  },
+  {
+   "done": 274.17,
+   "level": 4,
+   "now": 276.65,
+   "ok": true,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 276.7,
+   "ok": null,
+   "result": "3",
+   "up": false
+  },
+  {
+   "done": 276.82,
+   "level": 3,
+   "now": 276.95,
+   "ok": true,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 277.1,
+   "ok": null,
+   "result": "2",
+   "up": false
+  },
+  {
+   "done": 277.13,
+   "level": 2,
+   "now": 277.15,
+   "ok": true,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 2,
+   "now": 277.55,
+   "ok": null,
+   "result": "1",
+   "up": false
+  },
+  {
+   "done": 277.67,
+   "level": 1,
+   "now": 278.55,
+   "ok": true,
+   "result": "2",
+   "up": true
+  },
+  {
+   "done": 278.58,
+   "level": 2,
+   "now": 278.95,
+   "ok": true,
+   "result": "3",
+   "up": true
+  },
+  {
+   "done": 279.07,
+   "level": 3,
+   "now": 279.35,
+   "ok": true,
+   "result": "2",
+   "up": false
+  },
+  {
+   "done": 279.38,
+   "level": 2,
+   "now": 279.6,
+   "ok": true,
+   "result": "3",
+   "up": true
+  },
+  {
+   "done": 279.72,
+   "level": 3,
+   "now": 279.85,
+   "ok": true,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 280.0,
+   "ok": null,
+   "result": "4",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 280.05,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": 280.06,
+   "level": 4,
+   "now": 280.2,
+   "ok": true,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 280.45,
+   "ok": null,
+   "result": "3",
+   "up": false
+  },
+  {
+   "done": 280.51,
+   "level": 3,
+   "now": 280.6,
+   "ok": true,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 280.65,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 281.05,
+   "ok": null,
+   "result": "2",
+   "up": false
+  },
+  {
+   "done": 281.57,
+   "level": 3,
+   "now": 284.05,
+   "ok": false,
+   "result": "4",
+   "up": true
+  },
+  {
+   "done": 284.24,
+   "level": 4,
+   "now": 284.3,
+   "ok": true,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 284.45,
+   "ok": null,
+   "result": "3",
+   "up": false
+  },
+  {
+   "done": null,
    "level": 4,
    "now": 284.5,
-   "result": "3",
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 284.9,
+   "ok": null,
+   "result": "ignore",
    "up": false
   },
   {
+   "done": 284.97,
    "level": 3,
-   "now": 287.5,
+   "now": 285.15,
+   "ok": true,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 285.3,
+   "ok": null,
    "result": "4",
    "up": true
   },
   {
+   "done": null,
+   "level": 3,
+   "now": 285.7,
+   "ok": null,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": 285.82,
    "level": 4,
-   "now": 287.9,
+   "now": 285.85,
+   "ok": true,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
    "level": 4,
-   "now": 287.95,
+   "now": 286.0,
+   "ok": null,
+   "result": "ignore",
+   "up": false
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 289.0,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 289.25,
+   "ok": null,
    "result": "3",
    "up": false
   },
   {
+   "done": 289.31,
+   "level": 4,
+   "now": 292.25,
+   "ok": false,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 292.5,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 293.5,
+   "ok": null,
+   "result": "3",
+   "up": false
+  },
+  {
+   "done": 293.56,
    "level": 3,
-   "now": 288.2,
+   "now": 296.5,
+   "ok": true,
    "result": "4",
    "up": true
   },
   {
+   "done": 296.62,
    "level": 4,
-   "now": 288.35,
-   "result": "ignore",
-   "up": false
-  },
-  {
-   "level": 4,
-   "now": 289.35,
+   "now": 296.9,
+   "ok": true,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
    "level": 4,
-   "now": 290.35,
+   "now": 299.9,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 4,
+   "now": 300.05,
+   "ok": null,
    "result": "3",
    "up": false
   },
   {
-   "level": 2,
-   "now": 290.4,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 2,
-   "now": 291.4,
-   "result": "3",
-   "up": true
-  },
-  {
+   "done": 300.17,
    "level": 3,
-   "now": 291.55,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 3,
-   "now": 291.8,
-   "result": "4",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 292.8,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 293.8,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 296.8,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 297.2,
-   "result": "3",
-   "up": false
-  },
-  {
-   "level": 3,
-   "now": 300.2,
+   "now": 300.45,
+   "ok": true,
    "result": "2",
    "up": false
   },
   {
+   "done": 300.51,
    "level": 2,
-   "now": 301.2,
+   "now": 300.85,
+   "ok": true,
    "result": "3",
    "up": true
   },
   {
+   "done": 300.88,
    "level": 3,
-   "now": 302.2,
+   "now": 300.9,
+   "ok": true,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 300.95,
+   "ok": null,
+   "result": "ignore",
+   "up": true
+  },
+  {
+   "done": null,
+   "level": 3,
+   "now": 301.95,
+   "ok": null,
    "result": "4",
    "up": true
   },
   {
+   "done": 301.98,
    "level": 4,
-   "now": 303.2,
+   "now": 302.0,
+   "ok": true,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
    "level": 4,
-   "now": 303.25,
+   "now": 302.4,
+   "ok": null,
    "result": "3",
    "up": false
   },
   {
+   "done": 302.52,
    "level": 3,
-   "now": 303.65,
+   "now": 303.4,
+   "ok": true,
    "result": "4",
    "up": true
   },
   {
-   "level": 4,
-   "now": 303.9,
+   "done": null,
+   "level": 3,
+   "now": 303.45,
+   "ok": null,
    "result": "ignore",
    "up": true
   },
   {
+   "done": 303.52,
    "level": 4,
-   "now": 303.95,
+   "now": 303.85,
+   "ok": true,
    "result": "3",
    "up": false
   },
   {
+   "done": 303.88,
    "level": 3,
-   "now": 304.2,
+   "now": 304.1,
+   "ok": true,
    "result": "4",
    "up": true
   },
   {
+   "done": 304.13,
    "level": 4,
-   "now": 304.25,
+   "now": 304.5,
+   "ok": true,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
    "level": 4,
-   "now": 305.25,
-   "result": "3",
-   "up": false
-  },
-  {
-   "level": 3,
-   "now": 308.25,
-   "result": "4",
+   "now": 304.55,
+   "ok": null,
+   "result": "ignore",
    "up": true
   },
   {
+   "done": null,
    "level": 4,
-   "now": 308.5,
-   "result": "3",
-   "up": false
-  },
-  {
-   "level": 3,
-   "now": 308.55,
+   "now": 304.7,
+   "ok": null,
    "result": "ignore",
    "up": true
   },
   {
-   "level": 3,
-   "now": 309.55,
-   "result": "4",
-   "up": true
-  },
-  {
+   "done": null,
    "level": 4,
-   "now": 309.6,
+   "now": 305.7,
+   "ok": null,
    "result": "ignore",
    "up": true
   },
   {
+   "done": null,
    "level": 4,
-   "now": 309.75,
+   "now": 306.7,
+   "ok": null,
    "result": "ignore",
-   "up": false
-  },
-  {
-   "level": 4,
-   "now": 310.75,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 313.75,
-   "result": "3",
-   "up": false
-  },
-  {
-   "level": 3,
-   "now": 316.75,
-   "result": "4",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 316.9,
-   "result": "ignore",
-   "up": false
-  },
-  {
-   "level": 4,
-   "now": 319.9,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 319.95,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 320.2,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 320.6,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 320.75,
-   "result": "3",
-   "up": false
-  },
-  {
-   "level": 3,
-   "now": 320.9,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 3,
-   "now": 321.3,
-   "result": "2",
-   "up": false
-  },
-  {
-   "level": 2,
-   "now": 321.45,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 2,
-   "now": 322.45,
-   "result": "3",
-   "up": true
-  },
-  {
-   "level": 3,
-   "now": 322.5,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 3,
-   "now": 322.75,
-   "result": "2",
-   "up": false
-  },
-  {
-   "level": 2,
-   "now": 323.0,
-   "result": "3",
-   "up": true
-  },
-  {
-   "level": 3,
-   "now": 323.4,
-   "result": "2",
-   "up": false
-  },
-  {
-   "level": 2,
-   "now": 323.55,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 2,
-   "now": 323.95,
-   "result": "3",
-   "up": true
-  },
-  {
-   "level": 3,
-   "now": 324.95,
-   "result": "4",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 325.0,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 328.0,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 329.0,
-   "result": "3",
-   "up": false
-  },
-  {
-   "level": 3,
-   "now": 332.0,
-   "result": "4",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 333.0,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 333.15,
-   "result": "3",
-   "up": false
-  },
-  {
-   "level": 3,
-   "now": 334.15,
-   "result": "4",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 337.15,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 337.4,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 337.55,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 337.6,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 337.65,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 337.9,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 338.05,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 4,
-   "now": 338.3,
-   "result": "3",
-   "up": false
-  },
-  {
-   "level": 3,
-   "now": 338.35,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 2,
-   "now": 338.5,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 2,
-   "now": 339.5,
-   "result": "3",
-   "up": true
-  },
-  {
-   "level": 3,
-   "now": 339.55,
-   "result": "ignore",
-   "up": false
-  },
-  {
-   "level": 3,
-   "now": 339.7,
-   "result": "ignore",
-   "up": true
-  },
-  {
-   "level": 0,
-   "now": 339.75,
-   "result": "ignore",
-   "up": false
-  },
-  {
-   "level": 0,
-   "now": 340.75,
-   "result": "1",
-   "up": true
-  },
-  {
-   "level": 1,
-   "now": 343.75,
-   "result": "0",
-   "up": false
-  },
-  {
-   "level": 0,
-   "now": 346.75,
-   "result": "ignore",
-   "up": false
-  },
-  {
-   "level": 0,
-   "now": 347.75,
-   "result": "1",
    "up": true
   }
  ],

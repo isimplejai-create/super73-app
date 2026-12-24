@@ -115,28 +115,32 @@ def controller_version_status(v):
     return ("unknown", v)
 
 class AssistStepper:
-    """The ride screen's assist buttons: one level per tap, writes at least 200 ms apart, no step to +4 within 5 s
-    of level 0 (at a standstill 0 to +4 within 4 s is the lock gesture). Why 200 ms: see AssistStepper in
-    BikeProtocol.swift."""
+    """The ride screen's assist buttons: one level per tap, no write within 200 ms after the last one was over, no
+    step to +4 within 5 s of level 0 (at a standstill 0 to +4 within 4 s is the lock gesture). Why 200 ms: see
+    AssistStepper in BikeProtocol.swift."""
     MIN_GAP = 0.2
     LOCK_GUARD = 5.0
     def __init__(self):
-        self.last_send = None
+        self.writing = False
+        self.last_end = None
         self.last_at_zero = None
     def note(self, level, now):
         if level == 0:
             self.last_at_zero = now
+    def finished(self, now):
+        """The write of the level that step() gave is over: acknowledged or failed."""
+        self.writing, self.last_end = False, now
     def step(self, current, up, now):
-        """The level to send, "ignore" or "refuse"."""
+        """The level to send, "ignore" or "refuse". After a level, taps are ignored until finished()."""
         self.note(current, now)
         target = current + 1 if up else current - 1
         if not (0 <= current <= 4 and 0 <= target <= 4):
             return "ignore"
-        if self.last_send is not None and now - self.last_send < self.MIN_GAP:
+        if self.writing or (self.last_end is not None and now - self.last_end < self.MIN_GAP):
             return "ignore"
         if target == 4 and self.last_at_zero is not None and now - self.last_at_zero < self.LOCK_GUARD:
             return "refuse"
-        self.last_send = now
+        self.writing = True
         return target
 
 # ---------------------------------------------------------------------------------------------------

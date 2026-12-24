@@ -84,6 +84,18 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(Arming.blockers(bad).count, 2)
     }
 
+    /// No level write starts within 0.2 s after the previous one is over. This one takes 0.19 s.
+    func testAssistGapCountsFromTheEndOfTheWrite() {
+        var stepper = AssistStepper()
+        XCTAssertEqual(stepper.step(from: 1, up: true, now: 2.0), .send(2))
+        XCTAssertEqual(stepper.step(from: 1, up: true, now: 2.15), .ignore)   // still being written
+        stepper.finished(now: 2.19)
+        XCTAssertEqual(stepper.step(from: 2, up: true, now: 2.2), .ignore)    // 0.2 s after its start, 0.01 s after its end
+        XCTAssertEqual(stepper.step(from: 2, up: true, now: 2.38), .ignore)
+        XCTAssertEqual(stepper.step(from: 2, up: true, now: 2.4), .send(3))   // the ignored taps did not start the gap again
+        XCTAssertEqual(stepper.step(from: 2, up: true, now: 5.0), .ignore)    // a write that never ends blocks every tap
+    }
+
     /// What a build for r340 saved. Its confirmation must not count for r341, and nothing else may be lost.
     func testSettingsFromTheR340BuildStillLoad() throws {
         let key = String(repeating: "a5", count: 20)

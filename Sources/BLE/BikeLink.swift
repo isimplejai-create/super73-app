@@ -82,7 +82,6 @@ final class BikeLink: NSObject {
     /// Telemetry notifications are on, so a level changed on the display is seen at once.
     private var telemetryOn = false
     private var stepper = AssistStepper()
-    private var assistWritePending = false
     private var devices: [UUID: DiscoveredDisplay] = [:]
     private var scanStop: DispatchWorkItem?
     private var pollTimer: DispatchSourceTimer?
@@ -195,17 +194,16 @@ final class BikeLink: NSObject {
                 self.emit(.notice("The bike's assist level has not been read yet."))
                 return
             }
-            guard !self.assistWritePending else { return }
             switch self.stepper.step(from: self.control.assist, up: up, now: self.now()) {
             case .ignore:
                 break
             case let .refuse(why):
                 self.emit(.notice(why))
             case let .send(level):
-                self.assistWritePending = true
                 self.writeControl(light: nil, assist: level, mode: nil) { [weak self] ok, _ in
-                    self?.assistWritePending = false
-                    self?.emit(.notice(ok ? nil : "The bike did not take the new assist level."))
+                    guard let self = self else { return }
+                    self.stepper.finished(now: self.now())
+                    self.emit(.notice(ok ? nil : "The bike did not take the new assist level."))
                 }
             }
         }
@@ -347,9 +345,7 @@ final class BikeLink: NSObject {
         lastLatched = nil
         haveBikeState = false
         telemetryOn = false
-        assistWritePending = false
         pendingLight = nil
-        stepper = AssistStepper()
         ackSamples.removeAll()
         protocolBlocked = false
         versionKnown = false

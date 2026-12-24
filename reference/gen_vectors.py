@@ -151,20 +151,27 @@ def energy_vector():
 
 
 def stepper_vector():
-    """Random taps on the assist buttons, with the bike's level following every accepted tap."""
+    """Random taps on the assist buttons. A write takes a while, one in ten fails, and the bike's level follows when
+    the write is over. "done" is when that was, on the first tap after it; "ok" says whether the bike took the level."""
     rng = random.Random(17)
-    st, level, now, events = P.AssistStepper(), 0, 100.0, []
+    st, level, now, events, write = P.AssistStepper(), 0, 100.0, [], None
     for _ in range(300):
         now = round(now + rng.choice([0.05, 0.15, 0.25, 0.4, 1.0, 3.0]), 3)
+        done = ok = None
+        if write is not None and write[0] <= now:
+            (done, sent, ok), write = write, None
+            if ok:
+                level = sent
+                st.note(level, done)
+            st.finished(done)
         if rng.random() < 0.05:
             level = rng.randrange(5)                       # the rider uses the display
             st.note(level, now)
         up = rng.random() < 0.65
         r = st.step(level, up, now)
-        events.append({"now": now, "level": level, "up": up, "result": str(r)})
+        events.append({"now": now, "level": level, "up": up, "result": str(r), "done": done, "ok": ok})
         if isinstance(r, int):
-            level = r
-            st.note(level, now)
+            write = (round(now + rng.choice([0.03, 0.06, 0.12, 0.19, 0.52]), 3), r, rng.random() < 0.9)
     return events
 
 

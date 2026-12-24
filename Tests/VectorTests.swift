@@ -23,7 +23,8 @@ private struct Vectors: Decodable {
     struct EnergyEvent: Decodable { let type: String; let level: Int?; let miles: Double?; let pct: Int? }
     struct EnergyRange: Decodable { let level: Int; let pct: Int; let miles: Double? }
     struct Energy: Decodable { let events: [EnergyEvent]; let whPerMile: [Double?]; let overall: Double?; let range: [EnergyRange] }
-    struct Tap: Decodable { let now: Double; let level: Int; let up: Bool; let result: String }
+    /// done: when the last level write was over, if that was since the tap before. ok: the bike took the level.
+    struct Tap: Decodable { let now: Double; let level: Int; let up: Bool; let result: String; let done: Double?; let ok: Bool? }
 
     let controlPackets: [Control]
     let controlRejects: [Control]
@@ -189,16 +190,17 @@ final class VectorTests: XCTestCase {
 
     func testAssistSteps() throws {
         var stepper = AssistStepper()
-        var level: Int? = nil
+        var written: Int? = nil
         for (i, tap) in try vectors().assistSteps.enumerated() {
-            if tap.level != level { stepper.note(level: tap.level, now: tap.now) }
-            level = tap.level
+            if let done = tap.done {
+                if tap.ok == true, let n = written { stepper.note(level: n, now: done) }
+                stepper.finished(now: done)
+            }
             let result: String
             switch stepper.step(from: tap.level, up: tap.up, now: tap.now) {
             case let .send(n):
                 result = "\(n)"
-                level = n
-                stepper.note(level: n, now: tap.now)
+                written = n
             case .ignore:
                 result = "ignore"
             case .refuse:

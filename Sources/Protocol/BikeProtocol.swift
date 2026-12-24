@@ -217,16 +217,18 @@ enum AssistStep: Equatable {
     case refuse(String)
 }
 
-/// Rules for the assist buttons on the ride screen: one level per tap, writes at least 200 ms apart, and no step
-/// to +4 within 5 s of level 0. From level 0 or +1 straight to +4 with the throttle open gives full power at once,
-/// and at a standstill 0 to +4 within 4 s locks the bike, so the app does neither.
+/// Rules for the assist buttons on the ride screen: one level per tap, no write within 200 ms after the last one
+/// was over, and no step to +4 within 5 s of level 0. From level 0 or +1 straight to +4 with the throttle open gives
+/// full power at once, and at a standstill 0 to +4 within 4 s locks the bike, so the app does neither.
 /// Why 200 ms: on r341 and r340, levels that reach the controller faster than about one per 50 ms right after the
 /// throttle is closed can make the motor push harder for about 0.1 s. Nobody has measured how fast the display
-/// passes its level on, so the app leaves more room.
+/// passes its level on, so the app leaves more room. The gap counts from the end of a write, not from its start, so that
+/// it also holds at the display when a write is slow. A tap that comes too early is ignored, not kept for later.
 struct AssistStepper {
     static let minGap = 0.2
     static let lockGuard = 5.0
-    private var lastSend: Double? = nil
+    private var writing = false
+    private var lastEnd: Double? = nil
     private var lastAtZero: Double? = nil
 
     /// Call for every level the bike reports.
@@ -234,15 +236,23 @@ struct AssistStepper {
         if level == 0 { lastAtZero = now }
     }
 
+    /// Call when the write of the level that step gave is over, acknowledged or failed.
+    mutating func finished(now: Double) {
+        writing = false
+        lastEnd = now
+    }
+
+    /// After .send, every tap is ignored until finished is called.
     mutating func step(from current: Int, up: Bool, now: Double) -> AssistStep {
         note(level: current, now: now)
         let target = up ? current + 1 : current - 1
         guard (0...4).contains(current), (0...4).contains(target) else { return .ignore }
-        if let t = lastSend, now - t < Self.minGap { return .ignore }
+        if writing { return .ignore }
+        if let t = lastEnd, now - t < Self.minGap { return .ignore }
         if target == 4, let z = lastAtZero, now - z < Self.lockGuard {
             return .refuse("Wait a few seconds before +4. Going from 0 to +4 within 4 seconds at a stop locks the bike.")
         }
-        lastSend = now
+        writing = true
         return .send(target)
     }
 }

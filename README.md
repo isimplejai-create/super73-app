@@ -31,10 +31,10 @@ The bike starts locked every time it is switched on: no drive at any level. Unlo
 explains both.
 
 The assist buttons on the Ride screen are a minus and a plus. Each tap moves one level from the level the bike
-reports, writes are at least 0.2 s apart, and a tap is ignored while the previous one is still being sent. There is no
-way to jump from 0 or +1 straight to +4, which with the throttle open would give full power at once. The app also
-refuses the step to +4 within 5 seconds of level 0, because going from 0 to +4 within 4 seconds at a standstill locks
-the bike. The buttons stay off until the bike's level has been read.
+reports. A tap is ignored while the last one is still being sent and for 0.2 s after that. There is no way to jump from
+0 or +1 straight to +4, which with the throttle open would give full power at once. The app also refuses the step to +4
+within 5 seconds of level 0, because going from 0 to +4 within 4 seconds at a standstill locks the bike. The buttons
+stay off until the bike's level has been read.
 
 ## Wheelie assist
 
@@ -127,7 +127,7 @@ default ones. It only uses the Bluetooth background mode, which a free personal 
 
 Run on Linux:
 
-- `python3 reference/test_protocol_ref.py`: 27 tests of the Python reference, which follows `Sources/Protocol` step by
+- `python3 reference/test_protocol_ref.py`: 28 tests of the Python reference, which follows `Sources/Protocol` step by
   step. Nine of them replay `reference/page_trace.json`: about 3,500 control-law steps, 2,000 sending polls, 22
   calibrations, every packet the page can write, and the page's own `wz_codes.json`.
 

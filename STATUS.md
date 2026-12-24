@@ -49,9 +49,10 @@ After changing `reference/protocol_ref.py` run `python3 reference/gen_vectors.py
 - r341 replaces r340, which was never flashed. The wheelie codes and the timing are the same; the bike reports 341.
 - The app arms only when the bike reports 341. 340 is refused like any other version.
 - The confirmation that the firmware is flashed has to be given again. The other saved settings are kept; two new Swift
-  tests cover this, and they have not run yet.
-- Assist buttons: writes at least 0.2 s apart (was 0.1 s). The reason is in the comment on `AssistStepper`.
+  tests cover this. They have not run yet, and neither has the new one for the assist buttons.
+- Assist buttons: no level write within 0.2 s after the last one was over (was 0.1 s from start to start). The reason
+  is in the comment on `AssistStepper`.
 - Messages about a lost link, a STOP that did not arrive and a sensor fault now tell the rider to close the throttle.
-- `reference/page_trace.json` comes from the r341 page (sha256 22441766...). `python3 reference/test_protocol_ref.py`: 27
+- `reference/page_trace.json` comes from the r341 page (sha256 39f2c7ab...). `python3 reference/test_protocol_ref.py`: 28
   tests pass.
 - Next: push, check that CI builds the app and the Swift tests pass, then install that build.

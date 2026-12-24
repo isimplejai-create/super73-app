@@ -125,6 +125,7 @@ class AssistButtons(unittest.TestCase):
             if isinstance(r, int):
                 self.assertEqual(r, level + 1)
                 level = r
+                s.finished(now + 0.03)
             if level == 4:
                 break
         self.assertEqual(level, 4)
@@ -133,10 +134,22 @@ class AssistButtons(unittest.TestCase):
     def test_gap(self):
         s = P.AssistStepper()
         self.assertEqual(s.step(1, True, 1.0), 2)
+        s.finished(1.03)
         self.assertEqual(s.step(2, True, 1.05), "ignore")
-        self.assertEqual(s.step(2, True, 1.19), "ignore")
-        self.assertEqual(s.step(2, True, 1.21), 3)
-        self.assertEqual(s.step(3, True, 1.45), 4)        # not from 0: no wait
+        self.assertEqual(s.step(2, True, 1.22), "ignore")
+        self.assertEqual(s.step(2, True, 1.24), 3)        # the ignored taps did not start the gap again
+        s.finished(1.27)
+        self.assertEqual(s.step(3, True, 1.48), 4)        # not from 0: no wait
+
+    def test_gap_counts_from_the_end_of_the_write(self):
+        s = P.AssistStepper()
+        self.assertEqual(s.step(1, True, 2.0), 2)
+        self.assertEqual(s.step(1, True, 2.15), "ignore")  # still being written
+        s.finished(2.19)
+        self.assertEqual(s.step(2, True, 2.2), "ignore")   # 0.2 s after its start, 0.01 s after its end
+        self.assertEqual(s.step(2, True, 2.38), "ignore")
+        self.assertEqual(s.step(2, True, 2.4), 3)
+        self.assertEqual(s.step(2, True, 5.0), "ignore")   # a write that never ends blocks every tap
 
 
 def load(name):
@@ -151,7 +164,7 @@ class SameAsPage(unittest.TestCase):
         cls.t = load("page_trace.json")
 
     def test_page_is_the_shipped_one(self):
-        self.assertEqual(self.t["pageSha256"], "22441766f7fc52a5fd61c3daa49e21df6aa6f4c3b123292a0666b978eed7e5a2")
+        self.assertEqual(self.t["pageSha256"], "39f2c7abc576c5f8ddbbfeb47359c3963877c103236cd3b6ad2923659089054b")
 
     def test_frames(self):
         for f in self.t["frames"]:
