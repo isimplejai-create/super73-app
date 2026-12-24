@@ -1,7 +1,7 @@
 name: Build unsigned IPA
 
 # macOS minutes are the scarce part for a private repository, so the cheap checks run on Linux first, the IPA is
-# uploaded before anything else needs a Mac, and the simulator tests are a separate job that cannot hold it back.
+# uploaded before anything else needs a Mac, and the simulator tests are a separate job. Only the release waits for them.
 
 on:
   push:
@@ -135,9 +135,10 @@ jobs:
           retention-days: 14
 
   release:
-    # Puts the IPA on the repository's Releases page, where it downloads as a plain .ipa file.
+    # Puts the IPA on the repository's Releases page, where it downloads as a plain .ipa file. It waits for the Swift
+    # tests, so a build that failed them is never offered for installing.
     name: Publish the IPA
-    needs: ipa
+    needs: [ipa, unit-tests]
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
