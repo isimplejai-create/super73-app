@@ -201,7 +201,7 @@ struct WheelieMainView: View {
     private var calibrationCard: some View {
         Card {
             Text("Calibration").font(.headline)
-            Text("Calibrate every ride, with the phone already in its mount and both wheels on the ground. Tap Calibrate and hold still. When asked, lift the front wheel about a hand's height and hold it there. Then set it down: the angle should read about 0, and go up when the front goes up.")
+            Text("Calibrate every ride, with the phone already in its mount and both wheels on the ground. Keep the bike locked or at level 0 while you do it, and lift by the stem or the fork, not by the throttle grip. Tap Calibrate and hold still. When asked, lift the front wheel about a hand's height and hold it there. Then set it down: the angle should read about 0, and go up when the front goes up.")
                 .font(.footnote).foregroundColor(.secondary)
             if let m = snap.calibrationStep { Text(m).font(.callout.weight(.semibold)) }
             Button { model.wheelie.beginCalibration() } label: {

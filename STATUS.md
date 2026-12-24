@@ -72,3 +72,6 @@ After changing `reference/protocol_ref.py` run `python3 reference/gen_vectors.py
 - CI result for build 6: run 51501403395 (commit facea1a) built the IPA and passed all 37 Swift tests. Release build-6,
   `RX-Ride-build-6.ipa`, sha256 4ed7a40287343a3c9eb96939656ae29fe5e6851a28979670132d2c7c96a3c308. Do not install the
   releases build-3 and build-4: their Settings screen describes an unsafe way to check the park lock.
+- For the next build: the calibration card on the Wheelie tab now says to keep the bike locked or at level 0 while
+  calibrating, and to lift by the stem or the fork, not by the throttle grip. Build 6 does not say it; the r341 ride
+  sheet does.
