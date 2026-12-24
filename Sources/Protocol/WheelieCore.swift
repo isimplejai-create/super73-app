@@ -405,6 +405,7 @@ struct ArmingInputs {
     var steadyLevelMs: Double        // how long pitch has been within 8 degrees and the rate under 5 deg/s
     var motionHz: Double
     var medianAckMs: Double?
+    var levelWriteOpen: Bool         // the last level write has no answer yet, so it could still reach the bike
 }
 
 enum Arming {
@@ -432,6 +433,7 @@ enum Arming {
         } else {
             out.append("Bluetooth write time not measured yet.")
         }
+        if i.levelWriteOpen { out.append("The bike has not confirmed the last level change. If this stays, reconnect on the Ride tab.") }
         if !i.motionFresh || i.steadyLevelMs < steadyNeededMs { out.append("Front down and still for 1 second.") }
         return out
     }

@@ -248,6 +248,7 @@ final class BikeLink: NSObject {
     var isReady: Bool { phase.isReady && !protocolBlocked }
     var isIdle: Bool { current == nil && ops.isEmpty }
     var medianAckMs: Double? { ackSamples.count >= 5 ? Stats.median(ackSamples) : nil }
+    var levelWriteOpen: Bool { stepper.writing }
 
     /// The only write the wheelie assist makes: a code for the drive-mode byte (0 = off) and any waiting light
     /// change. It takes no level on purpose. Arming, the running assist and STOP never change the assist level.

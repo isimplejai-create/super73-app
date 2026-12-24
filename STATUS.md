@@ -51,7 +51,7 @@ After changing `reference/protocol_ref.py` run `python3 reference/gen_vectors.py
 - The confirmation that the firmware is flashed has to be given again. The other saved settings are kept.
 - Assist buttons: no level write within 0.2 s after the last one was over (was 0.1 s from start to start), none while a
   write has no answer, and no +4 within 5 s after the bike has left level 0. The reasons are in the comments on
-  `AssistStepper` and `UnansweredWrites`.
+  `AssistStepper` and `UnansweredWrites`. ARM is refused while a level write has no answer.
 - Messages about a lost link, a STOP without an answer and a sensor fault tell the rider to close the throttle. No text
   says as a fact that +4 has no power, or that a write did not arrive when only its answer is missing.
 - `reference/page_trace.json` comes from the r341 page (sha256 bb350dca...). `python3 reference/test_protocol_ref.py`: 34

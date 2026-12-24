@@ -76,12 +76,30 @@ final class ProtocolTests: XCTestCase {
 
     func testArmingBlockers() {
         let ok = ArmingInputs(signedIn: true, versionOK: true, calibrated: true, screenAwake: true, foreground: true,
-                              motionFresh: true, steadyLevelMs: 1200, motionHz: 100, medianAckMs: 40)
+                              motionFresh: true, steadyLevelMs: 1200, motionHz: 100, medianAckMs: 40, levelWriteOpen: false)
         XCTAssertTrue(Arming.blockers(ok).isEmpty)
         var bad = ok
         bad.versionOK = false
         bad.medianAckMs = nil
         XCTAssertEqual(Arming.blockers(bad).count, 2)
+    }
+
+    /// A level write that is still open could reach the bike after ARM, so ARM waits until it is over.
+    func testArmingWaitsForTheLastLevelChange() {
+        var stepper = AssistStepper()
+        func reasons() -> [String] {
+            Arming.blockers(ArmingInputs(signedIn: true, versionOK: true, calibrated: true, screenAwake: true, foreground: true,
+                                         motionFresh: true, steadyLevelMs: 1200, motionHz: 100, medianAckMs: 40,
+                                         levelWriteOpen: stepper.writing))
+        }
+        let wait = ["The bike has not confirmed the last level change. If this stays, reconnect on the Ride tab."]
+        XCTAssertEqual(reasons(), [])
+        XCTAssertEqual(stepper.step(from: 2, up: true, now: 1), .send(3))
+        XCTAssertEqual(reasons(), wait)
+        XCTAssertEqual(stepper.step(from: 2, up: true, now: 5), .ignore)   // no answer after 3 s
+        XCTAssertEqual(reasons(), wait)
+        stepper.finished(now: 6)                                            // the late answer, or the end of the connection
+        XCTAssertEqual(reasons(), [])
     }
 
     /// No level write starts within 0.2 s after the previous one is over. This one takes 0.19 s.

@@ -227,7 +227,8 @@ enum AssistStep: Equatable {
 struct AssistStepper {
     static let minGap = 0.2
     static let lockGuard = 5.0
-    private var writing = false
+    /// The last level write is not over. This includes one that has had no answer in time.
+    private(set) var writing = false
     /// The open write started at level 0.
     private var fromZero = false
     private var lastEnd: Double? = nil

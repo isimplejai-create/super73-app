@@ -399,7 +399,8 @@ final class WheelieController {
         let steady = steadySinceMs.map { nowMs() - $0 } ?? 0
         return Arming.blockers(ArmingInputs(signedIn: link.isReady, versionOK: versionOK, calibrated: isCalibrated,
                                             screenAwake: screenAwake, foreground: foreground, motionFresh: motionFresh,
-                                            steadyLevelMs: steady, motionHz: motionHz, medianAckMs: link.medianAckMs))
+                                            steadyLevelMs: steady, motionHz: motionHz, medianAckMs: link.medianAckMs,
+                                            levelWriteOpen: link.levelWriteOpen))
     }
 
     private func armOnQueue() {

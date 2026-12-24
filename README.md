@@ -58,7 +58,8 @@ page's own code, and the Swift and Python versions are tested against it.
 - **Settings**: limit angle 6 to 34 degrees in steps of 2 (first ride: 10), max power 50, 62, 75, 88 or 100 % (first
   ride: 50, which is 38 % on level ground). They cannot be changed while armed.
 - **ARM** needs: signed in, firmware 341, calibrated, app in front with the screen kept on, motion data at 50 Hz or
-  more, median Bluetooth write time under 80 ms, and the front down and still for 1 second.
+  more, median Bluetooth write time under 80 ms, no level change that the bike has yet to confirm, and the front down
+  and still for 1 second.
 - **After ARM** the controller starts limiting only once the throttle has been closed for 0.2 s with the pedals
   still. The app cannot see that. For the whole armed time it shows "ARMED: close the throttle for a moment. Until
   then +4 is not limited.", and it shows the limit as "limit N % after a closed throttle".
