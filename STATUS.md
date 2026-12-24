@@ -60,3 +60,7 @@ After changing `reference/protocol_ref.py` run `python3 reference/gen_vectors.py
   build-4, `RX-Ride-build-4.ipa`, sha256 85535925ad7c09ace4c58062f80bc6238c3c2a415c8c7ce11d0ec93240c5141a.
 - Install only a build whose Swift tests passed. One of them checks that the settings saved by the r340 build, with the
   sign-in key, still load.
+- After build 4: Settings > Park lock now says to check the lock at level 0, opening the throttle slowly, and never at
+  +4. Build 4 and older still say to open the throttle about half right after the lock gesture. That is at +4, so if the
+  lock did not take, the bike has full power. Do not follow that text. `python3 reference/test_protocol_ref.py`: 35 tests
+  pass; one of them checks this advice.

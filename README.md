@@ -130,7 +130,7 @@ default ones. It only uses the Bluetooth background mode, which a free personal 
 
 Run on Linux:
 
-- `python3 reference/test_protocol_ref.py`: 34 tests of the Python reference, which follows `Sources/Protocol` step by
+- `python3 reference/test_protocol_ref.py`: 35 tests of the Python reference, which follows `Sources/Protocol` step by
   step, and of the app's message texts. Nine of them replay `reference/page_trace.json`: about 3,500 control-law steps,
   2,000 sending polls, 22 calibrations, every packet the page can write, and the page's own `wz_codes.json`.
 

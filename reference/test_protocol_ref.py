@@ -218,6 +218,17 @@ class AppTexts(unittest.TestCase):
                 self.assertEqual(bad, [], name)
         self.assertEqual(power, 6)
 
+    def test_the_lock_is_checked_at_level_0(self):
+        """If the lock did not take, opening the throttle at +4 is full power, on the ground."""
+        opens = []
+        for folder, _, names in os.walk(os.path.join(HERE, "..", "Sources")):
+            for name in names:
+                with open(os.path.join(folder, name), encoding="utf-8") as f:
+                    opens += [line.strip() for line in f if re.search(r"\bopen the throttle", line, re.I) and not line.lstrip().startswith("//")]
+        self.assertEqual(len(opens), 1, opens)             # the only advice to open it is the lock check
+        for part in ("until the display shows level 0. Then open the throttle slowly.", "Never check at +4"):
+            self.assertIn(part, opens[0])
+
 
 def load(name):
     with open(os.path.join(HERE, name)) as f:
