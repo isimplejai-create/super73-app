@@ -86,17 +86,19 @@ CSV file from the wheelie screen.
    **Run workflow**. A newer run cancels an older one that is still going.
 3. When the run finishes, open the repository's **Releases** page. The newest release, **RX Ride build N**, has
    one file, `RX-Ride-build-N.ipa`. Download that. (The same file is also the artifact **Super73-unsigned-ipa** on
-   the run page, inside a zip.) There is no need to wait for the unit tests.
+   the run page, inside a zip.) It appears after the Swift tests have passed. In the app, the last line of the Settings
+   tab shows which build is installed.
 
 What the workflow does (`.github/workflows/build.yml`):
 
 1. **Reference tests**, on Linux: the Python tests. If they fail, no Mac is started.
 2. **Unsigned IPA**, on a `macos-15-intel` runner with Xcode 16: installs XcodeGen, makes the project from `project.yml`,
-   builds Release for iPhone with `CODE_SIGNING_ALLOWED=NO`, zips `Payload/Super73.app` and uploads it. A failed build
-   prints only the compiler errors; the full log is the artifact **build-log**.
-3. **Publish the IPA**, on Linux: makes the release **RX Ride build N** with the IPA attached.
-4. **Swift unit tests**, on a second Mac after the IPA is uploaded. A failure here does not remove the IPA, but do not
-   use the wheelie assist from a build whose tests failed.
+   builds Release for iPhone with `CODE_SIGNING_ALLOWED=NO` and the run number as build number, zips
+   `Payload/Super73.app` and uploads it. A failed build prints only the compiler errors; the full log is the artifact
+   **build-log**.
+3. **Swift unit tests**, on a second Mac after the IPA is uploaded. If they fail there is no release. The artifact of
+   that run is still there; do not install it.
+4. **Publish the IPA**, on Linux: makes the release **RX Ride build N** with the IPA attached. N is the run number.
 
 The project targets iOS 16 and Swift 5 language mode, with no third-party packages. The Intel runner is used because
 the Apple-silicon runners did not pick the job up when this was set up; either kind builds the same iPhone app.
@@ -130,7 +132,7 @@ default ones. It only uses the Bluetooth background mode, which a free personal 
 
 Run on Linux:
 
-- `python3 reference/test_protocol_ref.py`: 35 tests of the Python reference, which follows `Sources/Protocol` step by
+- `python3 reference/test_protocol_ref.py`: 36 tests of the Python reference, which follows `Sources/Protocol` step by
   step, and of the app's message texts. Nine of them replay `reference/page_trace.json`: about 3,500 control-law steps,
   2,000 sending polls, 22 calibrations, every packet the page can write, and the page's own `wz_codes.json`.
 

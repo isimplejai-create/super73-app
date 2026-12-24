@@ -46,6 +46,11 @@ struct SettingsView: View {
                         Button("Allow location") { model.requestLocation() }
                     }
                 }
+
+                Section {
+                    Text(AppBuild.label(info: Bundle.main.infoDictionary))
+                        .font(.footnote).foregroundColor(.secondary)
+                }
             }
             .navigationTitle("Settings")
         }
@@ -89,12 +94,12 @@ struct SettingsView: View {
             Text("The bike starts locked every time it is switched on. Locked means no drive from the throttle or the pedals at any level.")
             Text("To unlock, close the throttle, keep the pedals still, and set these levels on the bike's display: +3, +2, +3, +4. It unlocks about 0.2 s after the throttle has been closed.")
             Text("To lock, stand still with the throttle closed and go from level 0 to +4 within 4 seconds on the bike's display.")
-            Text("To check the lock, keep the throttle closed and go down until the display shows level 0. Then open the throttle slowly. A locked bike gives nothing at any level; an unlocked one pulls gently at level 0. Never check at +4, where an unlocked bike has full power.")
+            Text("Check the lock on level ground. Keep the throttle closed and go down until the display shows level 0. Then open the throttle slowly. A locked bike gives nothing at any level; an unlocked one pulls gently at level 0. On a hill an unlocked bike can look locked. Never check at +4, where an unlocked bike has full power.")
             Text("For the 20 mph cap, set +1, +2, +1, 0 on the display while unlocked. The unlock code lifts the cap.")
         } header: {
             Text("Park lock")
         } footer: {
-            Text("The app never sends these codes. The lock is not a brake and will not hold the bike on a slope. If drive stops in the middle of a ride, the controller may have restarted: stop, then unlock it again.")
+            Text("The app never sends these codes. The lock is not a brake and will not hold the bike on a slope. If drive stops in the middle of a ride, the controller may have restarted: stop, then unlock it again. If you did not switch the bike off yourself, the restart is a fault: write down what you were doing. If it happens a second time, stop riding and go back to r339.")
         }
         .font(.callout)
     }

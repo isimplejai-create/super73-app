@@ -226,8 +226,20 @@ class AppTexts(unittest.TestCase):
                 with open(os.path.join(folder, name), encoding="utf-8") as f:
                     opens += [line.strip() for line in f if re.search(r"\bopen the throttle", line, re.I) and not line.lstrip().startswith("//")]
         self.assertEqual(len(opens), 1, opens)             # the only advice to open it is the lock check
-        for part in ("until the display shows level 0. Then open the throttle slowly.", "Never check at +4"):
+        for part in ("on level ground", "until the display shows level 0. Then open the throttle slowly.", "Never check at +4"):
             self.assertIn(part, opens[0])
+
+    def test_the_build_number_is_the_one_in_the_name_of_the_release(self):
+        with open(os.path.join(HERE, "..", ".github", "workflows", "build.yml"), encoding="utf-8") as f:
+            ci = f.read()
+        with open(os.path.join(HERE, "..", "Sources", "Protocol", "AppSettings.swift"), encoding="utf-8") as f:
+            app = f.read()
+        run = '"${{ github.run_number }}"'
+        self.assertIn("CURRENT_PROJECT_VERSION=" + run, ci[ci.index("Build for iPhone"):ci.index("Package the IPA")])
+        self.assertIn("N=" + run, ci[ci.index("Package the IPA"):ci.index("Upload the IPA")])   # read back from the app
+        self.assertIn("N=" + run, ci[ci.index("Create the release"):])
+        self.assertIn('--title "RX Ride build $N"', ci)
+        self.assertIn('"RX Ride build "', app)
 
 
 def load(name):

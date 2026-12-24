@@ -27,3 +27,11 @@ extension AppSettings {
         if let v = try saved.decodeIfPresent(Bool.self, forKey: .acknowledgedR341) { acknowledgedR341 = v }
     }
 }
+
+/// Which build is installed. CI sets CFBundleVersion to its run number and gives the release the same number. A build
+/// made anywhere else has the number from project.yml.
+enum AppBuild {
+    static func label(info: [String: Any]?) -> String {
+        "RX Ride build " + (info?["CFBundleVersion"] as? String ?? "unknown")
+    }
+}

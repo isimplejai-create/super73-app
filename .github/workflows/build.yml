@@ -57,6 +57,7 @@ jobs:
             -sdk iphoneos \
             -destination 'generic/platform=iOS' \
             -derivedDataPath build \
+            CURRENT_PROJECT_VERSION="${{ github.run_number }}" \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
             CODE_SIGN_IDENTITY=""
@@ -69,6 +70,13 @@ jobs:
             /usr/libexec/PlistBuddy -c "Print :$key" "$APP/Info.plist"
           done
           test -f "$APP/Super73"
+          # The Settings tab shows this number, and the release is named after the run number.
+          N="${{ github.run_number }}"
+          BUILD=$(/usr/libexec/PlistBuddy -c "Print :CFBundleVersion" "$APP/Info.plist")
+          if [ "$BUILD" != "$N" ]; then
+            echo "The app says build $BUILD, but this is run $N."
+            exit 1
+          fi
           rm -rf Payload
           mkdir Payload
           cp -R "$APP" Payload/

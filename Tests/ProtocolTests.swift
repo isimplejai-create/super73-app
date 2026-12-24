@@ -195,6 +195,12 @@ final class ProtocolTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(AppSettings.self, from: JSONEncoder().encode(s)), s)
     }
 
+    /// The last line of the Settings tab. CI gives the release the same name.
+    func testBuildLine() {
+        XCTAssertEqual(AppBuild.label(info: ["CFBundleVersion": "6"]), "RX Ride build 6")
+        XCTAssertEqual(AppBuild.label(info: nil), "RX Ride build unknown")
+    }
+
     func testEnergyEstimate() {
         var e = EnergyEstimator()
         e.soc(80)
