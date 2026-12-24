@@ -52,9 +52,9 @@ page's own code, and the Swift and Python versions are tested against it.
 - **Calibration**, every ride: hold still, then lift the front about a hand's height and hold it. The app refuses a
   lift that turns sideways, is too small, or on which the gyro and the tilt sensor disagree. It forgets the
   calibration when the app is closed, or after 2 hours.
-- **Limit.** No power at the limit angle and above. Power fades over the 12 degrees below it, looking 0.30 s ahead
-  while the front rises and 0.15 s while it falls. At limit + 6 degrees it stays off until the front has been under 8
-  degrees for 0.3 s.
+- **Limit.** The assist allows no +4 power at the limit angle and above. The power it allows fades over the 12 degrees
+  below it, looking 0.30 s ahead while the front rises and 0.15 s while it falls. From limit + 6 degrees it allows none
+  until the front has been under 8 degrees for 0.3 s.
 - **Settings**: limit angle 6 to 34 degrees in steps of 2 (first ride: 10), max power 50, 62, 75, 88 or 100 % (first
   ride: 50, which is 38 % on level ground). They cannot be changed while armed.
 - **ARM** needs: signed in, firmware 341, calibrated, app in front with the screen kept on, motion data at 50 Hz or

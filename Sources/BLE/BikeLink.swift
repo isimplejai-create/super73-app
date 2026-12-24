@@ -19,7 +19,7 @@ enum LinkPhase: Equatable {
     var label: String {
         switch self {
         case .starting: return "Starting Bluetooth"
-        case .poweredOff: return "Bluetooth is off"
+        case .poweredOff: return "Bluetooth is off or restarting"
         case .unauthorized: return "Bluetooth permission needed"
         case .unsupported: return "Bluetooth LE not available"
         case .idle: return "Not connected"
@@ -645,8 +645,10 @@ extension BikeLink: CBCentralManagerDelegate {
             } else if wantConnection {
                 connectRemembered()
             }
-        case .poweredOff:
+        case .poweredOff, .resetting:
             resetSession()
+            // A reset makes the peripheral object invalid. Without one, connectRemembered looks the display up again.
+            if central.state == .resetting { peripheral = nil }
             setPhase(.poweredOff)
             onQueueDisconnect?()
         case .unauthorized:
@@ -697,6 +699,7 @@ extension BikeLink: CBCentralManagerDelegate {
     }
 
     func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
+        guard peripheral.identifier == self.peripheral?.identifier else { return }
         log("connect failed: \(error?.localizedDescription ?? "unknown")")
         if wantConnection, peripheral.identifier == rememberedID {
             setPhase(.connecting)
@@ -725,6 +728,7 @@ extension BikeLink: CBCentralManagerDelegate {
 
 extension BikeLink: CBPeripheralDelegate {
     func peripheral(_ peripheral: CBPeripheral, didDiscoverServices error: Error?) {
+        guard peripheral.identifier == self.peripheral?.identifier else { return }
         let services = peripheral.services ?? []
         if let error = error {
             setPhase(.failed("Service discovery failed: \(error.localizedDescription)"))
@@ -739,12 +743,14 @@ extension BikeLink: CBPeripheralDelegate {
     }
 
     func peripheral(_ peripheral: CBPeripheral, didDiscoverCharacteristicsFor service: CBService, error: Error?) {
+        guard peripheral.identifier == self.peripheral?.identifier else { return }
         for c in service.characteristics ?? [] { chars[c.uuid.uuidString.uppercased()] = c }
         pendingServices -= 1
         if pendingServices == 0 { startSession() }
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateValueFor characteristic: CBCharacteristic, error: Error?) {
+        guard peripheral.identifier == self.peripheral?.identifier else { return }
         if let op = current, op.kind == .read, op.char.uuid == characteristic.uuid {
             if let e = error { finish(.read, characteristic, .failure(e)) } else { finish(.read, characteristic, .success(characteristic.value)) }
             return
@@ -755,6 +761,7 @@ extension BikeLink: CBPeripheralDelegate {
     }
 
     func peripheral(_ peripheral: CBPeripheral, didWriteValueFor characteristic: CBCharacteristic, error: Error?) {
+        guard peripheral.identifier == self.peripheral?.identifier else { return }
         let result: Result<Data?, Error>
         if let e = error { result = .failure(e) } else { result = .success(nil) }
         if let op = unanswered.answered(on: characteristic.uuid.uuidString) {
@@ -765,6 +772,7 @@ extension BikeLink: CBPeripheralDelegate {
     }
 
     func peripheral(_ peripheral: CBPeripheral, didUpdateNotificationStateFor characteristic: CBCharacteristic, error: Error?) {
+        guard peripheral.identifier == self.peripheral?.identifier else { return }
         if let e = error { finish(.notify, characteristic, .failure(e)) } else { finish(.notify, characteristic, .success(nil)) }
     }
 }
