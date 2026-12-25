@@ -2,7 +2,7 @@
 
 A native SwiftUI app for one bike: a SUPER73 RX with the COMODULE display on build 221122 (protocol v1) and a
 controller running custom firmware r341. It connects over Bluetooth, signs in, shows the ride, changes assist and
-lights, keeps a ride log, and runs the r341 +4 wheelie assist.
+lights, keeps a ride log, and runs the +4 wheelie assist of r341 and r345.
 
 The app compiles and its unit tests pass, but it has not run on a phone or talked to the bike yet. See "What is verified"
 before riding.
@@ -18,7 +18,7 @@ before riding.
   estimates and say so on screen.
 - **Controls**: assist up or down one level per tap, lights on and off. A packet changes only the field it is for;
   the other fields are 0xFF, which the display leaves alone.
-- **Wheelie assist (+4 only, r341)**: see the next section.
+- **Wheelie assist (+4 only, r341 or r345)**: see the next section.
 - **Rides**: start and end a ride; each ride stores time, GPS distance, top speed, battery at start and end, and the
   assist level used most. Swipe to delete.
 - **Settings**: mph or km/h, sign-in key override (40 hex digits, empty = factory key), wheelie settings, how to
@@ -45,7 +45,7 @@ page's own code, and the Swift and Python versions are tested against it.
 
 - **Level.** ARM, the running assist and STOP never change the assist level. Put the bike at +4 on its display. The
   assist limits +4 only.
-- **Firmware.** Arming is refused unless the display reports controller version 341. If the version cannot be read,
+- **Firmware.** Arming is refused unless the display reports controller version 341 or 345. If the version cannot be read,
   a switch on the wheelie screen allows arming for this connection; it goes off when the bike disconnects.
 - **Angle.** Gyro turned into an angle about the calibrated axis, with a slow correction from the accelerometer of at
   most 1.5 degrees per second.
@@ -57,7 +57,7 @@ page's own code, and the Swift and Python versions are tested against it.
   until the front has been under 8 degrees for 0.3 s.
 - **Settings**: limit angle 6 to 34 degrees in steps of 2 (first ride: 10), max power 50, 62, 75, 88 or 100 % (first
   ride: 50, which is 38 % on level ground). They cannot be changed while armed.
-- **ARM** needs: signed in, firmware 341, calibrated, app in front with the screen kept on, motion data at 50 Hz or
+- **ARM** needs: signed in, firmware 341 or 345, calibrated, app in front with the screen kept on, motion data at 50 Hz or
   more, median Bluetooth write time under 80 ms, no level change that the bike has yet to confirm, and the front down
   and still for 1 second.
 - **After ARM** the controller starts limiting only once the throttle has been closed for 0.2 s with the pedals

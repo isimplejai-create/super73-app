@@ -107,9 +107,9 @@ def decode_record(p):
     return {"kind": "unknown", "id": rid}
 
 def controller_version_status(v):
-    """('r341', 341) | ('other', n) | ('unknown', v). FAFA bytes 2..5 big-endian, as the reference page reads it."""
-    if v == 341:
-        return ("r341", 341)
+    """('accepted', 341 or 345) | ('other', n) | ('unknown', v). FAFA bytes 2..5 big-endian, as the reference page reads it."""
+    if v in (341, 345):
+        return ("accepted", v)
     if 300 <= v <= 399:
         return ("other", v)
     return ("unknown", v)

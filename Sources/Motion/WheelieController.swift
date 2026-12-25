@@ -155,7 +155,7 @@ final class WheelieController {
     func setVersionOK(_ ok: Bool) {
         queue.async {
             self.versionOK = ok
-            if !ok && self.mode.isArmed { self.beginStop("firmware r341 is no longer confirmed") }
+            if !ok && self.mode.isArmed { self.beginStop("the controller firmware is no longer confirmed") }
             self.publish(force: true)
         }
     }

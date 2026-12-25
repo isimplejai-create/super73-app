@@ -71,7 +71,8 @@ enum TelemetryRecord: Equatable {
 }
 
 enum ControllerVersionStatus: Equatable {
-    case r341
+    /// A build whose wheelie codes this app speaks: 341 or 345.
+    case accepted(Int)
     case other(Int)
     case unknown(UInt32)
 }
@@ -182,10 +183,14 @@ enum BikeProtocol {
         }
     }
 
-    /// FAFA bytes 2...5, big-endian, read the same way as the reference page: exactly 341 is r341; another
+    /// Controller builds whose wheelie codes this app speaks. Anything else is refused.
+    static let acceptedVersions: Set<Int> = [341, 345]
+    static let acceptedNames = "r341 or r345"
+
+    /// FAFA bytes 2...5, big-endian, read the same way as the reference page: 341 and 345 are accepted; another
     /// value in 300...399 is another build; anything else counts as not readable.
     static func controllerVersionStatus(_ v: UInt32) -> ControllerVersionStatus {
-        if v == 341 { return .r341 }
+        if v <= 399, acceptedVersions.contains(Int(v)) { return .accepted(Int(v)) }
         if (300...399).contains(v) { return .other(Int(v)) }
         return .unknown(v)
     }

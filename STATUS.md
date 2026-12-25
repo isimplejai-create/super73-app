@@ -75,3 +75,10 @@ After changing `reference/protocol_ref.py` run `python3 reference/gen_vectors.py
 - For the next build: the calibration card on the Wheelie tab now says to keep the bike locked or at level 0 while
   calibrating, and to lift by the stem or the fork, not by the throttle grip. Build 6 does not say it; the r341 ride
   sheet does.
+
+## 2026-12-24: accepts controller version 345 too
+- r345 is r341 with a harder +4 (5 % more phase current, quicker throttle, power gone at once when the throttle closes). The wheelie
+  codes, steps and timing are r341's, so the app arms on 341 or 345 and on nothing else. 344 (r342d, the diagnostic build) is refused.
+- 100 % in the app means the full +4 power of the build on the bike, so on r345 it is about 5 % more than on r341.
+- `reference/page_trace.json` comes from the page that ships with r345. `python3 reference/test_protocol_ref.py`: 36 tests pass.
+- r345 has not run on a bike.

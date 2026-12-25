@@ -26,7 +26,7 @@ out.frames = [];
 for (const light of [null, 0, 1]) for (const code of [null, 0, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11])
   out.frames.push({ light, code, hex: hex(payload(code === null ? 0xFF : code, light === null ? 0xFF : light)) });
 
-out.versions = [0, 1, 299, 300, 339, 340, 341, 399, 400, 70000, 0x5501, 0x01550000].map(ver => {
+out.versions = [0, 1, 299, 300, 339, 340, 341, 342, 344, 345, 346, 399, 400, 833, 70000, 0x5501, 0x01550000].map(ver => {
   const g = WZC.versionGate({ ver, failed: false, confirmed: false });
   return { value: ver, gate: g.ok ? "ok" : (g.ask ? "ask" : "refuse") };
 });

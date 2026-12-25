@@ -132,7 +132,7 @@ final class VectorTests: XCTestCase {
     func testVersions() throws {
         for v in try vectors().versions {
             switch BikeProtocol.controllerVersionStatus(v.value) {
-            case .r341: XCTAssertEqual(v.status, "r341", "\(v.value)")
+            case let .accepted(n): XCTAssertEqual(v.status, "accepted", "\(v.value)"); XCTAssertEqual(n, v.number)
             case let .other(n): XCTAssertEqual(v.status, "other", "\(v.value)"); XCTAssertEqual(n, v.number)
             case let .unknown(x): XCTAssertEqual(v.status, "unknown", "\(v.value)"); XCTAssertEqual(Int(x), v.number)
             }
@@ -226,7 +226,7 @@ final class PageTests: XCTestCase {
         for v in try page().versions {
             let gate: String
             switch BikeProtocol.controllerVersionStatus(v.value) {
-            case .r341: gate = "ok"
+            case .accepted: gate = "ok"
             case .other: gate = "refuse"
             case .unknown: gate = "ask"
             }

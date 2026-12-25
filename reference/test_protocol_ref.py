@@ -61,7 +61,11 @@ class Packets(unittest.TestCase):
         self.assertEqual(P.decode_record(bytes.fromhex("0300"))["kind"], "invalid")
 
     def test_versions(self):
-        self.assertEqual(P.controller_version_status(341), ("r341", 341))
+        self.assertEqual(P.controller_version_status(341), ("accepted", 341))
+        self.assertEqual(P.controller_version_status(345), ("accepted", 345))
+        for v in (339, 340, 342, 343, 344, 346):
+            self.assertEqual(P.controller_version_status(v), ("other", v))
+        self.assertEqual(P.controller_version_status(833), ("unknown", 833))    # r342d after a recorded run
         for other in (339, 340, 342):
             self.assertEqual(P.controller_version_status(other), ("other", other))
         self.assertEqual(P.controller_version_status(0)[0], "unknown")
@@ -258,7 +262,7 @@ class SameAsPage(unittest.TestCase):
         cls.t = load("page_trace.json")
 
     def test_page_is_the_shipped_one(self):
-        self.assertEqual(self.t["pageSha256"], "bb350dca5405c172b8f62770a596b53e82d45b2f3daec11188a12abb6fb30c52")
+        self.assertEqual(self.t["pageSha256"], "bdba5a0af2373f65ca9425f887c5bcb229dcd28ddfb58bcf9c5ebe02d2351c1e")
 
     def test_frames(self):
         for f in self.t["frames"]:
@@ -268,7 +272,7 @@ class SameAsPage(unittest.TestCase):
 
     def test_version_gate(self):
         for v in self.t["versions"]:
-            self.assertEqual({"r341": "ok", "other": "refuse", "unknown": "ask"}[P.controller_version_status(v["value"])[0]], v["gate"])
+            self.assertEqual({"accepted": "ok", "other": "refuse", "unknown": "ask"}[P.controller_version_status(v["value"])[0]], v["gate"])
 
     def test_wz_codes(self):
         """wz_codes.json: 2 s at level 3, polled every 10 ms, writes acknowledged after 20 ms, one code per 50 ms."""

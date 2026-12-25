@@ -181,11 +181,11 @@ final class AppModel: NSObject, ObservableObject {
         if old.acknowledgedR341 != settings.acknowledgedR341 { pushVersionGate() }
     }
 
-    /// Arming needs the r341 acknowledgement and, when the display reports a controller version, that it is 341.
+    /// Arming needs the firmware acknowledgement and, when the display reports a controller version, that it is 341 or 345.
     var versionOK: Bool {
         guard settings.acknowledgedR341 else { return false }
         switch versionStatus {
-        case .some(.r341): return true
+        case .some(.accepted): return true
         case .some(.other): return false
         case .some(.unknown), .none: return allowUnreadableVersion
         }
