@@ -40,7 +40,7 @@ final class SceneSurface: UIView {
     var paused = false {
         didSet {
             guard paused != oldValue else { return }
-            if paused { release() }
+            if paused { engine.releaseTouches() }
             setPace()
         }
     }
@@ -106,7 +106,7 @@ final class SceneSurface: UIView {
         link = nil
         pace = .stopped
         if window == nil {
-            release()
+            engine.releaseTouches()
         } else {
             let link = CADisplayLink(target: self, selector: #selector(frame(_:)))
             link.isPaused = true
@@ -121,7 +121,7 @@ final class SceneSurface: UIView {
     /// iOS ends an app that draws in the background.
     @objc private func enteredBackground() {
         inBackground = true
-        release()
+        engine.releaseTouches()
         setPace()
     }
 
@@ -171,8 +171,6 @@ final class SceneSurface: UIView {
     override func touchesMoved(_ touches: Set<UITouch>, with event: UIEvent?) { forward(touches, .moved) }
     override func touchesEnded(_ touches: Set<UITouch>, with event: UIEvent?) { forward(touches, .ended) }
     override func touchesCancelled(_ touches: Set<UITouch>, with event: UIEvent?) { forward(touches, .cancelled) }
-
-    private func release() {}
 
     private func forward(_ touches: Set<UITouch>, _ phase: SceneTouch.Phase) {
         guard !paused else { return }
