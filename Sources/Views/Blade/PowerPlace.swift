@@ -1,0 +1,170 @@
+import SwiftUI
+import UIKit
+
+/// At the motor: what the battery gives now, the last minute of it, and what a mile costs.
+struct PowerPlace: View {
+    @EnvironmentObject private var model: AppModel
+    let layout: BladeLayout
+    let accent: Color
+    let column: Bool
+    let end: ColumnEnd
+    let apart: ApartButton
+    @State private var series = PowerSeries.amps
+    @State private var scrubbed: PowerSample?
+    @State private var shared: SharedFile?
+
+    private var unit: SpeedUnit { model.settings.unit }
+    /// The finger's reading, or else the bike's latest. Both are real ones.
+    private var reading: PowerSample? { scrubbed ?? model.reading }
+
+    var body: some View {
+        Group {
+            if column { stacked } else { placed(ScreenGrid(layout, asksForLink: false)) }
+        }
+        .sheet(item: $shared) { ShareSheet(url: $0.url).presentationDetents([.medium, .large]) }
+        .onChange(of: model.isRiding) { _, riding in if riding { shared = nil; scrubbed = nil } }
+    }
+
+    // MARK: - Around the motor
+
+    private func placed(_ g: ScreenGrid) -> some View {
+        let right = g.chart.x1
+        return ZStack {
+            Words(caption, Blade.Size.row).pinned(Blade.margin, g.powerCaption).allowsHitTesting(false)
+            big(g.powerSize, width: right - 104 - Blade.margin)
+                .pinned(Blade.margin - 1, g.power, width: right - 104 - Blade.margin)
+            ForEach(Array(PowerSeries.allCases.enumerated()), id: \.element) { i, s in
+                pick(s).pinned(right - 12 - Double(2 - i) * Blade.touch, g.power - 2, .center)
+            }
+            AmpsChart(log: model.power, series: series, frame: g.chart, accent: accent,
+                      isLive: model.hasRecentPower && !model.isRiding, clock: model.clock, scrubbed: $scrubbed)
+            share.pinned((g.chart.x0 + right) / 2, g.chart.y1 + 19, .center)
+            Entry(label: "Energy per mile, estimate", value: energy).pinned(Blade.margin, g.energy, width: right - Blade.margin)
+                .allowsHitTesting(false)
+            Entry(label: rangeLabel, value: range).pinned(Blade.margin, g.range, width: right - Blade.margin)
+                .allowsHitTesting(false)
+            Words(note, Blade.Size.note).lineLimit(1).minimumScaleFactor(0.9)
+                .pinned(Blade.margin, g.estimateNote, width: right - Blade.margin)
+                .allowsHitTesting(false)
+        }
+    }
+
+    private func big(_ size: Double, width: Double) -> some View {
+        Group {
+            if let reading {
+                let text = series.text(reading)
+                if text.contains(" ") {
+                    phrase(text, Blade.ink)
+                } else {
+                    // Watts have four digits, and the letters stand beside them.
+                    RollingNumber(text: text, size: min(size, TextFit.size(slots: TextFit.slots(text, atLeast: 3.6),
+                                                                           width: width, height: 1000)))
+                }
+            } else {
+                phrase("no reading", Blade.muted)
+            }
+        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(caption)
+        .accessibilityValue(reading.map(series.full) ?? "no reading")
+        .allowsHitTesting(false)
+    }
+
+    private func phrase(_ text: String, _ color: Color) -> some View {
+        Text(text).font(Blade.font(Blade.Size.phrase, .medium)).foregroundStyle(color)
+            .lineLimit(1).minimumScaleFactor(0.5)
+    }
+
+    private func pick(_ s: PowerSeries) -> some View {
+        Button {
+            series = s
+            Feel.click()
+        } label: {
+            Text(s.unit).font(Blade.font(26, s == series ? .semiBold : .regular))
+                .foregroundStyle(s == series ? accent : Blade.muted)
+                .padding(.bottom, 2)
+                .overlay(alignment: .bottom) { if s == series { accent.frame(width: 17, height: 2) } }
+        }
+        .buttonStyle(EngravedStyle())
+        .accessibilityLabel("Show \(s.rawValue)")
+        .accessibilityAddTraits(s == series ? .isSelected : [])
+    }
+
+    // MARK: - In one column
+
+    private var stacked: some View {
+        Column(layout: layout, end: end) {
+            Words(caption, Blade.Size.row)
+            big(116, width: layout.rulerX - Blade.margin - 12)
+            HStack(spacing: 18) { ForEach(PowerSeries.allCases, id: \.self) { pick($0) } }
+            GeometryReader { space in
+                AmpsChart(log: model.power, series: series,
+                          frame: ChartFrame(x0: 0, y0: 34, x1: space.size.width, y1: space.size.height - 50), accent: accent,
+                          isLive: model.hasRecentPower && !model.isRiding, clock: model.clock, scrubbed: $scrubbed)
+            }
+            .frame(height: 250)
+            share
+            Entry(label: "Energy per mile, estimate", value: energy)
+            Entry(label: rangeLabel, value: range)
+            Words(note, Blade.Size.note).fixedSize(horizontal: false, vertical: true)
+            apart
+        }
+    }
+
+    // MARK: - What it says
+
+    private var caption: String {
+        guard let s = scrubbed else { return series.label }
+        return "\(series.label), \(max(0, Int((model.clock() - s.t).rounded()))) s ago"
+    }
+
+    private var isKnown: Bool { model.whPerMileForCurrentMode != nil }
+    private var energy: String {
+        model.whPerMileForCurrentMode.map { "\(fmt(unit.energy(whPerMile: $0), 1)) \(unit.energyLabel)" } ?? "not enough data"
+    }
+    private var rangeLabel: String {
+        "Range " + (model.currentAssist.map { "in \(assistLabel($0))" } ?? "in this mode") + ", estimate"
+    }
+    private var range: String {
+        model.estimatedRangeMiles.map { "\(fmt(unit.distance(miles: $0), 0)) \(unit.distanceLabel)" }
+            ?? (isKnown ? "no reading" : "not enough data")
+    }
+    private var note: String {
+        isKnown ? "1 % is about 8.5 Wh, from battery % over GPS distance." : "Needs a 2 % drop and 0.5 mi. 1 % is about 8.5 Wh."
+    }
+
+    // MARK: - CSV
+
+    private var share: some View {
+        Button {
+            let now = model.clock()
+            let samples = model.power.runs(from: now - PowerLog.keep, to: now).flatMap { $0 }
+            shared = SharedFile(csv: RideSamples(tripID: UUID(), samples: samples).csv())
+        } label: {
+            Words("Share CSV", Blade.Size.caption, .medium, Blade.ink)
+        }
+        .buttonStyle(EngravedStyle())
+        .disabled(!model.hasRecentPower)
+        .accessibilityHint("Shares the last 90 seconds of battery readings")
+    }
+}
+
+private struct SharedFile: Identifiable {
+    let url: URL
+    var id: URL { url }
+
+    init?(csv: String) {
+        url = FileManager.default.temporaryDirectory.appendingPathComponent("RX-battery-readings.csv")
+        guard (try? Data(csv.utf8).write(to: url, options: .atomic)) != nil else { return nil }
+    }
+}
+
+private struct ShareSheet: UIViewControllerRepresentable {
+    let url: URL
+
+    func makeUIViewController(context: Context) -> UIActivityViewController {
+        UIActivityViewController(activityItems: [url], applicationActivities: nil)
+    }
+
+    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
+}

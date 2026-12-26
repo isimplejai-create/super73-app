@@ -59,6 +59,29 @@ final class AppModel: NSObject, ObservableObject {
     @Published var logLines: [String] = []
     /// Why the last tap on an assist button did nothing.
     @Published var assistNotice: String? = nil
+
+    // What the Blade screens show. Each is nil as soon as it is too old to speak for now.
+    /// The last minute and a half of battery readings.
+    @Published private(set) var power = PowerLog()
+    @Published private(set) var reading: PowerSample? = nil
+    /// There is something in the last minute to draw.
+    @Published private(set) var hasRecentPower = false
+    /// The battery percentage of this connection. `batteryPct` also remembers the one before, for the ride log.
+    @Published private(set) var liveBatteryPct: Int? = nil
+    @Published private(set) var speed: RideWatch.Speed? = nil
+    /// The riding screen shows.
+    @Published private(set) var isRiding = false
+    /// The bike has moved since it connected, so it is not locked.
+    @Published private(set) var hasRidden = false
+    /// The wheelie screen is open: nothing may cover it.
+    var isWheelieOpen = false {
+        didSet { if isWheelieOpen != oldValue { look() } }
+    }
+    /// The one clock for readings, chart and riding screen. Replaced only by the simulator's demo.
+    var clock: () -> Double = { RideClock.now }
+    private var watch = RideWatch()
+    private var lookTimer: Timer?
+
     /// Arm although the display has not reported a readable controller version. Holds for this connection only.
     @Published var allowUnreadableVersion = false {
         didSet { if oldValue != allowUnreadableVersion { pushVersionGate() } }
@@ -115,6 +138,15 @@ final class AppModel: NSObject, ObservableObject {
         location.activityType = .otherNavigation
         locationStatus = location.authorizationStatus
         if currentTrip != nil { startTripTimer() }
+        startLooking()
+
+        #if targetEnvironment(simulator)
+        // The demo shows fixed readings. It neither looks for a bike nor asks for anything.
+        if Demo.asked != nil {
+            location.delegate = nil
+            return
+        }
+        #endif
 
         NotificationCenter.default.addObserver(self, selector: #selector(willResignActive),
                                                name: UIApplication.willResignActiveNotification, object: nil)
@@ -260,14 +292,46 @@ final class AppModel: NSObject, ObservableObject {
         tripTimer = timer
     }
 
+    // MARK: - What is fresh
+
+    /// Readings get old when nothing happens, so somebody has to look. Once a second is enough.
+    private func startLooking() {
+        let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in self?.look() }
+        RunLoop.main.add(timer, forMode: .common)
+        lookTimer = timer
+    }
+
+    /// Publishes only what is different, because every screen listens.
+    func look() {
+        let now = clock()
+        func set<T: Equatable>(_ path: ReferenceWritableKeyPath<AppModel, T>, _ value: T) {
+            if self[keyPath: path] != value { self[keyPath: path] = value }
+        }
+        set(\.reading, power.latest(at: now))
+        set(\.hasRecentPower, power.peak(from: now - PowerLog.lag - 61, to: now, series: .amps) != nil)
+        set(\.gpsSpeedMps, watch.gpsKmh(at: now).map { $0 / 3.6 })
+        set(\.displaySpeedKmh, phase.isReady ? watch.displayKmh(at: now) : nil)
+        set(\.speed, watch.speed(at: now))
+        set(\.isRiding, watch.update(now: now, linked: phase.isReady, blocked: isWheelieOpen || wheelieSnap.mode.isActive))
+        if isRiding && phase.isReady { set(\.hasRidden, true) }
+    }
+
+    func heardGPS(mps: Double) {
+        watch.gps(mps: mps, at: clock())
+        look()
+    }
+
     // MARK: - Link events
 
-    private func handle(_ e: LinkEvent) {
+    /// Also the way in for the simulator's demo.
+    func handle(_ e: LinkEvent) {
         switch e {
         case let .phase(p):
             phase = p
             if !p.isReady {
-                displaySpeedKmh = nil
+                liveBatteryPct = nil
+                hasRidden = false
+                displayRangeKm = nil
                 control = nil
                 assistNotice = nil
                 allowUnreadableVersion = false
@@ -277,11 +341,17 @@ final class AppModel: NSObject, ObservableObject {
                     pushVersionGate()
                 }
             }
+            look()
         case let .devices(d):
             devices = d
         case let .record(r, raw):
             if let id = BikeProtocol.packetID(raw) {
                 records[id] = RecordSeen(id: id, hex: BikeProtocol.hex(raw), kind: r.kind, at: Date())
+            }
+            // Record 0401 is newer than build 8's decoder, which calls it unknown.
+            if let sample = PowerLog.decode(raw, t: clock()) {
+                _ = power.add(sample)
+                look()
             }
             apply(r)
         case let .control(c):
@@ -308,13 +378,15 @@ final class AppModel: NSObject, ObservableObject {
     private func apply(_ r: TelemetryRecord) {
         switch r {
         case let .battery(pct):
+            if liveBatteryPct != pct { liveBatteryPct = pct }
             if batteryPct != pct {
                 batteryPct = pct
                 energy.soc(pct)
                 persist()
             }
         case let .speed(kmh):
-            displaySpeedKmh = kmh
+            watch.display(kmh: kmh, at: clock())
+            look()
         case let .odometer(m):
             odometerM = m
         case let .range(km):
@@ -340,7 +412,7 @@ final class AppModel: NSObject, ObservableObject {
     }
 
     var estimatedRangeMiles: Double? {
-        guard let pct = batteryPct else { return nil }
+        guard let pct = liveBatteryPct else { return nil }
         return energy.rangeMiles(level: currentAssist ?? 0, percent: pct)
     }
 
@@ -370,7 +442,8 @@ extension AppModel: CLLocationManagerDelegate {
 
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         for loc in locations {
-            gpsSpeedMps = loc.speed >= 0 ? loc.speed : nil
+            // Negative is "not known". The first location after a start can be an old one that the phone kept.
+            if loc.speed >= 0 && abs(loc.timestamp.timeIntervalSinceNow) < RideWatch.fresh { heardGPS(mps: loc.speed) }
             let d = distance.add(lat: loc.coordinate.latitude, lon: loc.coordinate.longitude,
                                  accuracy: loc.horizontalAccuracy)
             if var t = currentTrip {
@@ -385,7 +458,8 @@ extension AppModel: CLLocationManagerDelegate {
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
-        gpsSpeedMps = nil
+        // One failure says little. The last speed goes when it is 5 s old.
+        look()
     }
 }
 

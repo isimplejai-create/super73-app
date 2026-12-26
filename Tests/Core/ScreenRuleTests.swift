@@ -1,0 +1,289 @@
+import XCTest
+
+/// What the screens work out before they draw: colours, digits, the chart, the ruler's light and freshness.
+final class ScreenRuleTests: XCTestCase {
+    private func sample(_ t: Double, _ amps: Double, volts: Double = 50) -> PowerSample {
+        PowerSample(t: t, mV: Int(volts * 1000), mA: -Int((amps * 1000).rounded()))
+    }
+
+    private func log(_ samples: [PowerSample]) -> PowerLog {
+        var log = PowerLog()
+        for s in samples { XCTAssertTrue(log.add(s)) }
+        return log
+    }
+
+    // MARK: Colours
+
+    func testContrastOfBlackAndWhiteIs21() {
+        XCTAssertEqual(Contrast.ratio(SIMD3(0, 0, 0), SIMD3(1, 1, 1)), 21, accuracy: 1e-6)
+        XCTAssertEqual(Contrast.ratio(SIMD3(1, 1, 1), SIMD3(0, 0, 0)), 21, accuracy: 1e-6)
+    }
+
+    func testEveryTextColourIsReadableOnBlack() {
+        for c in [BladeInk.ink, BladeInk.muted, BladeInk.white, BladeInk.sun] + SceneEngine.levelColors {
+            XCTAssertGreaterThanOrEqual(Contrast.ratio(c, SIMD3(0, 0, 0)), 4.5, "\(c)")
+        }
+    }
+
+    // MARK: Size of text
+
+    func testNumberIsAsLargeAsFits() {
+        XCTAssertEqual(TextFit.size(slots: 2, width: 160, height: 1000), 200, accuracy: 0.6)
+        XCTAssertEqual(TextFit.size(slots: 2, width: 1000, height: 68.8), 100, accuracy: 0.1)
+        // The same number always gets the same size: 9 and 10 mph must not jump.
+        XCTAssertEqual(TextFit.slots("9", atLeast: 2), 2)
+        XCTAssertEqual(TextFit.slots("104", atLeast: 2), 3)
+        XCTAssertEqual(TextFit.slots("25.7", atLeast: 1), 3.6, accuracy: 0.01)
+    }
+
+    func testLargeTextGetsTheColumn() {
+        XCTAssertFalse(TextFit.needsColumn(scale: 1))
+        XCTAssertFalse(TextFit.needsColumn(scale: 19.0 / 17))
+        XCTAssertTrue(TextFit.needsColumn(scale: 21.0 / 17))
+        XCTAssertTrue(TextFit.needsColumn(scale: 53.0 / 17))
+        XCTAssertEqual(TextFit.scale(53.0 / 17, atMost: 2.2), 2.2)
+        XCTAssertEqual(TextFit.scale(0.8, atMost: 2.2), 1, "small text is already as small as it is readable here")
+    }
+
+    // MARK: Digits
+
+    func testWheelTakesTheShortWay() {
+        XCTAssertEqual(DigitRoll.target(from: 9, to: 0), 10)
+        XCTAssertEqual(DigitRoll.target(from: 0, to: 9), -1)
+        XCTAssertEqual(DigitRoll.target(from: 12, to: 4), 14)
+        XCTAssertEqual(DigitRoll.target(from: 3, to: 3), 3)
+        XCTAssertEqual(DigitRoll.target(from: -1, to: 8), -2)
+    }
+
+    func testDigitsOnAWheel() {
+        XCTAssertEqual(DigitRoll.shown(at: 9.25).upper, 9)
+        XCTAssertEqual(DigitRoll.shown(at: 9.25).lower, 0)
+        XCTAssertEqual(DigitRoll.shown(at: 9.25).part, 0.25, accuracy: 1e-9)
+        XCTAssertEqual(DigitRoll.shown(at: -0.5).upper, 9)
+        XCTAssertEqual(DigitRoll.shown(at: -0.5).lower, 0)
+    }
+
+    func testEachDigitLandsAfterTheOneBefore() {
+        // Counted from the right, as the mockup did: a softer spring lands later.
+        XCTAssertEqual(DigitRoll.stiffness(fromRight: 1), 188)
+        XCTAssertGreaterThan(DigitRoll.stiffness(fromRight: 1), DigitRoll.stiffness(fromRight: 2))
+        XCTAssertGreaterThan(DigitRoll.stiffness(fromRight: 9), 0)
+    }
+
+    // MARK: The ruler's light
+
+    func testRulerLightIsNewestAtTheTopAndFades() {
+        let now = 100.0
+        let marks = RulerLight.marks(log((0...80).map { sample(20 + Double($0), 50) }), now: now)
+        XCTAssertEqual(marks.count, RulerLight.count)
+        XCTAssertEqual(marks.first!!.fade, 0.28, accuracy: 1e-9, "the bottom is 60 s old")
+        XCTAssertEqual(marks.last!!.fade, 1, accuracy: 1e-9, "the top is now")
+        XCTAssertEqual(marks.last!!.amount, 1, accuracy: 1e-9)
+        for (a, b) in zip(marks, marks.dropFirst()) { XCTAssertLessThan(a!.fade, b!.fade) }
+    }
+
+    func testRulerLightIsPlainInAGapAndAtZero() {
+        // Readings from 40 s to 20 s ago, silence, then the last 10 s at nothing.
+        let now = 100.0
+        let old = (0...20).map { sample(60 + Double($0), 25) }
+        let idle = (0...10).map { sample(90 + Double($0), 0) }
+        let marks = RulerLight.marks(log(old + idle), now: now)
+        func mark(_ ago: Double) -> RulerLight.Mark? { marks[Int(((1 - ago / 60) * 140).rounded())] }
+        XCTAssertNotNil(mark(30))
+        XCTAssertEqual(mark(30)!.amount, 0.5, accuracy: 1e-6)
+        XCTAssertNil(mark(15), "nothing was heard then")
+        XCTAssertNil(mark(3), "no current, no light")
+        XCTAssertNil(mark(55), "before the first reading")
+    }
+
+    func testRulerLightHasNoChargingAndATop() {
+        XCTAssertNil(RulerLight.marks(log([sample(99, -3), sample(100, -3), sample(101, -3)]), now: 101).last!)
+        XCTAssertEqual(RulerLight.marks(log([sample(99, 90), sample(100, 90), sample(101, 90)]), now: 101).last!!.amount, 1.05)
+    }
+
+    // MARK: The chart
+
+    private let frame = ChartFrame(x0: 16, y0: 100, x1: 316, y1: 200)
+
+    func testChartEndsWhereTheLineIsNow() {
+        let shape = ChartShape(log((0...70).map { sample(Double($0), 29) }), series: .amps, now: 70, in: frame)
+        XCTAssertEqual(shape.runs.count, 1)
+        // The oldest reading in sight is at the left edge, "now" is 1.3 s ago.
+        XCTAssertEqual(frame.x(at: 70 - PowerLog.lag, now: 70), 316, accuracy: 1e-9)
+        XCTAssertEqual(frame.x(at: 70 - PowerLog.lag - 60, now: 70), 16, accuracy: 1e-9)
+        XCTAssertEqual(frame.y(29, .amps), 150, accuracy: 1e-9)
+        for p in shape.points { XCTAssertTrue(p.x >= 16 && p.x <= 316) }
+        XCTAssertEqual(shape.points.count, 60)
+        XCTAssertGreaterThanOrEqual(shape.runs[0].last!.x, 316, "the line reaches the edge")
+        XCTAssertLessThanOrEqual(shape.runs[0].first!.x, 16)
+    }
+
+    func testChartIsNotJoinedAcrossThreeSeconds() {
+        let shape = ChartShape(log([sample(50, 10), sample(51, 10), sample(54, 20), sample(55, 20)]), series: .amps, now: 56,
+                               in: frame)
+        XCTAssertEqual(shape.runs.count, 2)
+        XCTAssertEqual(shape.runs[0].last!.x, frame.x(at: 51, now: 56), accuracy: 1e-9, "stops at its last reading")
+    }
+
+    func testChartStopsAfterSilence() {
+        let l = log([sample(50, 10), sample(51, 10)])
+        // For less than 3 s the last value is drawn on, then the line ends at its last reading.
+        XCTAssertEqual(ChartShape(l, series: .amps, now: 54.2, in: frame).runs[0].last!.x, 316, accuracy: 1e-9)
+        XCTAssertEqual(ChartShape(l, series: .amps, now: 55.4, in: frame).runs[0].last!.x, frame.x(at: 51, now: 55.4),
+                       accuracy: 1e-9)
+        XCTAssertTrue(ChartShape(l, series: .amps, now: 200, in: frame).runs.isEmpty)
+        XCTAssertTrue(ChartShape(PowerLog(), series: .amps, now: 200, in: frame).runs.isEmpty)
+    }
+
+    func testChartStaysInItsFrame() {
+        XCTAssertEqual(frame.y(-4, .amps), 200, "charging lies on the line of zero")
+        XCTAssertEqual(frame.y(99, .amps), 100)
+        XCTAssertEqual(frame.y(40, .volts), 200)
+    }
+
+    func testScrubFindsRealReadings() {
+        let l = log((0...70).map { sample(Double($0), Double($0)) })
+        let t = frame.time(atX: 166, now: 70)
+        XCTAssertEqual(t, 70 - PowerLog.lag - 30, accuracy: 1e-9)
+        XCTAssertEqual(ChartShape.reading(l, atX: 166, now: 70, in: frame)?.t, 39)
+        XCTAssertEqual(ChartShape.reading(l, atX: -900, now: 70, in: frame)?.t, 9)
+        XCTAssertEqual(ChartShape.reading(l, atX: 900, now: 70, in: frame)?.t, 68)
+        XCTAssertNil(ChartShape.reading(PowerLog(), atX: 166, now: 70, in: frame))
+    }
+
+    func testPeakIsOneOfTheReadingsInSight() {
+        let l = log([sample(1, 52), sample(20, 12), sample(40, 31.5), sample(69.5, 50)])
+        let peak = ChartShape(l, series: .amps, now: 70, in: frame).peak
+        XCTAssertEqual(peak?.t, 40, "one is too old, one is not drawn yet")
+    }
+
+    func testChartIsSpoken() {
+        let l = log((0...70).map { sample(Double($0), $0 == 50 ? 41.2 : 25.7) })
+        XCTAssertEqual(ChartShape.spoken(l, series: .amps, now: 70),
+                       "Now 25.7 A. Highest in the last 60 seconds 41.2 A, 20 seconds ago.")
+        XCTAssertEqual(ChartShape.spoken(l, series: .amps, now: 75),
+                       "No reading now. Highest in the last 60 seconds 41.2 A, 25 seconds ago.")
+        XCTAssertEqual(ChartShape.spoken(PowerLog(), series: .amps, now: 70), "No readings in the last 60 seconds.")
+    }
+
+    // MARK: Speed and the riding screen
+
+    func testSpeedIsGPSFirstThenTheDisplay() {
+        var w = RideWatch()
+        XCTAssertNil(w.speed(at: 0))
+        w.display(kmh: 20, at: 0)
+        XCTAssertEqual(w.speed(at: 1)?.source, .display)
+        w.gps(mps: 5, at: 1)
+        XCTAssertEqual(w.speed(at: 2)?.source, .gps)
+        XCTAssertEqual(w.speed(at: 2)!.kmh, 18, accuracy: 1e-9)
+    }
+
+    func testSpeedIsFreshForFiveSeconds() {
+        var w = RideWatch()
+        w.gps(mps: 5, at: 10)
+        XCTAssertNotNil(w.gpsKmh(at: 14.9))
+        XCTAssertNil(w.gpsKmh(at: 15))
+        XCTAssertNil(w.gpsKmh(at: 9), "the clock went back, so its age is unknown")
+        w.display(kmh: 18, at: 12)
+        XCTAssertEqual(w.speed(at: 16)?.source, .display)
+        XCTAssertNil(w.speed(at: 17))
+    }
+
+    func testRidingGoesOnThroughAShortSilence() {
+        var w = RideWatch()
+        w.gps(mps: 5, at: 0)
+        XCTAssertTrue(w.update(now: 0, linked: true, blocked: false))
+        XCTAssertTrue(w.update(now: 8, linked: true, blocked: false))
+    }
+
+    func testLostLinkEndsRiding() {
+        var w = RideWatch()
+        w.gps(mps: 5, at: 0)
+        XCTAssertTrue(w.update(now: 0, linked: true, blocked: false))
+        XCTAssertTrue(w.update(now: 4.9, linked: false, blocked: false))
+        XCTAssertFalse(w.update(now: 5, linked: false, blocked: false))
+    }
+
+    func testRidingDoesNotStayForeverWithoutASpeed() {
+        // The riding screen has no controls, so nobody could leave it.
+        var w = RideWatch()
+        w.gps(mps: 5, at: 0)
+        XCTAssertTrue(w.update(now: 0, linked: true, blocked: false))
+        for t in 1...29 { XCTAssertTrue(w.update(now: Double(t), linked: true, blocked: false)) }
+        XCTAssertFalse(w.update(now: 30, linked: true, blocked: false))
+    }
+
+    func testRidingLeavesThreeSecondsAfterStopping() {
+        var w = RideWatch()
+        w.gps(mps: 5, at: 0)
+        XCTAssertTrue(w.update(now: 0, linked: true, blocked: false))
+        for t in 1...3 {
+            w.gps(mps: 0, at: Double(t))
+            XCTAssertTrue(w.update(now: Double(t), linked: true, blocked: false))
+        }
+        w.gps(mps: 0, at: 4)
+        XCTAssertFalse(w.update(now: 4, linked: true, blocked: false))
+    }
+
+    func testWheelieScreenIsNeverCovered() {
+        var w = RideWatch()
+        w.gps(mps: 9, at: 0)
+        XCTAssertFalse(w.update(now: 0, linked: true, blocked: true))
+        XCTAssertTrue(w.update(now: 0.1, linked: true, blocked: false))
+        XCTAssertFalse(w.update(now: 0.2, linked: true, blocked: true))
+    }
+
+    // MARK: The level after a slide
+
+    func testJawsWaitForTheBike() {
+        var w = LevelWait()
+        XCTAssertEqual(w.jaws(level: 2, now: 0), 2)
+        w.ask(3, from: 2, now: 0)
+        XCTAssertEqual(w.jaws(level: 2, now: 1), 3)
+        XCTAssertEqual(w.jaws(level: 3, now: 1), 3)
+        w.reported(3)
+        XCTAssertEqual(w.jaws(level: 1, now: 1.1), 1, "what the bike says after that counts")
+    }
+
+    func testJawsGoBackWhenTheBikeDoesNotFollow() {
+        var w = LevelWait()
+        w.ask(3, from: 2, now: 0)
+        XCTAssertEqual(w.jaws(level: 2, now: LevelWait.longest), 2)
+        w.ask(3, from: 2, now: 10)
+        w.refused()
+        XCTAssertEqual(w.jaws(level: 2, now: 10.1), 2)
+        w.ask(3, from: 2, now: 20)
+        w.reported(2)
+        XCTAssertEqual(w.jaws(level: 2, now: 20.1), 3, "the same level again is not an answer yet")
+        XCTAssertEqual(w.jaws(level: nil, now: 20.1), nil)
+    }
+
+    // MARK: Tilt
+
+    func testTiltIsMeasuredFromHowThePhoneIsHeld() {
+        var t = TiltRest()
+        func gravity(_ pitch: Double, _ side: Double = 0) -> (Double, Double, Double) {
+            (sin(side), -sin(pitch) * cos(side), -cos(pitch) * cos(side))
+        }
+        let held = gravity(0.8)
+        var out = t.update(held.0, held.1, held.2, dt: 1.0 / 30)
+        XCTAssertEqual(out.x, 0, accuracy: 1e-9)
+        XCTAssertEqual(out.y, 0, accuracy: 1e-9, "however it is held at first is level")
+        let turned = gravity(0.8, 22 * .pi / 180)
+        out = t.update(turned.0, turned.1, turned.2, dt: 0.001)
+        XCTAssertEqual(out.x, 1, accuracy: 0.01)
+        for _ in 0..<600 { out = t.update(turned.0, turned.1, turned.2, dt: 1.0 / 30) }
+        XCTAssertEqual(out.x, 0, accuracy: 0.02, "held like that for long, it is the new rest")
+        out = t.update(.nan, 0, 0, dt: 0.03)
+        XCTAssertTrue(out.x.isFinite && out.y.isFinite)
+        for _ in 0..<50 { out = t.update(0, 1, 0, dt: 0.03) }
+        XCTAssertLessThanOrEqual(abs(out.y), 1.4)
+    }
+
+    func testClockGoesForward() {
+        let a = RideClock.now
+        let b = RideClock.now
+        XCTAssertGreaterThanOrEqual(b, a)
+        XCTAssertGreaterThanOrEqual(a, 0)
+    }
+}

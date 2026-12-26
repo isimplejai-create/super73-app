@@ -229,6 +229,17 @@ final class SceneEngine {
         return camera.project(V3(blade.v, camera.lookingAtY, 0)).y
     }
 
+    /// Height on the screen of the opening's scan line, nil when there is none.
+    var scanLineY: Double? {
+        openingT == nil ? nil : camera.project(V3(scanX, camera.lookingAtY, 0)).y
+    }
+
+    /// The whole bike seen straight from its side, as its measurement lines need it.
+    var isInProfile: Bool {
+        place == .bike && !isApart && openingT == nil && apartness == 0 && camera.isStill
+            && abs(spin.turn) < 0.05 && abs(spin.lean) < 0.05
+    }
+
     /// Nothing moves except perhaps the light on the wire: the display link may slow down.
     var isStill: Bool {
         openingT == nil && fingers.isEmpty && spin.isStill && apartness == (isApart ? 1 : 0)

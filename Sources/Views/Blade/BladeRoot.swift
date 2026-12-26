@@ -1,0 +1,277 @@
+import SwiftUI
+import UIKit
+
+/// The app: one living bike, and what it says, drawn around it. The drawing is made once and stays. Only the wheelie screen
+/// takes it away.
+struct BladeRoot: View {
+    @EnvironmentObject private var model: AppModel
+    @ObservedObject var pit: Cockpit
+    /// For a picture of something that moves.
+    var isFrozen = false
+    @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    /// The person's text size, for a size of 1.
+    @ScaledMetric(relativeTo: .body) private var wordScale = 1.0
+    @State private var showsPicker = false
+    @State private var hint: String?
+
+    /// The riding screen never covers the wheelie screen. The model says no by itself; this is the second lock.
+    private var isRiding: Bool { model.isRiding && pit.cover != .wheelie }
+    private var level: Int { model.currentAssist ?? 0 }
+    private var accent: Color { Blade.accent(pit.handLevel ?? level) }
+
+    var body: some View {
+        ZStack {
+            Color.black.ignoresSafeArea()
+            if pit.cover == .wheelie {
+                Covering(title: "Back to the bike", onBack: leaveCover) { WheelieView() }
+            } else {
+                GeometryReader { space in
+                    let safe = space.safeAreaInsets
+                    stage(BladeLayout(width: space.size.width, height: space.size.height + safe.top + safe.bottom,
+                                      top: safe.top, bottom: safe.bottom))
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .ignoresSafeArea()
+                }
+                // A keyboard in a covering screen must not squeeze the bike.
+                .ignoresSafeArea(.keyboard)
+                if let cover = pit.cover {
+                    Covering(title: "Back to the bike", onBack: leaveCover) {
+                        if cover == .rides { RideLogView() } else { SettingsView() }
+                    }
+                    .transition(.opacity)
+                }
+                if isRiding { RidingView().transition(.opacity) }
+            }
+        }
+        .animation(Blade.Motion.calm, value: isRiding)
+        .animation(Blade.Motion.swap, value: pit.cover)
+        .sheet(isPresented: $showsPicker) { DevicePickerView() }
+        .onChange(of: scenePhase) { _, phase in model.scenePhaseChanged(phase) }
+        .onChange(of: pit.cover) { _, cover in model.isWheelieOpen = cover == .wheelie }
+        .onChange(of: model.wheelieSnap.mode.isActive) { _, active in pit.feels = !active }
+        .onChange(of: model.isRiding) { _, riding in
+            guard riding && pit.cover != .wheelie else { return }
+            // Everything falls away, so that the bike is there when the ride ends.
+            showsPicker = false
+            pit.skipOpening()
+            pit.stopTilt()
+            if pit.cover != nil { pit.uncover() }
+        }
+    }
+
+    private func leaveCover() {
+        // STOP is on the wheelie screen, so the assist never runs without it.
+        if pit.cover == .wheelie { model.wheelie.leaveScreen() }
+        pit.uncover()
+    }
+
+    // MARK: - The bike and what is around it
+
+    private func stage(_ layout: BladeLayout) -> some View {
+        let column = TextFit.needsColumn(scale: wordScale)
+        return ZStack {
+            SceneView(engine: pit.engine,
+                      inputs: { pit.inputs(watts: model.reading?.watts, level: level, reduceMotion: reduceMotion) },
+                      battery: { model.liveBatteryPct },
+                      onEvent: { pit.happened($0) },
+                      // Only where nothing of it can be seen: a paused drawing keeps its last picture.
+                      paused: isRiding || pit.cover != nil || isFrozen)
+                .accessibilityHidden(true)
+            SceneMarks(pit: pit, layout: layout, accent: accent)
+            if pit.isOpen {
+                Group {
+                    if column { ColumnVeil(layout: layout) }
+                    Ruler(layout: layout, place: pit.place, accent: accent, power: pit.isApart ? nil : model.power,
+                          isLive: model.hasRecentPower && !isRiding && pit.cover == nil, clock: model.clock,
+                          onGo: { pit.show($0) })
+                    place(layout, column: column)
+                    if !column { apartButton.pinned(layout.width - Blade.margin, layout.stageTop + 30, .trailing) }
+                    if pit.place != .bike {
+                        Blade.veil.padding(.top, layout.levelY - 38).allowsHitTesting(false)
+                    }
+                    LevelCaliper(pit: pit, layout: layout, level: model.currentAssist, offReason: levelOff,
+                                 notice: model.assistNotice, clock: model.clock,
+                                 onStep: { model.stepAssist(up: $0) }, hint: $hint)
+                    if !column { LevelLine(hint: hint, notice: model.assistNotice, offReason: levelOff, layout: layout) }
+                }
+                .environment(\.wordScale, TextFit.scale(wordScale, atMost: column ? 2.4 : 1.12))
+                .transition(.opacity)
+            }
+        }
+        .animation(Blade.Motion.swap, value: pit.isOpen)
+        .task(id: hint) {
+            guard hint == "+4 needs a press and hold" else { return }
+            try? await Task.sleep(for: .seconds(2.2))
+            if !Task.isCancelled { hint = nil }
+        }
+    }
+
+    @ViewBuilder
+    private func place(_ layout: BladeLayout, column: Bool) -> some View {
+        let line = ColumnEnd(hint: hint, notice: model.assistNotice, offReason: levelOff)
+        Group {
+            switch pit.place {
+            case .power:
+                PowerPlace(layout: layout, accent: accent, column: column, end: line, apart: apartButton)
+            case .battery:
+                BatteryPlace(layout: layout, column: column, end: line, apart: apartButton)
+            default:
+                BikePlace(pit: pit, layout: layout, accent: accent, column: column, end: line, apart: apartButton,
+                          onChoose: { showsPicker = true })
+            }
+        }
+        .transition(.opacity)
+        .animation(Blade.Motion.swap, value: pit.place)
+    }
+
+    private var apartButton: ApartButton {
+        ApartButton(isApart: pit.isApart) { pit.toggleApart() }
+    }
+
+    /// Why the level control does nothing.
+    private var levelOff: String? {
+        if model.wheelieSnap.mode.isActive { return "The wheelie assist has the level now." }
+        if let build = model.blockedBuild { return "Controls are off: display build \(build), not 221122." }
+        if !model.phase.isReady { return "No level without a connection." }
+        if model.currentAssist == nil { return "No level read yet." }
+        return nil
+    }
+}
+
+extension AppModel {
+    /// The display's build, if the app must not send anything to it.
+    var blockedBuild: String? { firmwareRevision.flatMap { $0 == "221122" ? nil : $0 } }
+}
+
+struct ApartButton: View {
+    let isApart: Bool
+    let onTap: () -> Void
+
+    var body: some View {
+        Button(action: onTap) {
+            Words(isApart ? "Put together" : "Take apart", Blade.Size.action, .medium, Blade.ink)
+        }
+        .buttonStyle(EngravedStyle())
+    }
+}
+
+/// A screen from build 8 over everything, on black, with the way back above it.
+struct Covering<Content: View>: View {
+    let title: String
+    let onBack: () -> Void
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Button(action: onBack) { Words(title, Blade.Size.action, .medium, Blade.ink) }
+                .buttonStyle(EngravedStyle())
+                .padding(.horizontal, Blade.margin)
+            content
+        }
+        .background(Color.black.ignoresSafeArea())
+    }
+}
+
+// MARK: - The line above the caliper
+
+/// What the level control has to say: that it wants to be held, what the bike answered, or why it is off.
+struct LevelLine: View {
+    let hint: String?
+    let notice: String?
+    let offReason: String?
+    let layout: BladeLayout
+    /// The notice that was put away. A new one shows again.
+    @State private var read: String?
+
+    var body: some View {
+        ZStack {
+            if let hint {
+                Words(hint, Blade.Size.row, .medium, Blade.ink).pinned(layout.width / 2, layout.levelY - 41, .center)
+            } else if let notice, notice != read {
+                NoticeButton(text: notice) { read = notice }
+                    .frame(maxHeight: .infinity, alignment: .bottom)
+                    .padding(.bottom, layout.height - layout.levelY + 36)
+            } else if let offReason {
+                Words(offReason, Blade.Size.caption, .regular, Blade.muted).pinned(layout.width / 2, layout.levelY - 40, .center)
+            }
+        }
+        .onChange(of: notice) { _, new in if new == nil { read = nil } }
+    }
+}
+
+private struct NoticeButton: View {
+    let text: String
+    let onRead: () -> Void
+
+    var body: some View {
+        Button(action: onRead) {
+            VStack(alignment: .leading, spacing: 6) {
+                Blade.line.frame(height: 1)
+                HStack(alignment: .firstTextBaseline, spacing: 16) {
+                    Words(text, Blade.Size.caption, .medium, Blade.ink).multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                    Words("OK", Blade.Size.action, .medium, Blade.ink)
+                }
+            }
+            .padding(.horizontal, Blade.margin)
+            .padding(.bottom, 8)
+            .background(.black)
+        }
+        .buttonStyle(EngravedStyle())
+        .accessibilityHint("Puts the message away")
+    }
+}
+
+/// The same words in the column that very large text gets.
+struct ColumnEnd: View {
+    let hint: String?
+    let notice: String?
+    let offReason: String?
+
+    var body: some View {
+        if let text = hint ?? notice ?? offReason {
+            VStack(alignment: .leading, spacing: 4) {
+                Blade.line.frame(height: 1)
+                Words(text, Blade.Size.caption, .medium, Blade.ink).fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+// MARK: - The column
+
+/// With very large text, everything a place says goes into one column left of the ruler, which scrolls.
+struct Column<Content: View>: View {
+    let layout: BladeLayout
+    let end: ColumnEnd
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: 14) { content }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.vertical, 12)
+            }
+            .scrollIndicators(.visible)
+            end
+        }
+        .padding(.leading, Blade.margin)
+        .padding(.trailing, layout.width - layout.rulerX + 10)
+        .padding(.top, layout.stageTop)
+        .padding(.bottom, layout.height - layout.levelY + 42)
+    }
+}
+
+struct ColumnVeil: View {
+    let layout: BladeLayout
+
+    var body: some View {
+        Blade.veil
+            .padding(.trailing, layout.width - layout.rulerX)
+            .padding(.bottom, layout.height - layout.levelY + 38)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}

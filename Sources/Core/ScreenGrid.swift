@@ -1,0 +1,93 @@
+import Foundation
+
+/// Where the words of each place stand, as baselines in points from the top of the screen. Everything is counted from the
+/// drawing or from the level line, so words, bike and ruler keep together on every iPhone.
+struct ScreenGrid {
+    static let margin = 18.0
+
+    /// The line at the top: the connection and "Take apart".
+    let topLine: Double
+
+    // Bike. The speed stands beside the front wheel, above the headlight.
+    let advice, actions, speedCaption, speed, speedSize, display, displayNote: Double
+    /// Beside the rear wheel, under the seat.
+    let amps: Double
+    /// Three columns under the bike.
+    let rowRule, rowCaption, row: Double
+    let columns: [Double]
+
+    // Power.
+    let powerCaption, power, powerSize, energy, range, estimateNote: Double
+    let chart: ChartFrame
+
+    // Battery.
+    let batteryCaption, battery, batterySize, batteryNote: Double
+    private let firstEntry, entryStep: Double
+
+    /// `asksForLink`: the connection needs a line of advice and its buttons, and the speed makes room for them.
+    init(_ layout: BladeLayout, asksForLink: Bool) {
+        let isTall = layout.isTall, level = layout.levelY
+        topLine = layout.stageTop + 30
+        advice = topLine + 22
+        actions = topLine + 56
+
+        speedCaption = topLine + (asksForLink ? (isTall ? 90 : 82) : (isTall ? 32 : 24))
+        let top = speedCaption + (isTall ? 10 : 7), lamp = layout.rulerY(1.065), under = isTall ? 24.0 : 19
+        let fender = layout.rulerX - 0.645 * layout.scale
+        speedSize = TextFit.size(slots: 2, width: fender - 4 - Self.margin,
+                                 height: asksForLink ? lamp - 4 - top : lamp - 5 - under - top)
+        speed = top + TextFit.cap * speedSize
+        display = speed + under
+        displayNote = display + 16
+
+        amps = layout.rulerY(-0.318) - (isTall ? 1 : 7)
+        rowRule = level - (isTall ? 100 : 95)
+        rowCaption = level - (isTall ? 81 : 79)
+        row = level - (isTall ? 56 : 55)
+        columns = [Self.margin, layout.width * 0.385, layout.width * 0.585]
+
+        let bottom = level - (isTall ? 176 : 155)
+        chart = ChartFrame(x0: Self.margin, y0: bottom - (isTall ? 170 : 96), x1: layout.rulerX - 14, y1: bottom)
+        power = chart.y0 - 22
+        powerSize = isTall ? 116 : 104
+        powerCaption = power - TextFit.cap * powerSize - 11
+        energy = bottom + (isTall ? 50 : 43)
+        range = energy + (isTall ? 29 : 24)
+        estimateNote = range + (isTall ? 23 : 19)
+
+        battery = level - (isTall ? 278 : 225)
+        batterySize = isTall ? 132 : 112
+        batteryCaption = battery - TextFit.cap * batterySize - 11
+        batteryNote = battery + (isTall ? 24 : 20)
+        firstEntry = battery + (isTall ? 62 : 48)
+        entryStep = isTall ? 32 : 26
+    }
+
+    func entry(_ i: Int) -> Double { firstEntry + entryStep * Double(i) }
+    /// Under the last of the four.
+    var entryNote: Double { entry(3) + 18 }
+}
+
+/// The riding screen: as large as fits.
+struct RidingGrid {
+    static let margin = 14.0
+    let speed, speedSize, unit, pair, pairSize, pairCaption, amps: Double
+
+    init(_ layout: BladeLayout, slots: Double) {
+        let isTall = layout.isTall, bottom = layout.stageTop + layout.stageHeight
+        speedSize = TextFit.size(slots: slots, width: layout.width - 2 * Self.margin, height: layout.stageHeight * 0.49)
+        // Counted from the size of two digits, so the rest stays where it is when a third one comes.
+        let two = TextFit.size(slots: 2, width: layout.width - 2 * Self.margin, height: layout.stageHeight * 0.49)
+        speed = layout.stageTop + (isTall ? 26 : 16) + TextFit.cap * two
+        unit = speed + (isTall ? 40 : 32)
+        amps = bottom - (isTall ? 40 : 18)
+        pairSize = isTall ? 132 : 108
+        pairCaption = amps - (isTall ? 74 : 48)
+        pair = pairCaption - (isTall ? 30 : 26)
+    }
+}
+
+extension BladeLayout {
+    /// There is room for larger numbers and a line more.
+    var isTall: Bool { stageHeight > 700 }
+}

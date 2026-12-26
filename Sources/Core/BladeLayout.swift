@@ -33,7 +33,8 @@ struct BladeLayout: Equatable {
     let levelY: Double
 
     private static let middle = 0.579
-    private let stageTop, stageHeight: Double
+    /// What is left between the safe areas.
+    let stageTop, stageHeight: Double
 
     init(width: Double, height: Double, top: Double, bottom: Double) {
         // A view has no size before its first layout. The mockup's smallest stage keeps every number sane.

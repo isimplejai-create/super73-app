@@ -1,10 +1,19 @@
 # file  seconds  launch arguments
 launch  20
 bike  60  -demo bike
-full  60  -demo full
+plus4  60  -demo plus4
 power  60  -demo power
 battery  60  -demo battery
-controller  60  -demo controller
 apart  60  -demo apart
-opening04  60  -demo opening04
-opening08  60  -demo opening08
+opening  60  -demo opening
+disconnected  60  -demo disconnected
+noReading  60  -demo noReading
+lowBattery  60  -demo lowBattery
+charging  60  -demo charging
+under  60  -demo under
+riding  60  -demo riding
+notice  60  -demo notice
+link  60  -demo link
+locationOff  60  -demo locationOff
+largeBike  60  -demo bike -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+largePower  60  -demo power -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
