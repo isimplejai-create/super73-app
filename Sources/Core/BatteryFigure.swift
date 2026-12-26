@@ -59,8 +59,12 @@ struct FigureMotion {
     private var aim = 0.0
 
     var lean: Double { wave.v.clamped(-1, 1) }
-    /// Its waves never stop, but they are slow.
-    var isStill: Bool { alpha == aim && tilt.isAtRest(3e-3) && wave.isAtRest(0.01) }
+    /// Its waves never stop, but they are slow. The tilt has the engine's limits, which a hand holding the phone stays
+    /// under. A number that does not show cannot be seen to move.
+    var isStill: Bool {
+        guard alpha == aim else { return false }
+        return aim == 0 || (abs(tilt.v - tilt.t) < 0.03 && abs(tilt.s) < 0.1 && abs(wave.v) < 0.03 && abs(wave.s) < 0.15)
+    }
 
     mutating func step(_ dt: Double, visible: Bool, tilt x: Double, reduceMotion: Bool) {
         aim = visible ? 1 : 0

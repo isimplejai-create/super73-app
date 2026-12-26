@@ -47,10 +47,12 @@ final class SceneSurface: UIView {
 
     private let renderer = Renderer()
     private var link: CADisplayLink?
-    private var pace = FramePace.stopped
+    private var pacer = FramePacer()
     /// When the last frame was shown. Nil after a pause, which is not time that the bike should catch up on.
     private var lastFrame: CFTimeInterval?
     private var figure = FigureMotion()
+    /// A paused view has one try to draw. This remembers that it failed.
+    private var missedPicture = false
     private var inBackground = UIApplication.shared.applicationState == .background
 
     override class var layerClass: AnyClass { CAMetalLayer.self }
@@ -71,10 +73,11 @@ final class SceneSurface: UIView {
         let center = NotificationCenter.default
         center.addObserver(self, selector: #selector(enteredBackground), name: UIApplication.didEnterBackgroundNotification, object: nil)
         center.addObserver(self, selector: #selector(leavesBackground), name: UIApplication.willEnterForegroundNotification, object: nil)
+        center.addObserver(self, selector: #selector(becameActive), name: UIApplication.didBecomeActiveNotification, object: nil)
     }
 
     @available(*, unavailable)
-    required init?(coder: NSCoder) { fatalError("made in code") }
+    required init?(coder: NSCoder) { return nil }
 
     // MARK: - Size
 
@@ -89,7 +92,7 @@ final class SceneSurface: UIView {
             layer.drawableSize = CGSize(width: (bounds.width * scale).rounded(), height: (bounds.height * scale).rounded())
         }
         // The display link is not going to draw this size.
-        if pace == .stopped && window != nil && !inBackground { show(0, inputs()) }
+        if pacer.pace == .stopped && window != nil && !inBackground { missedPicture = !show(0, inputs()) }
     }
 
     override func safeAreaInsetsDidChange() {
@@ -104,7 +107,9 @@ final class SceneSurface: UIView {
         super.didMoveToWindow()
         link?.invalidate()
         link = nil
-        pace = .stopped
+        lastFrame = nil
+        // The new link starts from standing, whatever the old one did.
+        pacer = FramePacer()
         if window == nil {
             engine.releaseTouches()
         } else {
@@ -118,11 +123,12 @@ final class SceneSurface: UIView {
         setPace()
     }
 
-    /// iOS ends an app that draws in the background.
+    /// In the background Metal refuses new work (`notPermitted`), and work that was handed in but not passed on yet.
     @objc private func enteredBackground() {
         inBackground = true
         engine.releaseTouches()
         setPace()
+        renderer?.finishHandingIn()
     }
 
     @objc private func leavesBackground() {
@@ -132,18 +138,24 @@ final class SceneSurface: UIView {
         setNeedsLayout()
     }
 
-    private func setPace() {
-        let next = FramePace.choose(visible: window != nil && !inBackground, paused: paused,
-                                    still: engine.isStill && figure.isStill)
-        guard next != pace, let link else { return }
-        pace = next
-        if next == .stopped {
+    @objc private func becameActive() {
+        if missedPicture { setNeedsLayout() }
+    }
+
+    /// `dt` is 0 when it is not a frame that asks.
+    private func setPace(after dt: Double = 0) {
+        let changed = pacer.update(visible: window != nil && !inBackground, paused: paused,
+                                   still: engine.isStill && figure.isStill, dt: dt)
+        guard changed, let link else { return }
+        let pace = pacer.pace
+        if pace == .stopped {
             lastFrame = nil
         } else {
-            link.preferredFrameRateRange = CAFrameRateRange(minimum: next.lowest, maximum: next.highest,
-                                                            preferred: next.preferred)
+            missedPicture = false
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: pace.lowest, maximum: pace.highest,
+                                                            preferred: pace.preferred)
         }
-        link.isPaused = next == .stopped
+        link.isPaused = pace == .stopped
     }
 
     @objc private func frame(_ link: CADisplayLink) {
@@ -155,16 +167,18 @@ final class SceneSurface: UIView {
         engine.step(dt, given)
         for event in engine.takeEvents() { onEvent(event) }
         show(dt, given)
-        setPace()
+        setPace(after: dt)
     }
 
-    private func show(_ dt: Double, _ given: SceneInputs) {
+    /// False when there is a GPU and it did not draw.
+    @discardableResult
+    private func show(_ dt: Double, _ given: SceneInputs) -> Bool {
         let percent = battery()
         // The same longest step as the engine's.
         figure.step(min(max(dt, 0), 0.05), visible: engine.showsFigure && percent != nil, tilt: given.tiltX,
                     reduceMotion: given.reduceMotion)
-        guard let renderer, let layer = layer as? CAMetalLayer else { return }
-        renderer.draw(engine, BatteryFigure(percent: percent, color: given.levelColor, motion: figure), on: layer)
+        guard let renderer, let layer = layer as? CAMetalLayer else { return true }
+        return renderer.draw(engine, BatteryFigure(percent: percent, color: given.levelColor, motion: figure), on: layer)
     }
 
     // MARK: - Touch

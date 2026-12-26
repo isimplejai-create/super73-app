@@ -2,8 +2,9 @@ import Metal
 import QuartzCore
 
 /// Draws what the engine worked out: the battery number, the solids that hide what is behind them, then the lines
-/// (app.js, `draw`). It decides nothing. Main thread only, and it does not wait for the GPU: with three frames under
-/// way the next one is left out.
+/// (app.js, `draw`). It decides nothing. Main thread only.
+/// With three frames under way the next one is left out instead of waited for. Asking for something to draw on can still
+/// wait, up to a second if the screen holds all it has. So that comes last, when everything else is ready.
 final class Renderer {
     let device: MTLDevice
 
@@ -24,6 +25,7 @@ final class Renderer {
     private let pass = MTLRenderPassDescriptor()
     private var size = CGSize.zero
     private var picture: FigurePicture?
+    private var lastFrame: MTLCommandBuffer?
 
     static let pixelFormat = MTLPixelFormat.bgra8Unorm
     private static let depthFormat = MTLPixelFormat.depth32Float
@@ -92,33 +94,52 @@ final class Renderer {
         pass.depthAttachment.storeAction = .dontCare
     }
 
-    func draw(_ engine: SceneEngine, _ figure: BatteryFigure, on layer: CAMetalLayer) {
-        guard free.wait(timeout: .now()) == .success else { return }
-        guard fit(layer.drawableSize), let drawable = layer.nextDrawable(), let commands = queue.makeCommandBuffer() else {
+    /// False when nothing was drawn: the GPU is behind, or there is nothing to draw on.
+    @discardableResult
+    func draw(_ engine: SceneEngine, _ figure: BatteryFigure, on layer: CAMetalLayer) -> Bool {
+        guard free.wait(timeout: .now()) == .success else { return false }
+        guard fit(layer.drawableSize) else {
             free.signal()
-            return
+            return false
+        }
+        let lines = movingLines[turn], count = copyMovingLines(of: engine, to: lines)
+        let picture = self.picture(of: figure)
+        var uniforms = ShaderUniforms(engine, pixels: SIMD2(Float(size.width), Float(size.height)),
+                                      scale: Float(layer.contentsScale))
+        if let picture { uniforms.show(figure, picture.shape) }
+
+        guard let commands = queue.makeCommandBuffer(), let drawable = layer.nextDrawable() else {
+            free.signal()
+            return false
         }
         // The last frame of a view that is gone may still be under way, so the counter is held on its own.
         commands.addCompletedHandler { [free] _ in free.signal() }
         pass.colorAttachments[0].resolveTexture = drawable.texture
-        if let encoder = commands.makeRenderCommandEncoder(descriptor: pass) {
-            encode(engine, figure, encoder, scale: Float(layer.contentsScale))
+        // Held on to, the screen would be one picture short.
+        defer { pass.colorAttachments[0].resolveTexture = nil }
+        let encoder = commands.makeRenderCommandEncoder(descriptor: pass)
+        if let encoder {
+            encode(engine, uniforms, picture, lines, count, encoder)
             encoder.endEncoding()
             commands.present(drawable)
         }
         commands.commit()
-        // Held here, the screen would be one picture short.
-        pass.colorAttachments[0].resolveTexture = nil
+        lastFrame = commands
         turn = (turn + 1) % Self.framesUnderWay
+        return encoder != nil
     }
 
-    private func encode(_ engine: SceneEngine, _ figure: BatteryFigure, _ encoder: MTLRenderCommandEncoder, scale: Float) {
-        var uniforms = ShaderUniforms(engine, pixels: SIMD2(Float(size.width), Float(size.height)), scale: scale)
-        let picture = self.picture(of: figure)
-        if let picture { uniforms.show(figure, picture.shape) }
+    /// Before the app goes to the background: what was handed in must be with the GPU by then, or it is refused.
+    func finishHandingIn() {
+        lastFrame?.waitUntilScheduled()
+        lastFrame = nil
+    }
+
+    private func encode(_ engine: SceneEngine, _ uniforms: ShaderUniforms, _ picture: FigurePicture?, _ moving: MTLBuffer,
+                        _ count: Int, _ encoder: MTLRenderCommandEncoder) {
         set(uniforms, encoder)
-        engine.partMatrices.withUnsafeBytes { encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: 2) }
-        engine.dim.withUnsafeBytes { encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: 3) }
+        engine.partMatrices.withUnsafeBytes { set($0, 2, encoder) }
+        engine.dim.withUnsafeBytes { set($0, 3, encoder) }
 
         if let picture {
             encoder.setRenderPipelineState(figurePipeline)
@@ -138,14 +159,12 @@ final class Renderer {
         encoder.setRenderPipelineState(linePipeline)
         encoder.setDepthStencilState(readsDepth)
         drawLines(bikeLines, 0..<bikeLineCount, encoder)
-
-        let buffer = movingLines[turn]
-        let count = copyMovingLines(of: engine, to: buffer), over = min(engine.overStart, count)
-        drawLines(buffer, 0..<over, encoder)
+        let over = min(engine.overStart, count)
+        drawLines(moving, 0..<over, encoder)
         if over < count {
             set(uniforms.overTheBike, encoder)
             encoder.setDepthStencilState(noDepth)
-            drawLines(buffer, over..<count, encoder)
+            drawLines(moving, over..<count, encoder)
         }
     }
 
@@ -168,9 +187,13 @@ final class Renderer {
 
     private func set(_ uniforms: ShaderUniforms, _ encoder: MTLRenderCommandEncoder) {
         withUnsafeBytes(of: uniforms) {
-            encoder.setVertexBytes($0.baseAddress!, length: $0.count, index: 1)
-            encoder.setFragmentBytes($0.baseAddress!, length: $0.count, index: 1)
+            set($0, 1, encoder)
+            if let from = $0.baseAddress { encoder.setFragmentBytes(from, length: $0.count, index: 1) }
         }
+    }
+
+    private func set(_ bytes: UnsafeRawBufferPointer, _ index: Int, _ encoder: MTLRenderCommandEncoder) {
+        if let from = bytes.baseAddress { encoder.setVertexBytes(from, length: bytes.count, index: index) }
     }
 
     private func picture(of figure: BatteryFigure) -> FigurePicture? {

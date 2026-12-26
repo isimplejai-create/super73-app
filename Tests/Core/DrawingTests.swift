@@ -50,13 +50,90 @@ final class DrawingTests: XCTestCase {
     // MARK: Frame rate
 
     func testDisplayLinkRate() {
-        XCTAssertEqual(FramePace.choose(visible: true, paused: false, still: false), .full)
-        XCTAssertEqual(FramePace.choose(visible: true, paused: false, still: true), .slow)
-        XCTAssertEqual(FramePace.choose(visible: true, paused: true, still: false), .stopped)
-        XCTAssertEqual(FramePace.choose(visible: false, paused: false, still: false), .stopped)
+        var pacer = FramePacer()
+        XCTAssertEqual(pacer.pace, .stopped)
+        // Whatever starts, starts fast.
+        XCTAssertTrue(pacer.update(visible: true, paused: false, still: true, dt: 0))
+        XCTAssertEqual(pacer.pace, .full)
+        XCTAssertTrue(pacer.update(visible: true, paused: true, still: false, dt: 0.01))
+        XCTAssertEqual(pacer.pace, .stopped)
+        XCTAssertFalse(pacer.update(visible: false, paused: false, still: false, dt: 0.01))
         XCTAssertEqual(FramePace.full.preferred, 120)
         XCTAssertEqual(FramePace.slow.preferred, 30)
         XCTAssertLessThanOrEqual(FramePace.slow.highest, 30)
+    }
+
+    func testItSlowsDownAfterHalfASecondOfStillnessAndSpeedsUpAtOnce() {
+        var pacer = FramePacer()
+        func seconds(_ s: Double, still: Bool) {
+            for _ in 0..<Int((s * 100).rounded()) { _ = pacer.update(visible: true, paused: false, still: still, dt: 0.01) }
+        }
+        seconds(0.45, still: true)
+        XCTAssertEqual(pacer.pace, .full)
+        // One frame that moves, and the half second starts again.
+        seconds(0.01, still: false)
+        seconds(0.45, still: true)
+        XCTAssertEqual(pacer.pace, .full)
+        seconds(0.1, still: true)
+        XCTAssertEqual(pacer.pace, .slow)
+        // A touch is not a frame: no time goes by with it.
+        XCTAssertTrue(pacer.update(visible: true, paused: false, still: false, dt: 0))
+        XCTAssertEqual(pacer.pace, .full)
+        seconds(0.6, still: true)
+        _ = pacer.update(visible: true, paused: true, still: true, dt: 0.01)
+        _ = pacer.update(visible: true, paused: false, still: true, dt: 0.01)
+        XCTAssertEqual(pacer.pace, .full, "stillness from before a pause does not count")
+        _ = pacer.update(visible: true, paused: false, still: true, dt: 30)
+        XCTAssertEqual(pacer.pace, .full, "one late frame is not half a second of stillness")
+    }
+
+    /// A hand is never quite still. The view's own loop, for 10 s. Before that 5 s to settle: the phone is
+    /// tilted at the start, and the level in the number sloshes for almost 3 s after that.
+    private func held(tremble: Double, hertz: Double, shown: Bool) -> (changes: Int, framesPerSecond: Double) {
+        let engine = SceneEngine()
+        var figure = FigureMotion(), pacer = FramePacer()
+        var t = 0.0, changes = 0, frames = 0
+        _ = pacer.update(visible: true, paused: false, still: false, dt: 0)
+        while t < 15 {
+            let dt = pacer.pace == .slow ? 1.0 / 30 : 1.0 / 120
+            t += dt
+            let tilt = 0.2 + tremble * sin(t * hertz * 2 * .pi)
+            engine.step(dt, SceneInputs(watts: 500, level: 2, previewLevel: nil, tiltX: tilt, tiltY: tilt, reduceMotion: false))
+            figure.step(dt, visible: shown, tilt: tilt, reduceMotion: false)
+            let changed = pacer.update(visible: true, paused: false, still: engine.isStill && figure.isStill, dt: dt)
+            if t > 5 {
+                frames += 1
+                if changed { changes += 1 }
+            }
+        }
+        return (changes, Double(frames) / 10)
+    }
+
+    func testATremblingHandDoesNotKeepTheScreenFast() {
+        for shown in [true, false] {
+            for hertz in [4.0, 8.0] {
+                for tremble in [0.005, 0.023] {
+                    let r = held(tremble: tremble, hertz: hertz, shown: shown)
+                    let what = "\(tremble) at \(hertz) Hz, number \(shown ? "shown" : "hidden")"
+                    XCTAssertEqual(r.changes, 0, what)
+                    XCTAssertEqual(r.framesPerSecond, 30, accuracy: 0.5, what)
+                }
+            }
+        }
+    }
+
+    func testARealTiltKeepsTheScreenFastWithoutFlapping() {
+        let r = held(tremble: 0.5, hertz: 0.7, shown: true)
+        XCTAssertEqual(r.changes, 0)
+        XCTAssertGreaterThan(r.framesPerSecond, 115)
+    }
+
+    func testAHiddenNumberIsStillWhateverTheTilt() {
+        var m = FigureMotion()
+        for i in 0..<60 { m.step(1.0 / 60, visible: false, tilt: i % 20 < 10 ? 1 : -1, reduceMotion: false) }
+        XCTAssertTrue(m.isStill)
+        m.step(1.0 / 60, visible: true, tilt: 0, reduceMotion: false)
+        XCTAssertFalse(m.isStill)
     }
 
     // MARK: The battery number

@@ -19,7 +19,7 @@ jobs:
   reference:
     name: Reference tests
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v6
         with:
@@ -28,6 +28,12 @@ jobs:
         run: ci/frozen.sh
       - name: Python reference tests
         run: python3 reference/test_protocol_ref.py
+      - name: Core tests
+        # The rules, the bike and its movement are plain Swift, so they need no Mac. The runner brings Swift with it.
+        run: |
+          command -v swift > /dev/null || { echo "::error::This runner has no Swift toolchain any more, so the Core tests cannot run here."; exit 1; }
+          swift --version
+          ci/linux_tests.sh
 
   ipa:
     name: Unsigned IPA
