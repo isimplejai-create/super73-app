@@ -44,11 +44,12 @@ jobs:
           xcodebuild -version
 
       - name: Install XcodeGen
-        run: brew install --quiet xcodegen
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
-
+        # Homebrew compiles it on an Intel Mac, which takes 8 minutes.
+        run: |
+          curl -fsSL -o xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  xcodegen.zip" | shasum -a 256 -c
+          unzip -q xcodegen.zip -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
       - name: Generate the Xcode project
         run: xcodegen generate
 
@@ -118,11 +119,12 @@ jobs:
           xcodebuild -version
 
       - name: Install XcodeGen
-        run: brew install --quiet xcodegen
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: "1"
-          HOMEBREW_NO_INSTALL_CLEANUP: "1"
-
+        # Homebrew compiles it on an Intel Mac, which takes 8 minutes.
+        run: |
+          curl -fsSL -o xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  xcodegen.zip" | shasum -a 256 -c
+          unzip -q xcodegen.zip -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
       - name: Generate the Xcode project
         run: xcodegen generate
 
@@ -149,8 +151,12 @@ jobs:
   screens:
     # Pictures of every screen, from the simulator. The Intel runner's simulator has a Metal device and an iPhone 16
     # Pro, and it is picked up at once; jobs for the arm64 runner were dropped after 15 minutes without a machine.
-    name: Screenshots
+    name: Screenshots (${{ matrix.phone }})
     needs: reference
+    strategy:
+      fail-fast: false
+      matrix:
+        phone: [large, small]
     runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
@@ -176,12 +182,12 @@ jobs:
             -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO
       - name: Take the screenshots
-        run: ci/screens.sh build/Build/Products/Debug-iphonesimulator/Super73.app shots
+        run: ci/screens.sh build/Build/Products/Debug-iphonesimulator/Super73.app shots ${{ matrix.phone }}
       - name: Upload the screenshots
         if: always()
         uses: actions/upload-artifact@v6
         with:
-          name: screens
+          name: screens-${{ matrix.phone }}
           path: shots
           if-no-files-found: warn
           retention-days: 14
@@ -204,7 +210,7 @@ jobs:
       - name: Fetch what this run made
         run: |
           mkdir out
-          gh run download "${{ github.run_id }}" --name screens --dir screens && (cd screens && zip -qr ../out/screens.zip .) || echo "no screenshots"
+          gh run download "${{ github.run_id }}" --pattern "screens-*" --merge-multiple --dir screens && (cd screens && zip -qr ../out/screens.zip .) || echo "no screenshots"
           gh run download "${{ github.run_id }}" --name Super73-unsigned-ipa --dir ipa && cp ipa/Super73-unsigned.ipa "out/RX-Ride-blade-${{ github.run_number }}.ipa" || echo "no app"
           ls -l out
       - name: Replace the draft

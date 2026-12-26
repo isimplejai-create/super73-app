@@ -1,10 +1,10 @@
 #!/bin/bash
 # Takes one screenshot per line of ci/demo_states.txt on a large and a small iPhone simulator.
-# Usage: ci/screens.sh <path to Super73.app> <output folder>
+# Usage: ci/screens.sh <path to Super73.app> <output folder> [large|small]
 # A line is: <file name> <seconds to wait after launch> <launch arguments...>
 # A demo says itself when its picture is finished, by writing a file. Then the seconds are the longest wait: how long
 # an app takes to start on these machines varies from 3 seconds to 30.
-app="$1"; out="$2"
+app="$1"; out="$2"; only="$3"
 mkdir -p "$out"
 here=$(cd "$(dirname "$0")" && pwd)
 sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
@@ -25,7 +25,9 @@ for name in want:
         break
 ' "$sdk" "$@"; }
 status=0
-for phone in "$(pick 'iPhone 16 Pro' 'iPhone 17 Pro' 'iPhone 17' 'iPhone 16')" "$(pick 'iPhone SE (3rd generation)' 'iPhone 16e' 'iPhone 17e' 'iPhone 13 mini')"; do
+[ "$only" = small ] || large=$(pick 'iPhone 16 Pro' 'iPhone 17 Pro' 'iPhone 17' 'iPhone 16')
+[ "$only" = large ] || small=$(pick 'iPhone SE (3rd generation)' 'iPhone 16e' 'iPhone 17e' 'iPhone 13 mini')
+for phone in "$large" "$small"; do
   [ -n "$phone" ] || continue
   name=${phone% *}; udid=${phone##* }
   echo "== $name"
