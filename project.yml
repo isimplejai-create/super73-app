@@ -30,6 +30,8 @@ targets:
         # Black from the first frame: the opening starts on black.
         UILaunchScreen:
           UIColorName: LaunchBlack
+        # The wheelie screen keeps the look it has in build 8, whichever Xcode builds the app.
+        UIDesignRequiresCompatibility: true
         # Lets the display link go above 60 Hz on ProMotion screens.
         CADisableMinimumFrameDurationOnPhone: true
         UIAppFonts:

@@ -5,7 +5,7 @@ name: Build unsigned IPA
 
 on:
   push:
-    branches: [main]
+    branches: [main, blade]
   workflow_dispatch:
 
 permissions:
@@ -22,6 +22,10 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v6
+        with:
+          fetch-depth: 0   # ci/frozen.sh compares with build 8's commit
+      - name: Build 8's Bluetooth and wheelie files are unchanged
+        run: ci/frozen.sh
       - name: Python reference tests
         run: python3 reference/test_protocol_ref.py
 
@@ -142,11 +146,46 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  screens:
+    # Pictures of every screen, from the simulator. The arm64 runner's simulator has a Metal device, the Intel one's
+    # may not. The app the owner installs is still the one the ipa job builds.
+    name: Screenshots
+    needs: reference
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v6
+      - name: Install XcodeGen
+        run: brew install --quiet xcodegen
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: "1"
+          HOMEBREW_NO_INSTALL_CLEANUP: "1"
+      - name: Generate the Xcode project
+        run: xcodegen generate
+      - name: Build for the simulator
+        run: |
+          ci/build_report.sh sim.log xcodebuild build \
+            -project Super73.xcodeproj -scheme Super73 -configuration Debug \
+            -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO
+      - name: Take the screenshots
+        run: ci/screens.sh build/Build/Products/Debug-iphonesimulator/Super73.app shots
+      - name: Upload the screenshots
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: screens
+          path: shots
+          if-no-files-found: warn
+          retention-days: 14
+
   release:
     # Puts the IPA on the repository's Releases page, where it downloads as a plain .ipa file. It waits for the Swift
     # tests, so a build that failed them is never offered for installing.
     name: Publish the IPA
     needs: [ipa, unit-tests]
+    # Only main makes releases: build 8 stays the newest one until the redesign is finished.
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
