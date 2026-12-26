@@ -36,8 +36,9 @@ for phone in "$(pick 'iPhone 16 Pro' 'iPhone 17 Pro' 'iPhone 17' 'iPhone 16')" "
   while read -r file wait args <&3; do   # on its own channel: simctl reads the usual one
     case "$file" in ''|'#'*) continue ;; esac
     ready="${TMPDIR:-/tmp}/ready-$file"; rm -f "$ready"
+    xcrun simctl terminate "$udid" local.super73.rx 2>/dev/null
     # shellcheck disable=SC2086
-    pid=$(xcrun simctl launch --terminate-running-process "$udid" local.super73.rx $args -ready "$ready" | awk '{print $NF}')
+    pid=$(xcrun simctl launch "$udid" local.super73.rx $args -ready "$ready" | awk '{print $NF}')
     [ -n "$pid" ] || { echo "$file did not launch"; status=1; continue; }
     case "$args" in
       *-demo*) for _ in $(seq "$((wait * 4))"); do [ -f "$ready" ] && break; sleep 0.25; done

@@ -1,5 +1,5 @@
 # file  seconds  launch arguments
-launch  10
+launch  20
 bike  60  -demo bike
 full  60  -demo full
 power  60  -demo power

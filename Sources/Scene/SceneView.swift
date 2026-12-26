@@ -128,6 +128,8 @@ final class SceneSurface: UIView {
     @objc private func leavesBackground() {
         inBackground = false
         setPace()
+        // A paused view gets its one picture again.
+        setNeedsLayout()
     }
 
     private func setPace() {

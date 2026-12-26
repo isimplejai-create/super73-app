@@ -54,7 +54,17 @@ struct DemoView: View {
         frames.count += 1
         guard frames.count == (paused ? 1 : 10), let file = UserDefaults.standard.string(forKey: "ready") else { return }
         DispatchQueue.main.async { paused = true }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { try? Data().write(to: URL(fileURLWithPath: file)) }
+        report(to: file)
+    }
+
+    /// Frames are drawn while the app is still opening, or while the home screen is in front of it. Not ready until
+    /// it has been the active app for a moment.
+    private func report(to file: String, wasActive: Bool = false) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
+            let isActive = UIApplication.shared.applicationState == .active
+            guard isActive && wasActive else { return report(to: file, wasActive: isActive) }
+            try? Data().write(to: URL(fileURLWithPath: file))
+        }
     }
 }
 #endif
