@@ -1,10 +1,10 @@
 # file  seconds  launch arguments
-launch  4
-bike  4  -demo bike
-full  4  -demo full
-power  4  -demo power
-battery  4  -demo battery
-controller  4  -demo controller
-apart  4  -demo apart
-opening04  3  -demo opening04
-opening08  3  -demo opening08
+launch  10
+bike  60  -demo bike
+full  60  -demo full
+power  60  -demo power
+battery  60  -demo battery
+controller  60  -demo controller
+apart  60  -demo apart
+opening04  60  -demo opening04
+opening08  60  -demo opening08

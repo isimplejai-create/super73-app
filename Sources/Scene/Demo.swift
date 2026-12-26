@@ -11,26 +11,35 @@ enum Demo: String {
     static let asked = UserDefaults.standard.string(forKey: "demo").flatMap(Demo.init)
 }
 
+/// Shows a state, stops, and then writes the file that `-ready` names, so that ci/screens.sh knows when to look.
 struct DemoView: View {
     private let demo: Demo
     private let engine = SceneEngine()
+    private let frames = Frames()
+    @State private var paused: Bool
+
+    private final class Frames { var count = 0 }
 
     init(_ demo: Demo) {
         self.demo = demo
+        let isOpening = demo == .opening04 || demo == .opening08
+        _paused = State(initialValue: isOpening)
         switch demo {
         case .bike, .full: break
         case .power: engine.go(.power)
         case .battery: engine.go(.battery)
         case .controller: engine.go(.controller)
         case .apart: engine.setApart(true)
-        case .opening04: play(0.4)
-        case .opening08: play(0.8)
+        case .opening04, .opening08: engine.open()
         }
+        // The build machine's simulator is too slow to wait for a flight to end.
+        let seconds = demo == .opening04 ? 0.4 : demo == .opening08 ? 0.8 : 4
+        for _ in 0..<Int((seconds * 100).rounded()) { engine.step(0.01, inputs) }
     }
 
     var body: some View {
-        SceneView(engine: engine, inputs: { inputs }, battery: { demo == .full ? 100 : 96 }, onEvent: { _ in },
-                  paused: demo == .opening04 || demo == .opening08)
+        SceneView(engine: engine, inputs: { count(); return inputs }, battery: { demo == .full ? 100 : 96 },
+                  onEvent: { _ in }, paused: paused)
             .ignoresSafeArea()
             .background(.black)
     }
@@ -40,10 +49,12 @@ struct DemoView: View {
         SceneInputs(watts: 1275, level: demo == .full ? 4 : 2, previewLevel: nil, tiltX: 0, tiltY: 0, reduceMotion: false)
     }
 
-    /// Plays the opening up to a moment and leaves it there.
-    private func play(_ seconds: Double) {
-        engine.open()
-        for _ in 0..<Int((seconds * 100).rounded()) { engine.step(0.01, inputs) }
+    /// Ten frames from the display link, or the one that a paused view draws.
+    private func count() {
+        frames.count += 1
+        guard frames.count == (paused ? 1 : 10), let file = UserDefaults.standard.string(forKey: "ready") else { return }
+        DispatchQueue.main.async { paused = true }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { try? Data().write(to: URL(fileURLWithPath: file)) }
     }
 }
 #endif

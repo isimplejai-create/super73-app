@@ -2,6 +2,8 @@
 # Takes one screenshot per line of ci/demo_states.txt on a large and a small iPhone simulator.
 # Usage: ci/screens.sh <path to Super73.app> <output folder>
 # A line is: <file name> <seconds to wait after launch> <launch arguments...>
+# A demo says itself when its picture is finished, by writing a file. Then the seconds are the longest wait: how long
+# an app takes to start on these machines varies from 3 seconds to 30.
 app="$1"; out="$2"
 mkdir -p "$out"
 here=$(cd "$(dirname "$0")" && pwd)
@@ -33,12 +35,19 @@ for phone in "$(pick 'iPhone 16 Pro' 'iPhone 17 Pro' 'iPhone 17' 'iPhone 16')" "
   for service in location bluetooth-peripheral; do xcrun simctl privacy "$udid" grant "$service" local.super73.rx 2>/dev/null; done
   while read -r file wait args <&3; do   # on its own channel: simctl reads the usual one
     case "$file" in ''|'#'*) continue ;; esac
-    xcrun simctl terminate "$udid" local.super73.rx 2>/dev/null
+    ready="${TMPDIR:-/tmp}/ready-$file"; rm -f "$ready"
     # shellcheck disable=SC2086
-    xcrun simctl launch "$udid" local.super73.rx $args > /dev/null || { echo "$file did not launch"; status=1; continue; }
-    sleep "$wait"
+    pid=$(xcrun simctl launch --terminate-running-process "$udid" local.super73.rx $args -ready "$ready" | awk '{print $NF}')
+    [ -n "$pid" ] || { echo "$file did not launch"; status=1; continue; }
+    case "$args" in
+      *-demo*) for _ in $(seq "$((wait * 4))"); do [ -f "$ready" ] && break; sleep 0.25; done
+               [ -f "$ready" ] || { echo "$file was not ready after $wait s"; status=1; } ;;
+      *) sleep "$wait" ;;
+    esac
     xcrun simctl io "$udid" screenshot --type=png "$out/$name-$file.png" > /dev/null 2>&1 || status=1
-    xcrun simctl spawn "$udid" launchctl list 2>/dev/null | grep -q local.super73.rx || { echo "$file: the app is no longer running"; status=1; }
+    # The simulator's apps are programs of this Mac.
+    kill -0 "$pid" 2>/dev/null || { echo "$file: the app is no longer running"; status=1; }
+    echo "$(date +%T) $file"
   done 3< "$here/demo_states.txt"
   xcrun simctl shutdown "$udid"
 done
