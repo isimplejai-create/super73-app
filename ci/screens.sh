@@ -31,7 +31,7 @@ for phone in "$(pick 'iPhone 16 Pro' 'iPhone 17 Pro' 'iPhone 17' 'iPhone 16')" "
   xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100
   xcrun simctl install "$udid" "$app" || status=1
   for service in location bluetooth-peripheral; do xcrun simctl privacy "$udid" grant "$service" local.super73.rx 2>/dev/null; done
-  while read -r file wait args; do
+  while read -r file wait args <&3; do   # on its own channel: simctl reads the usual one
     case "$file" in ''|'#'*) continue ;; esac
     xcrun simctl terminate "$udid" local.super73.rx 2>/dev/null
     # shellcheck disable=SC2086
@@ -39,7 +39,7 @@ for phone in "$(pick 'iPhone 16 Pro' 'iPhone 17 Pro' 'iPhone 17' 'iPhone 16')" "
     sleep "$wait"
     xcrun simctl io "$udid" screenshot --type=png "$out/$name-$file.png" > /dev/null 2>&1 || status=1
     xcrun simctl spawn "$udid" launchctl list 2>/dev/null | grep -q local.super73.rx || { echo "$file: the app is no longer running"; status=1; }
-  done < "$here/demo_states.txt"
+  done 3< "$here/demo_states.txt"
   xcrun simctl shutdown "$udid"
 done
 ls "$out"

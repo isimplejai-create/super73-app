@@ -6,9 +6,21 @@ struct Super73App: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView()
-                .environmentObject(model)
-                .preferredColorScheme(.dark)
+            #if targetEnvironment(simulator)
+            if let demo = Demo.asked {
+                DemoView(demo).preferredColorScheme(.dark)
+            } else {
+                root
+            }
+            #else
+            root
+            #endif
         }
+    }
+
+    private var root: some View {
+        RootView()
+            .environmentObject(model)
+            .preferredColorScheme(.dark)
     }
 }
