@@ -7,6 +7,8 @@ struct SceneMarks: View {
     @ObservedObject var pit: Cockpit
     let layout: BladeLayout
     let accent: Color
+    /// Nothing of it can be seen, so nothing moves.
+    let isCovered: Bool
     @State private var measured = Snap()
 
     /// How far the measurement lines have come, 0 to 1. Plain, because it changes with every frame.
@@ -16,7 +18,7 @@ struct SceneMarks: View {
     }
 
     var body: some View {
-        TimelineView(.animation(paused: !pit.isMoving)) { time in
+        TimelineView(.animation(paused: !pit.isMoving || isCovered)) { time in
             ZStack {
                 Canvas { canvas, _ in draw(&canvas, at: time.date) }
                     .allowsHitTesting(false)

@@ -216,7 +216,7 @@ jobs:
       - name: Fetch what this run made
         run: |
           mkdir out
-          gh run download "${{ github.run_id }}" --pattern "screens-*" --merge-multiple --dir screens && (cd screens && zip -qr ../out/screens.zip .) || echo "no screenshots"
+          gh run download "${{ github.run_id }}" --pattern "screens-*" --dir screens && zip -qrj out/screens.zip screens || echo "no screenshots"
           gh run download "${{ github.run_id }}" --name Super73-unsigned-ipa --dir ipa && cp ipa/Super73-unsigned.ipa "out/RX-Ride-blade-${{ github.run_number }}.ipa" || echo "no app"
           ls -l out
       - name: Replace the draft

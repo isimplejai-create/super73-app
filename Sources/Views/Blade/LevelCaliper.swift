@@ -12,7 +12,11 @@ struct LevelCaliper: View {
     let offReason: String?
     /// What the bike or the app answered to the last step.
     let notice: String?
+    /// The riding screen is over it: a slide that is under way ends, and sends nothing.
+    let isCovered: Bool
     let clock: () -> Double
+    /// The level the bike reports at this very moment, asked when the finger lifts.
+    let levelNow: () -> Int?
     let onStep: (_ up: Bool) -> Void
     /// Words that go right above the caliper while it is held.
     @Binding var hint: String?
@@ -24,9 +28,10 @@ struct LevelCaliper: View {
     @State private var isFull = false
     @State private var asked = 0
 
-    private var isOn: Bool { offReason == nil && level != nil }
+    private var isOn: Bool { isLit && !isCovered }
     private var shown: Int { rule.jaws.map { Int($0.rounded()) } ?? level ?? 0 }
-    private var accent: Color { isOn ? Blade.accent(shown) : Blade.line }
+    private var isLit: Bool { offReason == nil && level != nil }
+    private var accent: Color { isLit ? Blade.accent(shown) : Blade.line }
 
     /// Where a level is on the line.
     private func place(_ level: Double) -> Double { 34 + level * (layout.width - 68) / 4 }
@@ -45,7 +50,8 @@ struct LevelCaliper: View {
                     .id("jaws").task(id: asked) {
                         guard asked > 0 else { return }
                         try? await Task.sleep(for: .seconds(LevelWait.longest))
-                        wait.refused()
+                        // Cancelled means that a newer step is waiting now.
+                        if !Task.isCancelled { wait.refused() }
                     }
             }
             pad
@@ -57,6 +63,7 @@ struct LevelCaliper: View {
         }
         .onChange(of: notice) { _, new in if new != nil { wait.refused() } }
         .onChange(of: isOn) { _, on in if !on { rule.cancel(); letGoIfOver() } }
+        .onChange(of: isCovered) { _, covered in if covered { rule.cancel(); letGoIfOver() } }
         .onDisappear { rule.cancel(); letGoIfOver() }
     }
 
@@ -81,7 +88,7 @@ struct LevelCaliper: View {
             let isNow = i == shown && level != nil
             Text(assistLabel(i))
                 .font(Blade.font(isNow ? Blade.Size.levelNow : Blade.Size.level, isNow ? .semiBold : .regular))
-                .foregroundStyle(isNow ? (isOn ? accent : Blade.ink) : Blade.muted)
+                .foregroundStyle(isNow ? (isLit ? accent : Blade.ink) : Blade.muted)
                 .pinned(place(Double(i)), layout.levelY + 34, .center)
         }
         .allowsHitTesting(false)
@@ -162,6 +169,7 @@ struct LevelCaliper: View {
     }
 
     private func finish() {
+        let level = levelNow()
         let end = rule.end(level: level ?? -1)
         isHeld = false
         pit.hold(nil)

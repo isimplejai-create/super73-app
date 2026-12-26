@@ -47,7 +47,10 @@ struct BladeRoot: View {
         .animation(Blade.Motion.calm, value: isRiding)
         .animation(Blade.Motion.swap, value: pit.cover)
         .sheet(isPresented: $showsPicker) { DevicePickerView() }
-        .onChange(of: scenePhase) { _, phase in model.scenePhaseChanged(phase) }
+        .onChange(of: scenePhase) { _, phase in
+            pit.isAwake = phase == .active
+            model.scenePhaseChanged(phase)
+        }
         .onChange(of: pit.cover) { _, cover in model.isWheelieOpen = cover == .wheelie }
         .onChange(of: model.wheelieSnap.mode.isActive) { _, active in pit.feels = !active }
         .onChange(of: model.isRiding) { _, riding in
@@ -72,13 +75,14 @@ struct BladeRoot: View {
         let column = TextFit.needsColumn(scale: wordScale)
         return ZStack {
             SceneView(engine: pit.engine,
-                      inputs: { pit.inputs(watts: model.reading?.watts, level: level, reduceMotion: reduceMotion) },
+                      inputs: { pit.inputs(watts: model.reading?.watts, level: level, reduceMotion: reduceMotion,
+                                          isCovered: isRiding) },
                       battery: { model.liveBatteryPct },
                       onEvent: { pit.happened($0) },
                       // Only where nothing of it can be seen: a paused drawing keeps its last picture.
                       paused: isRiding || pit.cover != nil || isFrozen)
                 .accessibilityHidden(true)
-            SceneMarks(pit: pit, layout: layout, accent: accent)
+            SceneMarks(pit: pit, layout: layout, accent: accent, isCovered: isRiding || pit.cover != nil)
             if pit.isOpen {
                 Group {
                     if column { ColumnVeil(layout: layout) }
@@ -91,8 +95,8 @@ struct BladeRoot: View {
                         Blade.veil.padding(.top, layout.levelY - 38).allowsHitTesting(false)
                     }
                     LevelCaliper(pit: pit, layout: layout, level: model.currentAssist, offReason: levelOff,
-                                 notice: model.assistNotice, clock: model.clock,
-                                 onStep: { model.stepAssist(up: $0) }, hint: $hint)
+                                 notice: model.assistNotice, isCovered: isRiding || pit.cover != nil, clock: model.clock,
+                                 levelNow: { model.currentAssist }, onStep: { model.stepAssist(up: $0) }, hint: $hint)
                     if !column { LevelLine(hint: hint, notice: model.assistNotice, offReason: levelOff, layout: layout) }
                 }
                 .environment(\.wordScale, TextFit.scale(wordScale, atMost: column ? 2.4 : 1.12))

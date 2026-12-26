@@ -24,7 +24,10 @@ final class Cockpit: ObservableObject {
 
     /// Decorative ticks in the hand. Off while the assist runs.
     var feels = true
+    /// The app is in front. Behind another one, nothing here needs the motion sensor.
+    var isAwake = true { didSet { if !isAwake { tilt.stop() } } }
     private var jaws: Double?
+    private var lastMoved = 0.0
     private var tilt = Tilt()
 
     init() {
@@ -96,9 +99,13 @@ final class Cockpit: ObservableObject {
         if level != handLevel { handLevel = level }
     }
 
-    func inputs(watts: Double?, level: Int, reduceMotion: Bool) -> SceneInputs {
-        let lean = tilt.read(on: !reduceMotion)
-        let moving = !engine.isStill
+    /// `isCovered`: the drawing is about to stop. The display may ask once more after that, and must not wake the sensor.
+    func inputs(watts: Double?, level: Int, reduceMotion: Bool, isCovered: Bool) -> SceneInputs {
+        let lean = tilt.read(on: !reduceMotion && !isCovered && cover == nil && isAwake)
+        let now = RideClock.now
+        if !engine.isStill { lastMoved = now }
+        // A trembling hand would otherwise start and stop everything that follows the drawing.
+        let moving = now - lastMoved < 0.5
         if moving != isMoving {
             // This can be asked during a layout, when nothing may be published.
             DispatchQueue.main.async { [weak self] in self?.isMoving = moving }
