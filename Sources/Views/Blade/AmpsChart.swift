@@ -87,19 +87,23 @@ struct AmpsChart: View {
         }
 
         canvas.stroke(line(x0, y1, x1, y1), with: .color(Blade.line), lineWidth: 1)
-        write("60 s ago", &canvas, x0, y1 + 19, .bottomLeading)
-        write("now", &canvas, x1, y1 + 19, .bottomTrailing)
+        let foot = y1 + 4 + 15 * wordScale
+        write("60 s ago", &canvas, x0, foot, .bottomLeading)
+        write("now", &canvas, x1, foot, .bottomTrailing)
+        var limitWidth = 0.0
         if let limit = series.limit {
             let y = frame.y(limit, series)
             canvas.stroke(line(x0, y, x1, y), with: .color(Blade.measureEnd), style: StrokeStyle(lineWidth: 1, dash: [7, 4]))
-            write("50 A limit", &canvas, x0, y - 5, .bottomLeading, .medium, Blade.ink)
+            limitWidth = write("50 A limit", &canvas, x0, y - 5, .bottomLeading, .medium, Blade.ink)
         }
         if let peak = shape.peak {
             let x = frame.x(at: peak.t, now: now), y = frame.y(series.value(peak), series)
             canvas.stroke(line(x, y - 3, x, y - 13), with: .color(Blade.ink), lineWidth: 1.2)
-            let room = 44.0 * wordScale
-            write("Peak \(series.text(peak))", &canvas, x.clamped(x0 + (series.limit == nil ? room : 2.3 * room), x1 - room * 0.7),
-                  y - 16, .bottom, .semiBold, Blade.ink)
+            // Beside the limit's name, never over it, and inside the chart.
+            let half = width("Peak \(series.text(peak))", canvas, .semiBold) / 2
+            let low = x0 + half + (limitWidth > 0 ? limitWidth + 10 : 0)
+            write("Peak \(series.text(peak))", &canvas, x.clamped(min(low, x1 - half), x1 - half), max(y - 16, y0 - 4), .bottom,
+                  .semiBold, Blade.ink)
         }
         if let s = scrubbed {
             let x = frame.x(at: s.t, now: now)
@@ -110,12 +114,23 @@ struct AmpsChart: View {
         }
     }
 
-    /// `y` is the baseline.
-    private func write(_ text: String, _ canvas: inout GraphicsContext, _ x: Double, _ y: Double, _ anchor: UnitPoint,
-                       _ weight: Blade.Weight = .regular, _ color: Color = Blade.muted) {
+    private func resolved(_ text: String, _ canvas: GraphicsContext, _ weight: Blade.Weight,
+                          _ color: Color) -> (GraphicsContext.ResolvedText, CGSize) {
         let words = canvas.resolve(Text(text).font(Blade.font(16 * wordScale, weight)).foregroundStyle(color))
-        let size = words.measure(in: CGSize(width: 1000, height: 1000))
+        return (words, words.measure(in: CGSize(width: 1000, height: 1000)))
+    }
+
+    private func width(_ text: String, _ canvas: GraphicsContext, _ weight: Blade.Weight) -> Double {
+        resolved(text, canvas, weight, Blade.ink).1.width
+    }
+
+    /// `y` is the baseline. Gives back how wide the words are.
+    @discardableResult
+    private func write(_ text: String, _ canvas: inout GraphicsContext, _ x: Double, _ y: Double, _ anchor: UnitPoint,
+                       _ weight: Blade.Weight = .regular, _ color: Color = Blade.muted) -> Double {
+        let (words, size) = resolved(text, canvas, weight, color)
         canvas.draw(words, at: CGPoint(x: x, y: y + size.height - words.firstBaseline(in: size)), anchor: anchor)
+        return size.width
     }
 
     /// Flat at each reading, so the line never passes above or below what was read (dirs.js, `tr`).

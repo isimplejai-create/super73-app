@@ -97,6 +97,7 @@ struct LevelCaliper: View {
 
     // MARK: Touch
 
+    /// No large content viewer here: it takes the finger away after a moment, and +4 has to be held.
     private var pad: some View {
         TouchPad { touch in
             switch touch {
@@ -126,7 +127,6 @@ struct LevelCaliper: View {
                             ?? offReason ?? "No reading")
         .accessibilityHint("Slide one level at a time. +4 needs a press and hold.")
         .accessibilityAdjustableAction { direction in step(up: direction == .increment) }
-        .accessibilityShowsLargeContentViewer { Text("Level \(level.map(assistLabel) ?? "not read")") }
         // From above the jaws to the safe area: the strip below belongs to the system.
         .frame(height: 100)
         .padding(.top, layout.levelY - 50)

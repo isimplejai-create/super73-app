@@ -34,9 +34,12 @@ struct SceneMarks: View {
             canvas.stroke(line(0, y, layout.width, y), with: .color(Blade.white), lineWidth: 1.5)
         }
         measure(&canvas, at: date)
-        if let y = engine.cutLineY, y > -20 && y < layout.height {
+        // Not over the clock, and not through "Take apart".
+        if let y = engine.cutLineY, y - 15 >= layout.stageTop && y < layout.height {
+            let isBesideWords = abs(y - layout.stageTop - 24) < 14
+            let end = isBesideWords ? min(layout.rulerX, layout.width - Blade.margin - 96) : layout.rulerX
             let along = Gradient(colors: [accent, accent.opacity(0.35)])
-            canvas.stroke(line(30, y, layout.rulerX, y),
+            canvas.stroke(line(30, y, end, y),
                           with: .linearGradient(along, startPoint: CGPoint(x: 0, y: y), endPoint: CGPoint(x: layout.rulerX, y: y)),
                           lineWidth: 1.2)
             let grip = Path { p in
@@ -62,11 +65,12 @@ struct SceneMarks: View {
         let q = measured.shown * measured.shown * (3 - 2 * measured.shown)
         guard q > 0 else { return }
 
+        let grid = ScreenGrid(layout, asksForLink: false)
         let rear = layout.rulerY(0), front = layout.rulerY(1.168), x = layout.rulerX - 15, middle = (rear + front) / 2
         canvas.stroke(line(x, middle.mixed(rear, q), x, middle.mixed(front, q)), with: .color(Blade.measure), lineWidth: 1)
         // The seat line has its room only under a bike with space below it.
-        let y = layout.rulerY(-0.36) + 6, left = layout.rulerX - 0.8255 * layout.scale, right = layout.rulerX
-        let hasSeat = layout.isTall
+        let y = grid.seatLine ?? 0, left = layout.rulerX - 0.8255 * layout.scale, right = layout.rulerX
+        let hasSeat = grid.seatLine != nil
         if hasSeat {
             let c = (left + right) / 2
             canvas.stroke(line(c.mixed(left, q), y, c.mixed(right, q), y), with: .color(Blade.measure), lineWidth: 1)

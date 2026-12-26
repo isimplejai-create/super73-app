@@ -5,6 +5,7 @@ import UIKit
 struct BikePlace: View {
     @EnvironmentObject private var model: AppModel
     @Environment(\.openURL) private var openURL
+    @Environment(\.wordScale) private var scale
     @ObservedObject var pit: Cockpit
     let layout: BladeLayout
     let accent: Color
@@ -30,13 +31,15 @@ struct BikePlace: View {
             if asksForLink {
                 Words(advice).lineLimit(1).minimumScaleFactor(0.85).pinned(Blade.margin, g.advice, width: edge - Blade.margin)
                     .allowsHitTesting(false)
-                HStack(alignment: .firstTextBaseline, spacing: 20) { linkActions }.pinned(Blade.margin, g.actions)
+                HStack(alignment: .firstTextBaseline, spacing: 20) { linkActions }
+                    .padding(.horizontal, 8).background(Blade.veil).padding(.horizontal, -8)
+                    .pinned(Blade.margin, g.actions)
             }
             // With the bike apart, its parts need the room.
             if !pit.isApart {
                 speed(g)
                 Button { pit.show(.power) } label: {
-                    cellWords("Battery amps", amps, isMissing: model.reading == nil)
+                    cellWords("Battery amps", amps, isMissing: model.reading == nil, size: Blade.Size.caption)
                 }
                 .buttonStyle(EngravedStyle())
                 .accessibilityLabel("Battery amps")
@@ -51,7 +54,7 @@ struct BikePlace: View {
                 .pinned(g.columns[0], g.row)
                 .allowsHitTesting(false)
             Button(action: switchLights) { cellWords("Lights", lights, isMissing: model.control == nil) }
-                .buttonStyle(EngravedStyle())
+                .buttonStyle(EngravedStyle(dims: false))
                 .disabled(!canSwitchLights)
                 .accessibilityLabel("Lights").accessibilityValue(lights)
                 .pinned(g.columns[1], g.row)
@@ -72,7 +75,7 @@ struct BikePlace: View {
                 .accessibilityLabel("GPS speed").accessibilityValue("\(speedText(mps)) \(unit.label)")
                 .pinned(Blade.margin - 2, g.speed)
         } else if isLocationOff {
-            Button(action: openSettings) { Words(locationNote, Blade.Size.note, .medium, Blade.ink).multilineTextAlignment(.leading) }
+            Button(action: openSettings) { Words(locationNote, Blade.Size.note, .medium, Blade.ink).environment(\.wordsWrap, true) }
                 .buttonStyle(EngravedStyle())
                 .accessibilityHint("Opens iOS Settings")
                 .pinned(Blade.margin, g.speedCaption, width: layout.rulerX - 0.645 * layout.scale - 4 - Blade.margin)
@@ -93,10 +96,14 @@ struct BikePlace: View {
         Words(text, isMissing ? Blade.Size.row : Blade.Size.value, .medium, isMissing ? Blade.muted : Blade.ink)
     }
 
-    private func cellWords(_ label: String, _ text: String, isMissing: Bool) -> some View {
-        value(text, isMissing: isMissing)
-            .padding(.top, 24)
-            .overlay(alignment: .topLeading) { Words(label, 16).fixedSize() }
+    /// A value with its label above it. The baseline is the value's.
+    private func cellWords(_ label: String, _ text: String, isMissing: Bool, size: Double = 16) -> some View {
+        let up = ScreenGrid(layout, asksForLink: false).cellStep
+        return value(text, isMissing: isMissing)
+            .overlay(alignment: .leadingFirstTextBaseline) {
+                Words(label, size).fixedSize().alignmentGuide(.firstTextBaseline) { $0[.firstTextBaseline] + up }
+            }
+            .padding(.top, 14)
     }
 
     // MARK: - In one column
@@ -105,7 +112,7 @@ struct BikePlace: View {
         Column(layout: layout, end: end) {
             linkLine
             if asksForLink {
-                Words(advice).fixedSize(horizontal: false, vertical: true)
+                Words(advice)
                 linkActions
             }
             VStack(alignment: .leading, spacing: 2) {
@@ -122,13 +129,13 @@ struct BikePlace: View {
             }
             .accessibilityElement(children: .combine)
             if isLocationOff {
-                Button(action: openSettings) { Words(locationNote, Blade.Size.note, .medium, Blade.ink).multilineTextAlignment(.leading) }
+                Button(action: openSettings) { Words(locationNote, Blade.Size.note, .medium, Blade.ink) }
                     .buttonStyle(EngravedStyle())
             }
             Entry(label: "Battery", value: battery, note: "from the display, unverified")
             Entry(label: "Battery amps", value: amps)
             Button(action: switchLights) { Entry(label: "Lights", value: lights) }
-                .buttonStyle(EngravedStyle()).disabled(!canSwitchLights)
+                .buttonStyle(EngravedStyle(dims: false)).disabled(!canSwitchLights)
             Button(action: startOrEnd) {
                 VStack(alignment: .leading) {
                     Words(rideAction, Blade.Size.value, .medium, Blade.ink)
@@ -145,13 +152,12 @@ struct BikePlace: View {
     private var linkLine: some View {
         Button { if model.phase.isReady { pit.showsLink.toggle() } } label: {
             HStack(alignment: .firstTextBaseline, spacing: 7) {
-                Path { p in p.addLines([CGPoint(x: 0, y: 0), CGPoint(x: 8, y: 5), CGPoint(x: 0, y: 10)]) }
-                    .fill(accent)
-                    .frame(width: 8, height: 10)
+                Pointer().fill(accent)
+                    .frame(width: 8 * scale, height: 10 * scale)
                     .rotationEffect(.degrees(asksForLink ? 90 : 0))
-                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 1 }
+                    .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 2 * scale }
                 Words(model.phase.label, Blade.Size.action, .medium, Blade.ink)
-                if !column && !asksForLink, let aside { Words(aside) }
+                if !column, let aside { Words(aside).lineLimit(1).frame(maxWidth: 160, alignment: .leading) }
             }
         }
         .buttonStyle(EngravedStyle())
@@ -159,8 +165,9 @@ struct BikePlace: View {
         .accessibilityHint(model.phase.isReady ? "Shows what you can do with the connection" : "")
     }
 
-    /// Short words after "Connected".
+    /// Short words after the state of the connection: whose it is, or what to know first.
     private var aside: String? {
+        if asksForLink { return model.rememberedName }
         if model.blockedBuild != nil { return "Controls are off." }
         return model.hasRidden ? nil : "No drive? It starts locked."
     }
@@ -206,8 +213,10 @@ struct BikePlace: View {
 
     private func act(_ text: String, _ action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Words(text, Blade.Size.action, .medium, accent)
-                .padding(.horizontal, 4).background(Blade.veil).padding(.horizontal, -4)
+            Words(text, Blade.Size.action, .medium, Blade.ink)
+                .overlay(alignment: .leadingFirstTextBaseline) {
+                    Blade.line.frame(height: 1).alignmentGuide(.firstTextBaseline) { $0[.top] - 5 }
+                }
         }
         .buttonStyle(EngravedStyle())
     }
@@ -227,7 +236,7 @@ struct BikePlace: View {
     }
 
     private var locationNote: String {
-        "Location is off, so GPS speed, distance and range cannot be measured. Turn it on in iOS Settings."
+        "Location is off. No GPS speed, distance or range. Turn it on in iOS Settings."
     }
 
     private var amps: String { model.reading.map(PowerSeries.amps.full) ?? "no reading" }

@@ -92,7 +92,8 @@ struct BladeRoot: View {
                     place(layout, column: column)
                     if !column { apartButton.pinned(layout.width - Blade.margin, layout.stageTop + 30, .trailing) }
                     if pit.place != .bike {
-                        Blade.veil.padding(.top, layout.levelY - 38).allowsHitTesting(false)
+                        Blade.veil.frame(height: layout.height - layout.levelY + 38).padding(.top, layout.levelY - 38)
+                            .frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false)
                     }
                     LevelCaliper(pit: pit, layout: layout, level: model.currentAssist, offReason: levelOff,
                                  notice: model.assistNotice, isCovered: isRiding || pit.cover != nil, clock: model.clock,
@@ -188,16 +189,19 @@ struct LevelLine: View {
     /// The notice that was put away. A new one shows again.
     @State private var read: String?
 
+    private var line: Double { ScreenGrid(layout, asksForLink: false).levelLine }
+
     var body: some View {
         ZStack {
             if let hint {
-                Words(hint, Blade.Size.row, .medium, Blade.ink).pinned(layout.width / 2, layout.levelY - 41, .center)
+                Words(hint, Blade.Size.caption, .semiBold, Blade.ink)
+                    .padding(.horizontal, 8).background(.black).pinned(layout.width / 2, line, .center)
             } else if let notice, notice != read {
                 NoticeButton(text: notice) { read = notice }
-                    .frame(maxHeight: .infinity, alignment: .bottom)
-                    .padding(.bottom, layout.height - layout.levelY + 36)
+                    .frame(height: layout.levelY - 34, alignment: .bottom)
+                    .frame(maxHeight: .infinity, alignment: .top)
             } else if let offReason {
-                Words(offReason, Blade.Size.caption, .regular, Blade.muted).pinned(layout.width / 2, layout.levelY - 40, .center)
+                Words(offReason, Blade.Size.caption, .regular, Blade.muted).pinned(layout.width / 2, line, .center)
             }
         }
         .onChange(of: notice) { _, new in if new == nil { read = nil } }
@@ -213,7 +217,7 @@ private struct NoticeButton: View {
             VStack(alignment: .leading, spacing: 6) {
                 Blade.line.frame(height: 1)
                 HStack(alignment: .firstTextBaseline, spacing: 16) {
-                    Words(text, Blade.Size.caption, .medium, Blade.ink).multilineTextAlignment(.leading)
+                    Words(text, Blade.Size.caption, .medium, Blade.ink).environment(\.wordsWrap, true)
                     Spacer(minLength: 0)
                     Words("OK", Blade.Size.action, .medium, Blade.ink)
                 }
@@ -237,7 +241,7 @@ struct ColumnEnd: View {
         if let text = hint ?? notice ?? offReason {
             VStack(alignment: .leading, spacing: 4) {
                 Blade.line.frame(height: 1)
-                Words(text, Blade.Size.caption, .medium, Blade.ink).fixedSize(horizontal: false, vertical: true)
+                Words(text, Blade.Size.caption, .medium, Blade.ink)
             }
         }
     }
@@ -254,17 +258,19 @@ struct Column<Content: View>: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 8) {
             ScrollView {
-                VStack(alignment: .leading, spacing: 14) { content }
+                VStack(alignment: .leading, spacing: 16) { content }
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(.vertical, 12)
             }
             .scrollIndicators(.visible)
             end
         }
+        .environment(\.wordsWrap, true)
         .padding(.leading, Blade.margin)
         .padding(.trailing, layout.width - layout.rulerX + 10)
         .padding(.top, layout.stageTop)
-        .padding(.bottom, layout.height - layout.levelY + 42)
+        .frame(height: layout.levelY - 42)
+        .frame(maxHeight: .infinity, alignment: .top)
     }
 }
 
@@ -274,7 +280,24 @@ struct ColumnVeil: View {
     var body: some View {
         Blade.veil
             .padding(.trailing, layout.width - layout.rulerX)
-            .padding(.bottom, layout.height - layout.levelY + 38)
+            .frame(height: layout.levelY - 38)
+            .frame(maxHeight: .infinity, alignment: .top)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Lets the drawing of a part sink into the dark under the numbers, left of the ruler.
+struct Settle: View {
+    let layout: BladeLayout
+    let from: Double
+
+    var body: some View {
+        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.7), location: 0.16)],
+                       startPoint: .top, endPoint: .bottom)
+            .frame(width: layout.rulerX - 12, height: layout.levelY - 38 - from)
+            .padding(.top, from)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
             .allowsHitTesting(false)
             .accessibilityHidden(true)
     }

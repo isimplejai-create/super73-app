@@ -20,6 +20,7 @@ struct BatteryPlace: View {
     private func placed(_ g: ScreenGrid) -> some View {
         let width = layout.rulerX - Blade.gutter - Blade.margin
         return ZStack {
+            Settle(layout: layout, from: g.batteryCaption - 34)
             Words(caption, Blade.Size.row).pinned(Blade.margin, g.batteryCaption)
             big(g.batterySize).pinned(Blade.margin - 2, g.battery)
             Words("from the display, unverified", Blade.Size.note).pinned(Blade.margin, g.batteryNote)
@@ -50,7 +51,7 @@ struct BatteryPlace: View {
         Column(layout: layout, end: end) {
             Words(caption, Blade.Size.row)
             big(128)
-            Words("from the display, unverified", Blade.Size.note).fixedSize(horizontal: false, vertical: true)
+            Words("from the display, unverified", Blade.Size.note)
             ForEach(Array(entries.enumerated()), id: \.offset) { i, entry in
                 Entry(label: entry.0, value: entry.1, note: i == 3 ? Self.rangeNote : nil)
             }

@@ -84,6 +84,7 @@ extension Color {
 // MARK: - Words
 
 private struct WordScaleKey: EnvironmentKey { static let defaultValue = 1.0 }
+private struct WordsWrapKey: EnvironmentKey { static let defaultValue = false }
 
 extension EnvironmentValues {
     /// How much larger than designed words are, from the text size the person has set.
@@ -91,11 +92,18 @@ extension EnvironmentValues {
         get { self[WordScaleKey.self] }
         set { self[WordScaleKey.self] = newValue }
     }
+
+    /// Words take as many lines as they need: in the column of very large text, and in sentences.
+    var wordsWrap: Bool {
+        get { self[WordsWrapKey.self] }
+        set { self[WordsWrapKey.self] = newValue }
+    }
 }
 
 /// A piece of text in the one font, as large as the person wants it.
 struct Words: View {
     @Environment(\.wordScale) private var scale
+    @Environment(\.wordsWrap) private var wraps
     let text: String
     var size = Blade.Size.caption
     var weight = Blade.Weight.regular
@@ -109,7 +117,63 @@ struct Words: View {
     }
 
     var body: some View {
-        Text(text).font(Blade.font(size * scale, weight)).foregroundStyle(color)
+        if wraps {
+            LineFlow(size: size * scale) {
+                ForEach(Array(text.split(separator: " ").enumerated()), id: \.offset) { Text(String($0.element)) }
+            }
+            .font(Blade.font(size * scale, weight)).foregroundStyle(color)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(text)
+        } else {
+            Text(text).font(Blade.font(size * scale, weight)).foregroundStyle(color)
+        }
+    }
+}
+
+/// Sets words in lines as close as this font looks right. Its own line height is 1.57 of its size, which pulls a sentence
+/// apart, and SwiftUI can only add to it.
+struct LineFlow: Layout {
+    let size: Double
+
+    private var line: Double { size * 1.22 }
+    private var space: Double { size * 0.16 }
+    /// The first baseline, from the top.
+    private var rise: Double { size * 0.92 }
+
+    private func broken(at width: Double, _ words: Subviews) -> [[(index: Int, x: Double, width: Double)]] {
+        var rows: [[(index: Int, x: Double, width: Double)]] = [[]]
+        var x = 0.0
+        for (i, word) in words.enumerated() {
+            let wide = Double(word.sizeThatFits(.unspecified).width)
+            if x > 0 && x + wide > width {
+                rows.append([])
+                x = 0
+            }
+            rows[rows.count - 1].append((index: i, x: x, width: wide))
+            x += wide + space
+        }
+        return rows
+    }
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        let rows = broken(at: proposal.width.map { Double($0) } ?? .infinity, subviews)
+        let width = rows.map { $0.last.map { $0.x + $0.width } ?? 0 }.max() ?? 0
+        return CGSize(width: width, height: line * Double(rows.count))
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (i, row) in broken(at: Double(bounds.width) + 0.5, subviews).enumerated() {
+            for word in row {
+                let up = Double(subviews[word.index].dimensions(in: .unspecified)[.firstTextBaseline])
+                let at = CGPoint(x: Double(bounds.minX) + word.x, y: Double(bounds.minY) + rise + line * Double(i) - up)
+                subviews[word.index].place(at: at, proposal: .unspecified)
+            }
+        }
+    }
+
+    func explicitAlignment(of guide: VerticalAlignment, in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews,
+                           cache: inout ()) -> CGFloat? {
+        guide == .firstTextBaseline ? CGFloat(Double(bounds.minY) + rise) : nil
     }
 }
 
@@ -140,11 +204,15 @@ extension View {
 /// Milled into the panel: words that act, with room for a finger, and no box.
 struct EngravedStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
+    /// Where the words stand in a touch area that is wider than they are.
+    var alignment = Alignment.leading
+    /// False for a control that also tells a state: that stays readable when it cannot be used.
+    var dims = true
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .opacity(!isEnabled ? 0.45 : configuration.isPressed ? 0.55 : 1)
-            .frame(minWidth: Blade.touch, minHeight: Blade.touch)
+            .opacity(!isEnabled && dims ? 0.45 : configuration.isPressed ? 0.55 : 1)
+            .frame(minWidth: Blade.touch, minHeight: Blade.touch, alignment: alignment)
             .contentShape(Rectangle())
     }
 }
@@ -178,4 +246,14 @@ struct Entry: View {
 
     private var name: some View { Words(label, Blade.Size.row) }
     private var number: some View { Words(value, Blade.Size.row, .medium, Blade.ink) }
+}
+
+/// Points at what it belongs to, like the marker on the ruler.
+struct Pointer: Shape {
+    func path(in r: CGRect) -> Path {
+        Path { p in
+            p.addLines([CGPoint(x: r.minX, y: r.minY), CGPoint(x: r.maxX, y: r.midY), CGPoint(x: r.minX, y: r.maxY)])
+            p.closeSubpath()
+        }
+    }
 }

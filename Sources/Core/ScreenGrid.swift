@@ -14,6 +14,10 @@ struct ScreenGrid {
     let amps: Double
     /// Three columns under the bike.
     let rowRule, rowCaption, row: Double
+    /// What the level control has to say.
+    let levelLine: Double
+    /// The measurement of the seat, where there is room for it.
+    let seatLine: Double?
     let columns: [Double]
 
     // Power.
@@ -40,11 +44,13 @@ struct ScreenGrid {
         display = speed + under
         displayNote = display + 16
 
-        amps = layout.rulerY(-0.318) - (isTall ? 1 : 7)
-        rowRule = level - (isTall ? 100 : 95)
-        rowCaption = level - (isTall ? 81 : 79)
-        row = level - (isTall ? 56 : 55)
-        columns = [Self.margin, layout.width * 0.385, layout.width * 0.585]
+        amps = layout.rulerY(-0.318) - (isTall ? 1 : 8)
+        rowRule = level - (isTall ? 106 : 96)
+        rowCaption = level - (isTall ? 87 : 80)
+        row = level - (isTall ? 62 : 59)
+        columns = [Self.margin, layout.width * 0.37, layout.width * 0.6]
+        levelLine = level - 38
+        seatLine = isTall ? layout.rulerY(-0.318) + 10 : nil
 
         let bottom = level - (isTall ? 176 : 155)
         chart = ChartFrame(x0: Self.margin, y0: bottom - (isTall ? 170 : 96), x1: layout.rulerX - 14, y1: bottom)
@@ -62,6 +68,9 @@ struct ScreenGrid {
         firstEntry = battery + (isTall ? 62 : 48)
         entryStep = isTall ? 32 : 26
     }
+
+    /// From the baseline of a value up to that of its label.
+    var cellStep: Double { row - rowCaption }
 
     func entry(_ i: Int) -> Double { firstEntry + entryStep * Double(i) }
     /// Under the last of the four.

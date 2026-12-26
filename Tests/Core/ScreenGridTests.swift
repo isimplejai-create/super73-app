@@ -22,12 +22,15 @@ final class ScreenGridTests: XCTestCase {
                 if asks { boxes += [box(g.advice, 17), box(g.actions, 20)] }
                 boxes += [box(g.speedCaption, 17), (g.speed - 0.688 * g.speedSize, g.speed)]
                 if !asks { boxes += [box(g.display, 17), box(g.displayNote, 15)] }
-                boxes += [box(g.amps - 23, 17), box(g.amps, 25), (g.rowRule, g.rowRule), box(g.rowCaption, 16), box(g.row, 25)]
+                boxes += [box(g.amps - g.cellStep, 17), box(g.amps, 25)]
+                if let seat = g.seatLine { boxes += [(seat, seat), box(seat + 17, 15)] }
+                // The level control's own words come last, and are there while everything above is.
+                boxes += [(g.rowRule, g.rowRule), box(g.rowCaption, 16), box(g.row, 25), box(g.levelLine, 17)]
                 for (a, b) in zip(boxes, boxes.dropFirst()) {
                     XCTAssertLessThanOrEqual(a.bottom, b.top + 1.5, "\(name), asks \(asks): \(a) \(b)")
                 }
                 XCTAssertGreaterThanOrEqual(boxes[0].top, layout.stageTop)
-                XCTAssertLessThanOrEqual(boxes.last!.bottom, layout.levelY - 40, name)
+                XCTAssertLessThanOrEqual(boxes.last!.bottom, layout.levelY - 31, "\(name): the jaws begin there")
             }
         }
     }
