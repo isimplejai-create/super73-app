@@ -54,5 +54,10 @@ for phone in "$large" "$small"; do
   done 3< "$here/demo_states.txt"
   xcrun simctl shutdown "$udid"
 done
+# Who crashed, if anybody did: our app, or a part of the simulator (then every picture after it is black).
+[ "$status" = 0 ] || find ~/Library/Logs/DiagnosticReports -name '*.ips' -mmin -60 2>/dev/null | while read -r report; do
+  echo "== crash report $(basename "$report")"
+  grep -m 4 -E '"(procName|type|signal|indicator|reason)" *:' "$report" | cut -c1-300
+done
 ls "$out"
 exit $status

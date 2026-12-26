@@ -189,19 +189,19 @@ struct LevelLine: View {
     /// The notice that was put away. A new one shows again.
     @State private var read: String?
 
-    private var line: Double { ScreenGrid(layout, asksForLink: false).levelLine }
+    private var grid: ScreenGrid { ScreenGrid(layout, asksForLink: false) }
 
     var body: some View {
         ZStack {
             if let hint {
                 Words(hint, Blade.Size.caption, .semiBold, Blade.ink)
-                    .padding(.horizontal, 8).background(.black).pinned(layout.width / 2, line, .center)
+                    .padding(.horizontal, 8).background(.black).pinned(layout.width / 2, grid.levelLine, .center)
             } else if let notice, notice != read {
-                NoticeButton(text: notice) { read = notice }
+                NoticeButton(text: notice, height: layout.levelY - 34 - grid.rowRule) { read = notice }
                     .frame(height: layout.levelY - 34, alignment: .bottom)
                     .frame(maxHeight: .infinity, alignment: .top)
             } else if let offReason {
-                Words(offReason, Blade.Size.caption, .regular, Blade.muted).pinned(layout.width / 2, line, .center)
+                Words(offReason, Blade.Size.caption, .regular, Blade.muted).pinned(layout.width / 2, grid.levelLine, .center)
             }
         }
         .onChange(of: notice) { _, new in if new == nil { read = nil } }
@@ -210,6 +210,8 @@ struct LevelLine: View {
 
 private struct NoticeButton: View {
     let text: String
+    /// At least up to the hairline of the row that it covers, so there are not two.
+    let height: Double
     let onRead: () -> Void
 
     var body: some View {
@@ -224,6 +226,7 @@ private struct NoticeButton: View {
                 // Lines set close: on a small phone three of them just fit under the amps.
                 .environment(\.wordsWrap, true)
             }
+            .frame(minHeight: height, alignment: .top)
             .padding(.horizontal, Blade.margin)
             .background(.black)
         }
