@@ -217,10 +217,12 @@ private struct NoticeButton: View {
             VStack(alignment: .leading, spacing: 4) {
                 Blade.line.frame(height: 1)
                 HStack(alignment: .firstTextBaseline, spacing: 16) {
-                    Words(text, Blade.Size.caption, .medium, Blade.ink).environment(\.wordsWrap, true)
+                    Words(text, Blade.Size.caption, .medium, Blade.ink)
                     Spacer(minLength: 0)
-                    Words("OK", Blade.Size.action, .medium, Blade.ink)
+                    Words("OK", Blade.Size.caption, .semiBold, Blade.ink)
                 }
+                // Lines set close: on a small phone three of them just fit under the amps.
+                .environment(\.wordsWrap, true)
             }
             .padding(.horizontal, Blade.margin)
             .background(.black)
