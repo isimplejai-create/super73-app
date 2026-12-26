@@ -20,22 +20,22 @@ struct WheelieView: View {
     }
 }
 
-/// Shown until the rider confirms the controller runs r341 or r345. The codes mean something else on other firmware.
+/// Shown until the rider confirms the controller runs r341, r345 or r346. The codes mean something else on other firmware.
 struct R341GateView: View {
     @EnvironmentObject var model: AppModel
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 16) {
-                Text("The wheelie assist needs controller firmware r341 or r345")
+                Text("The wheelie assist needs controller firmware r341, r345 or r346")
                     .font(.title2.weight(.bold))
-                Text("On other firmware the same codes give the wrong power. Continue only if r341 or r345 is on your controller.")
+                Text("On other firmware the same codes give the wrong power. Continue only if r341, r345 or r346 is on your controller.")
                 Text("The assist cuts +4 power as the front wheel comes up. It cannot push the front down. The rear brake is your backup: cover it on every lift.")
                 Text("First ride: limit 10°, max power 50 %, open space, gear on. Raise one setting at a time.")
                 Button {
                     model.settings.acknowledgedR341 = true
                 } label: {
-                    Text("r341 or r345 is on my controller").frame(maxWidth: .infinity, minHeight: 50)
+                    Text("r341, r345 or r346 is on my controller").frame(maxWidth: .infinity, minHeight: 50)
                 }
                 .buttonStyle(.borderedProminent)
                 .tint(Palette.warn)
@@ -254,13 +254,13 @@ struct WheelieMainView: View {
         case let .some(.other(n)):
             Card {
                 Text("Controller firmware").font(.headline)
-                Text("The assist needs controller firmware 341 or 345. The bike reports \(n).")
+                Text("The assist needs controller firmware 341, 345 or 346. The bike reports \(n).")
                     .font(.footnote).foregroundColor(Palette.danger)
             }
         case .some(.unknown), .none:
             Card {
                 Text("Controller firmware").font(.headline)
-                Text("The controller version has not been read. Continue only if you flashed r341 or r345 yourself. On any other firmware these settings give the wrong power.")
+                Text("The controller version has not been read. Continue only if you flashed r341, r345 or r346 yourself. On any other firmware these settings give the wrong power.")
                     .font(.footnote)
                 Toggle("Allow ARM for this connection", isOn: $model.allowUnreadableVersion)
                     .disabled(!model.phase.isReady || active)

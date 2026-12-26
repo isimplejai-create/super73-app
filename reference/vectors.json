@@ -7947,6 +7947,12 @@
   },
   {
    "bms": 161,
+   "controller": 346,
+   "hex": "fafa0000015a000000a1",
+   "kind": "versions"
+  },
+  {
+   "bms": 161,
    "controller": 340,
    "hex": "fafa00000154000000a1",
    "kind": "versions"
@@ -8011,14 +8017,19 @@
    "value": 345
   },
   {
+   "number": 346,
+   "status": "accepted",
+   "value": 346
+  },
+  {
    "number": 344,
    "status": "other",
    "value": 344
   },
   {
-   "number": 346,
+   "number": 347,
    "status": "other",
-   "value": 346
+   "value": 347
   },
   {
    "number": 833,

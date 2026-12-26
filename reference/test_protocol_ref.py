@@ -63,7 +63,8 @@ class Packets(unittest.TestCase):
     def test_versions(self):
         self.assertEqual(P.controller_version_status(341), ("accepted", 341))
         self.assertEqual(P.controller_version_status(345), ("accepted", 345))
-        for v in (339, 340, 342, 343, 344, 346):
+        self.assertEqual(P.controller_version_status(346), ("accepted", 346))
+        for v in (339, 340, 342, 343, 344, 347):
             self.assertEqual(P.controller_version_status(v), ("other", v))
         self.assertEqual(P.controller_version_status(833), ("unknown", 833))    # r342d after a recorded run
         for other in (339, 340, 342):
@@ -262,7 +263,7 @@ class SameAsPage(unittest.TestCase):
         cls.t = load("page_trace.json")
 
     def test_page_is_the_shipped_one(self):
-        self.assertEqual(self.t["pageSha256"], "bdba5a0af2373f65ca9425f887c5bcb229dcd28ddfb58bcf9c5ebe02d2351c1e")
+        self.assertEqual(self.t["pageSha256"], "a892ab108b51417789d7c95615bdc34687cf9eea5e6b8d7a3cfc7eec50833970")
 
     def test_frames(self):
         for f in self.t["frames"]:

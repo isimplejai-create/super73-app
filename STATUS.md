@@ -82,3 +82,8 @@ After changing `reference/protocol_ref.py` run `python3 reference/gen_vectors.py
 - 100 % in the app means the full +4 power of the build on the bike, so on r345 it is about 5 % more than on r341.
 - `reference/page_trace.json` comes from the page that ships with r345. `python3 reference/test_protocol_ref.py`: 36 tests pass.
 - r345 has not run on a bike.
+
+## 2026-12-25: accepts controller version 346 too
+- r346 is r345 with 10 % more motor current than r341 at +4 (r345: 5 %), a sharper +4 throttle and a steadier battery limit. The wheelie
+  codes, steps and timing are still r341's, so the app arms on 341, 345 or 346.
+- `reference/page_trace.json` comes from the page that ships with r346. r346 has not run on a bike.

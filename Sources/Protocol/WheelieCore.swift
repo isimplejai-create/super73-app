@@ -423,7 +423,7 @@ enum Arming {
     static func blockers(_ i: ArmingInputs) -> [String] {
         var out: [String] = []
         if !i.signedIn { out.append("Not connected and signed in to the bike.") }
-        if !i.versionOK { out.append("Controller firmware r341 or r345 is not confirmed.") }
+        if !i.versionOK { out.append("Controller firmware r341, r345 or r346 is not confirmed.") }
         if !i.calibrated { out.append("Calibrate first, with the phone in its mount.") }
         if !i.foreground { out.append("The app must be in front.") }
         if !i.screenAwake { out.append("The screen is not being kept on.") }

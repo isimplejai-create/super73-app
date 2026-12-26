@@ -78,13 +78,13 @@ struct SettingsView: View {
                 }
             }
             Button("First-ride settings (10°, 50 %)") { model.settings.wheelie = WheelieSettings() }
-            Toggle("r341 or r345 is flashed (shows the wheelie screen)", isOn: $model.settings.acknowledgedR341)
+            Toggle("r341, r345 or r346 is flashed (shows the wheelie screen)", isOn: $model.settings.acknowledgedR341)
             Toggle("Allow ARM when the firmware version cannot be read", isOn: $model.allowUnreadableVersion)
                 .disabled(!model.phase.isReady)
         } header: {
             Text("Wheelie assist")
         } footer: {
-            Text("The last switch can be turned on only while connected, and it goes off when the bike disconnects. Use it only if you flashed r341 or r345 yourself. A bike that reports any other version is always refused.")
+            Text("The last switch can be turned on only while connected, and it goes off when the bike disconnects. Use it only if you flashed r341, r345 or r346 yourself. A bike that reports any other version is always refused.")
         }
         .disabled(model.wheelieSnap.mode.isActive)
     }
