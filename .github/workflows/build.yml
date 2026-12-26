@@ -184,6 +184,32 @@ jobs:
           if-no-files-found: warn
           retention-days: 14
 
+  preview:
+    # The pictures and the app of the redesign branch, on a draft release: only people who can write to the repository
+    # see a draft. There is one, and every run replaces it.
+    name: Preview
+    needs: [ipa, screens]
+    if: always() && github.ref == 'refs/heads/blade'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Fetch what this run made
+        run: |
+          mkdir out
+          gh run download "${{ github.run_id }}" --name screens --dir screens && (cd screens && zip -qr ../out/screens.zip .) || echo "no screenshots"
+          gh run download "${{ github.run_id }}" --name Super73-unsigned-ipa --dir ipa && cp ipa/Super73-unsigned.ipa "out/RX-Ride-blade-${{ github.run_number }}.ipa" || echo "no app"
+          ls -l out
+      - name: Replace the draft
+        run: |
+          gh api "repos/$GH_REPO/releases?per_page=50" -q '.[]|select(.draft and .name=="Blade preview")|.id' | while read -r id; do gh api -X DELETE "repos/$GH_REPO/releases/$id"; done
+          gh release create blade-preview out/* --draft --target "${{ github.sha }}" --title "Blade preview" --notes "Run ${{ github.run_number }}, ${{ github.sha }}. Not finished, not for riding."
+
   release:
     # Puts the IPA on the repository's Releases page, where it downloads as a plain .ipa file. It waits for the Swift
     # tests, so a build that failed them is never offered for installing.
