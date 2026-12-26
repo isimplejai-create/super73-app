@@ -59,6 +59,11 @@ const corrected = source => {
     'for(let i=0;i<G;i++){const d=D().order[i]||0;eIn[i].t=clamp(E*(1+.16*5)-.16*d,0,1);');
   // With every part off, the front wheel reached over the ruler, so the camera stands further back.
   change('span:W/this.k*1.2', 'span:W/this.k*1.4');
+  // With the bike apart, a place aimed the camera where its part had been. It now follows the part, and is aimed again
+  // when the bike comes apart in any place, not only in Bike.
+  change('return{z:0,roll:-z,fov:.34,...v}},', 'const o=S.e&&{battery:P.shell,controller:P.lid,power:P.hub,rides:P.front,' +
+    'wheelie:P.bars}[p];const a=o?this.out[o]:[0,0,0];return{roll:-z,fov:.34,...v,x:v.x+a[0],y:v.y+a[1],z:a[2]}},');
+  change("if(S.place==='bike')placeCam(D().view('bike'))", 'placeCam(D().view(S.place))');
   // Opening: enter('bike') sent the cut to its place right after start() had put it away, so the scan drew a bike that was
   // already open. The cut now waits for scan(), which lets it in at 92 %. A skip shows the finished picture at once.
   change('enter(p){this.bx.t={bike:.76,battery', 'enter(p){if(!S.scan)this.bx.t={bike:.76,battery');
@@ -112,7 +117,7 @@ const run = (name, script, { width = 402, height = 694, fps = 60, frames = 180, 
   const m = page(width, height), taken = [], used = [];
   const views = Object.fromEntries(['bike', 'power', 'controller', 'battery', 'wheelie', 'rides'].map(p => [p, m.view(p)]));
   m.S.e = 1;
-  views.bikeApart = m.view('bike');
+  for (const p of Object.keys(views)) views[p + 'Apart'] = m.view(p);
   m.S.e = 0;
   for (let i = 1; i <= frames; i++) {
     for (const [, a] of script.filter(([at]) => at === i)) actions[a.do](m, a);
@@ -153,6 +158,7 @@ const runs = [
   ...['power', 'controller', 'battery', 'wheelie', 'rides'].map(place => run(place, [[1, { do: 'go', place }]])),
   run('apart', [[1, { do: 'apart', on: true }]], { lines: [12, 180] }),
   run('apart, then into power, then back', [[1, { do: 'apart', on: true }], [40, { do: 'go', place: 'power' }], [110, { do: 'go', place: 'bike' }]]),
+  run('apart while in the controller', [[1, { do: 'go', place: 'controller' }], [60, { do: 'apart', on: true }]], { shots: [60, 75, 180], lines: [] }),
   // At 60 a second one frame falls exactly on the 92 %, and rounding would decide which side it is on.
   run('opening', [[1, { do: 'open' }]], { fps: 50, shots: [1, 20, 40, 57, 58, 65, 66, 180], lines: [40] }),
   run('opening, skipped', [[1, { do: 'open' }], [25, { do: 'began', id: 1, x: 200, y: 300 }], [27, { do: 'ended', id: 1 }]],

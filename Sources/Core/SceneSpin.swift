@@ -46,13 +46,17 @@ struct SceneSpin {
         goingHome = true
     }
 
-    /// Reduce Motion: home without the way there.
-    mutating func jumpHome() {
+    /// Reduce Motion: at once where it was going, and nothing glides there. The wheel is a finger's own doing and turns on.
+    mutating func settle(held: Bool) {
         if goingHome { (turn, lean, goingHome) = (0, 0, false) }
+        guard !held else { return }
+        stopBike()
+        lean = lean.clamped(-0.9, 0.9)
     }
 
     mutating func reset() {
         (turn, lean, turnSpeed, leanSpeed, goingHome) = (0, 0, 0, 0, false)
+        stopWheel()
     }
 
     mutating func holdBike() {

@@ -65,7 +65,19 @@ struct BladeLayout: Equatable {
         }
     }
 
+    /// Where the camera stands for a place. With the bike apart it follows the place's part to where that has gone.
     func view(_ p: Place, apart: Bool) -> CameraTarget {
+        var view = wholeView(p, apart: apart)
+        if apart, let part = p.target?.part {
+            let away = SceneParts.out[part.rawValue]
+            view.x += away.x
+            view.y += away.y
+            view.z += away.z
+        }
+        return view
+    }
+
+    private func wholeView(_ p: Place, apart: Bool) -> CameraTarget {
         let middleX = rulerX / 2 - width / 2
         // `share` of the stage above its middle, which leaves room for the numbers below.
         func above(_ share: Double) -> Double {

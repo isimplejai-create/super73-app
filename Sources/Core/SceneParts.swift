@@ -80,7 +80,7 @@ struct SceneParts {
     /// A part's turn to leave, 0 to 5, by `Part`.
     private static let order: [Double] = [2, 1, 2, 4, 5, 0, 1, 2, 3, 0, 1, 1, 3, 4, 2, 0]
     /// How far each part goes.
-    private static let out: [V3] = Part.allCases.map { part in
+    static let out: [V3] = Part.allCases.map { part in
         switch part {
         case .frame: return V3(0, 0, 0)
         case .shell: return V3(0.05, 0.10, 0.26)
@@ -112,5 +112,32 @@ struct SceneParts {
         case .rides: bright = Part.front.rawValue...Part.front.rawValue
         }
         return bright.contains(part) ? 1 : 0.11
+    }
+}
+
+// MARK: - What each place is about (dirs.js, app.js)
+
+extension Place {
+    /// The part it shows, and the point of that part that a tap has to be near. The whole bike has none.
+    var target: (part: Part, point: V3)? {
+        switch self {
+        case .bike: return nil
+        case .battery: return (.shell, V3(0.67, 0.79, 0))
+        case .controller: return (.lid, V3(0.57, 0.525, 0))
+        case .power: return (.hub, BikeModel.rearAxle)
+        case .rides: return (.front, BikeModel.frontAxle)
+        case .wheelie: return (.bars, V3(0.85, 1.06, 0))
+        }
+    }
+
+    /// Where the cutting line waits. -1 is off the bike.
+    var cutStop: Double {
+        switch self {
+        case .bike: return 0.76
+        case .battery: return 1
+        case .controller: return 0.66
+        case .power: return 0.16
+        case .rides, .wheelie: return -1
+        }
     }
 }

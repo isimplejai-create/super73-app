@@ -367,6 +367,114 @@ final class SceneRuleTests: XCTestCase {
         XCTAssertEqual(engine.takeEvents(), [.apart(true)])
     }
 
+    /// The finger that was there first may have been moving, which must not go on while two fingers hold the bike.
+    func testAPinchHoldsTheBikeStill() {
+        for (moves, wait) in [(1, 0.0), (10, 0.0), (10, 0.5)] {
+            let engine = engine()
+            touch(engine, .began, 60, 750, id: 1)
+            for i in 1...moves {
+                touch(engine, .moved, 60 + Double(i) * 9, 750, id: 1)
+                engine.step(frame, inputs())
+            }
+            run(engine, wait)
+            touch(engine, .began, 250, 650, id: 2)
+            let held = engine.viewProjection
+            run(engine, 1)
+            XCTAssertEqual(engine.viewProjection, held, "\(moves) moves, \(wait) s")
+            XCTAssertEqual(touch(engine, .ended, 250, 650, id: 2) + touch(engine, .ended, 150, 750, id: 1), [])
+            run(engine, 1)
+            XCTAssertEqual(engine.viewProjection, held, "\(moves) moves, \(wait) s, let go")
+        }
+    }
+
+    func testAPinchHoldsTheWheelStill() {
+        let engine = engine()
+        let hub = engine.project(BikeModel.rearAxle)
+        touch(engine, .began, hub.x + 62, hub.y, id: 1)
+        for i in 1...10 {
+            engine.step(frame, inputs())
+            let a = Double(i) / 3
+            touch(engine, .moved, hub.x + cos(a) * 62, hub.y - sin(a) * 62, id: 1)
+        }
+        touch(engine, .began, 160, 200, id: 2)
+        engine.step(frame, inputs())
+        let held = engine.partMatrices[Part.rear.rawValue]
+        run(engine, 1)
+        XCTAssertEqual(engine.partMatrices[Part.rear.rawValue], held)
+        touch(engine, .ended, 160, 200, id: 2)
+        touch(engine, .ended, hub.x, hub.y, id: 1)
+        run(engine, 1)
+        XCTAssertEqual(engine.partMatrices[Part.rear.rawValue], held)
+    }
+
+    /// Between fully open and closed there is no far side to pass, only a way to go.
+    func testAPinchThatCatchesTheBikeHalfwayGoesTheWayOfTheFingers() {
+        for (wasApart, far, end) in [(false, 110.0, true), (false, 90, false), (true, 110, true), (true, 90, false)] {
+            let engine = engine()
+            engine.setApart(true)
+            if wasApart {
+                run(engine, 1.2)
+                engine.setApart(false)
+            }
+            run(engine, 0.1)
+            _ = engine.takeEvents()
+            let changed = engine.isApart != end
+            XCTAssertEqual(pinch(engine, 100, far), changed ? [.apart(end)] : [], "to \(far), was apart \(wasApart)")
+            XCTAssertEqual(engine.isApart, end)
+            run(engine, 1.5)
+            XCTAssertEqual(moved(engine, .hub).z, end ? 0.34 : 0, accuracy: 1e-3)
+        }
+    }
+
+    /// Opening fingers count even when the bike cannot come further apart.
+    func testAPinchThatCatchesTheBikeNearlyTogetherOrApartStillDecides() {
+        let engine = engine()
+        engine.setApart(true)
+        run(engine, 1.2)
+        engine.setApart(false)
+        engine.step(0.005, inputs())
+        _ = engine.takeEvents()
+        XCTAssertEqual(pinch(engine, 100, 120), [.apart(true)])
+    }
+
+    private static let vertices: [Part: [V3]] = {
+        var out: [Part: [V3]] = [:]
+        func add(_ part: Float, _ p: (Float, Float, Float)) {
+            guard let part = Part(rawValue: Int(part)) else { return }
+            out[part, default: []].append(V3(Double(p.0), Double(p.1), Double(p.2)))
+        }
+        for line in BikeModel.shared.lines {
+            add(line.part, line.a)
+            add(line.part, line.b)
+        }
+        for corner in BikeModel.shared.triangles { add(corner.part, corner.position) }
+        return out
+    }()
+
+    func testAPlaceShowsItsWholePartWhileTheBikeIsApart() {
+        let shown: [(Place, Part)] = [(.battery, .shell), (.controller, .lid), (.power, .hub), (.rides, .front), (.wheelie, .bars)]
+        for (width, height, top, bottom) in [(393.0, 852.0, 59.0, 34.0), (402, 874, 62, 34), (375, 667, 20, 0)] {
+            for (place, part) in shown {
+                // There first and then taken apart, or the other way round, is the same picture.
+                for placeFirst in [true, false] {
+                    let engine = SceneEngine()
+                    engine.layout = BladeLayout(width: width, height: height, top: top, bottom: bottom)
+                    if placeFirst { engine.go(place) }
+                    engine.setApart(true)
+                    if !placeFirst { engine.go(place) }
+                    run(engine, 3)
+                    let points = (Self.vertices[part] ?? []).map { engine.project(engine.partPoint($0, part)) }
+                    let what = "\(part) in \(place) on \(Int(width)) x \(Int(height)), placeFirst \(placeFirst)"
+                    XCTAssertGreaterThan(points.count, 100)
+                    XCTAssertGreaterThan(points.map(\.x).min() ?? -1, 0, what)
+                    XCTAssertLessThan(points.map(\.x).max() ?? 9999, engine.layout.rulerX, what)
+                    XCTAssertGreaterThan(points.map(\.y).min() ?? -1, top, what)
+                    XCTAssertLessThan(points.map(\.y).max() ?? 9999, height - bottom, what)
+                }
+            }
+        }
+    }
+
     // MARK: - Tapping parts
 
     private let parts: [(Place, V3, Part)] = [
@@ -480,6 +588,93 @@ final class SceneRuleTests: XCTestCase {
         touch(engine, .ended, 160, 750)
         run(engine, 0.5)
         XCTAssertEqual(engine.viewProjection, held)
+    }
+
+    /// A hand is never still. That must not keep the screen at full speed when no line visibly moves.
+    func testATremblingHandCountsAsStill() {
+        for degrees in [0.2, 0.5] {
+            for place in [Place.bike, .power] {
+                let engine = engine()
+                if place != .bike { engine.go(place) }
+                var t = 0.0, low = V3(9999, 9999, 0), high = V3(-9999, -9999, 0), still = 0
+                for i in 0..<480 {
+                    engine.step(frame, inputs(tilt: degrees / 22 * sin(2 * .pi * 4 * t)))
+                    t += frame
+                    guard i >= 240 else { continue }
+                    if engine.isStill { still += 1 }
+                    let q = engine.project(V3(0.6, 1.1, 0.35))
+                    low = V3(min(low.x, q.x), min(low.y, q.y), 0)
+                    high = V3(max(high.x, q.x), max(high.y, q.y), 0)
+                }
+                XCTAssertEqual(still, 240, "\(degrees) degrees in \(place)")
+                XCTAssertLessThan((high - low).length, 0.5, "and nothing is seen to move")
+            }
+        }
+    }
+
+    func testARealTiltIsNotStill() {
+        let engine = engine()
+        engine.step(frame, inputs(tilt: 2.0 / 22))
+        XCTAssertFalse(engine.isStill)
+        var moving = 0
+        for i in 0..<240 {
+            engine.step(frame, inputs(tilt: 5.0 / 22 * sin(2 * .pi * 0.5 * Double(i) * frame)))
+            if !engine.isStill { moving += 1 }
+        }
+        XCTAssertGreaterThan(moving, 200)
+    }
+
+    func testReleasingTouchesIsNoTapAndNoThrow() {
+        let thrown = engine()
+        touch(thrown, .began, 60, 750)
+        for i in 1...10 {
+            touch(thrown, .moved, 60 + Double(i) * 9, 750)
+            thrown.step(frame, inputs())
+        }
+        let held = thrown.viewProjection
+        thrown.releaseTouches()
+        run(thrown, 0.5)
+        XCTAssertEqual(thrown.viewProjection, held)
+        XCTAssertTrue(thrown.isStill)
+        XCTAssertEqual(touch(thrown, .ended, 150, 750), [], "the finger is forgotten")
+
+        let engine = engine()
+        let hub = engine.project(BikeModel.rearAxle)
+        touch(engine, .began, hub.x, hub.y)
+        engine.releaseTouches()
+        XCTAssertEqual(engine.place, .bike)
+        XCTAssertEqual(engine.takeEvents(), [])
+        XCTAssertEqual(tap(engine, hub.x, hub.y), [.went(.power)], "the next tap works")
+
+        let pinched = self.engine()
+        touch(pinched, .began, 110, 380, id: 1)
+        touch(pinched, .began, 210, 380, id: 2)
+        touch(pinched, .moved, 300, 380, id: 2)
+        pinched.step(frame, inputs())
+        pinched.releaseTouches()
+        run(pinched, 1.5)
+        XCTAssertFalse(pinched.isApart)
+        XCTAssertTrue(pinched.isStill)
+        XCTAssertEqual(moved(pinched, .hub).z, 0, accuracy: 1e-3)
+
+        let turning = self.engine()
+        flick(turning, 20)
+        turning.releaseTouches()
+        run(turning, 0.2)
+        XCTAssertFalse(turning.isStill, "a wheel nobody holds is none of its business")
+    }
+
+    func testTheOpeningStopsTheWheel() {
+        let engine = engine()
+        flick(engine, 20)
+        engine.open()
+        let wheel = engine.partMatrices[Part.rear.rawValue]
+        // The finger's own last move may still tick once.
+        engine.step(frame, inputs())
+        _ = engine.takeEvents()
+        run(engine, 0.5)
+        XCTAssertEqual(engine.partMatrices[Part.rear.rawValue], wheel)
+        XCTAssertEqual(engine.takeEvents(), [])
     }
 
     private func flick(_ engine: SceneEngine, _ speed: Double) {
@@ -633,7 +828,35 @@ final class SceneRuleTests: XCTestCase {
         XCTAssertEqual(engine.project(BikeModel.frontAxle).y, phone.rulerY(1.168), accuracy: 0.05, "tilt does not turn it")
     }
 
+    func testReduceMotionStopsAThrownBikeWhereItIsLetGo() {
+        let still = inputs(reduceMotion: true)
+        for dy in [0.0, 30.0] {
+            let engine = engine(reduceMotion: true)
+            let start = engine.viewProjection
+            touch(engine, .began, 60, 750)
+            for i in 1...10 {
+                touch(engine, .moved, 60 + Double(i) * 9 + Double(i) * dy, 750 + Double(i))
+                engine.step(frame, still)
+            }
+            XCTAssertNotEqual(engine.viewProjection, start, "dragging still works")
+            touch(engine, .ended, 60 + 90 + 10 * dy, 760)
+            engine.step(frame, still)
+            let released = engine.viewProjection
+            run(engine, 0.5, still)
+            XCTAssertEqual(engine.viewProjection, released, "\(dy)")
+            XCTAssertTrue(engine.isStill, "\(dy)")
+        }
+    }
+
     // MARK: - Lines
+
+    func testTheLineBufferStopsAtItsLimit() {
+        var lines = SceneLines(.shared)
+        for _ in 0..<30 { lines.rings((0, 0, 0), color: SIMD3(1, 1, 1), alpha: 1) }
+        XCTAssertEqual(lines.lines.count, 7000)
+        lines.light(watts: 100, flow: 0, color: SIMD3(1, 1, 1))
+        XCTAssertEqual(lines.lines.count, 7000)
+    }
 
     func testNoReadingMeansNoLightOnTheWire() {
         let engine = engine()
@@ -690,7 +913,8 @@ final class SceneRuleTests: XCTestCase {
         XCTAssertTrue(engine.isStill)
     }
 
-    /// The limit is for a release build; a debug build is several times slower.
+    /// The tight limit is for a release build. A debug build is some ten times slower and shares the machine with
+    /// others, so its limit only notices a disaster.
     func testAFrameIsCheap() {
         let engine = engine()
         engine.go(.power)
@@ -706,6 +930,8 @@ final class SceneRuleTests: XCTestCase {
         print(String(format: "SceneEngine.step took %.3f ms, worst %.3f ms, %d lines", total / 600 * 1000, worst * 1000, lines / 600))
         #if !DEBUG
         XCTAssertLessThan(total / 600, 0.0015)
+        #else
+        XCTAssertLessThan(total / 600, 0.010)
         #endif
     }
 }

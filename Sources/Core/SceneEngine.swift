@@ -1,29 +1,5 @@
 import Foundation
 
-/// What the scene needs to know from outside, once per frame.
-struct SceneInputs {
-    /// Watts the battery gives. Nil when there is no reading: then the wire is dark.
-    var watts: Double?
-    /// The level the bike reports.
-    var level: Int
-    /// Where the level control's jaws are while a finger holds them.
-    var previewLevel: Double?
-    /// Tilt of the phone away from how it is usually held, about -1.4 to 1.4; 1 is 22 degrees.
-    var tiltX, tiltY: Double
-    var reduceMotion: Bool
-}
-
-enum SceneEvent: Equatable {
-    case went(Place), apart(Bool)
-    /// One spoke mark of the turning rear wheel went by, 18 to a turn.
-    case spoke
-    /// The motor's rings clicked over because the level in hand changed.
-    case detent
-    /// The cutting line passed one of its 5 cm marks.
-    case cutMoved
-    case openingDone
-}
-
 /// The living bike: everything that moves, worked out from time, touches and readings.
 /// A port of the approved mockup (app.js and `Blade` in dirs.js, in reference/blade). It draws nothing:
 /// the renderer calls `step` once per frame and then reads the matrices and lines. Main thread only.
@@ -78,8 +54,8 @@ final class SceneEngine {
 
     /// How far apart the bike is told to be, 0 to 1. It runs to its end by itself, or follows a pinch.
     private var apartness = 0.0
-    /// `apartness` when two fingers took hold. Nil when none do.
-    private var pinchedFrom: Double?
+    /// `apartness` when two fingers took hold, and how much wider they are since (0 is the same). Nil when none do.
+    private var pinch: (from: Double, by: Double)?
     private var spin = SceneSpin()
     private var fingers = SceneFingers()
     private var tiltX = Spring(0, 60, 13), tiltY = Spring(0, 60, 13)
@@ -111,7 +87,7 @@ final class SceneEngine {
         place = .bike
         isApart = false
         apartness = 0
-        pinchedFrom = nil
+        pinch = nil
         fingers.ignore()
         spin.reset()
         parts.assemble()
@@ -131,7 +107,7 @@ final class SceneEngine {
     /// Shows the finished picture at once, cut included.
     func skipOpening() {
         guard openingT != nil else { return }
-        blade.set(Self.bladeStop(.bike))
+        blade.set(Place.bike.cutStop)
         finishOpening()
     }
 
@@ -145,7 +121,7 @@ final class SceneEngine {
         skipOpening()
         place = p == place ? .bike : p
         spin.goHome()
-        blade.t = Self.bladeStop(place)
+        blade.t = place.cutStop
         camera.aim(layout.view(place, apart: isApart))
         if calm { jump() }
         emit(.went(place))
@@ -155,7 +131,7 @@ final class SceneEngine {
         guard on != isApart else { return }
         skipOpening()
         isApart = on
-        if place == .bike { camera.aim(layout.view(.bike, apart: on)) }
+        camera.aim(layout.view(place, apart: on))
         if calm { jump() }
         emit(.apart(on))
     }
@@ -164,11 +140,11 @@ final class SceneEngine {
     private func jump() {
         camera.jump()
         blade.set(blade.t)
-        if pinchedFrom == nil { apartness = isApart ? 1 : 0 }
+        if pinch == nil { apartness = isApart ? 1 : 0 }
         parts.aim(apart: apartness, place: place)
         parts.jump()
         rings.jump()
-        spin.jumpHome()
+        spin.settle(held: fingers.holdsBike)
         refresh()
     }
 
@@ -179,7 +155,11 @@ final class SceneEngine {
         let dt = dt.isFinite ? dt.clamped(0.001, 0.05) : 0.001
         fingers.wait(dt)
         calm = inputs.reduceMotion
-        if calm { skipOpening() }
+        if calm {
+            skipOpening()
+            // Before `coast`, so that what was let go of does not glide for even one frame.
+            spin.settle(held: fingers.holdsBike)
+        }
 
         watts = inputs.watts.flatMap { $0.isFinite ? $0.clamped(0, 10_000) : nil }
         if rings.read(level: inputs.level, preview: inputs.previewLevel) { emit(.detent) }
@@ -200,7 +180,7 @@ final class SceneEngine {
         if let t = openingT { sweep(t + dt) }
 
         camera.step(dt)
-        if pinchedFrom == nil {
+        if pinch == nil {
             let pace = dt / Self.apartTime
             apartness += ((isApart ? 1 : 0) - apartness).clamped(-pace, pace)
         }
@@ -214,7 +194,7 @@ final class SceneEngine {
         openingT = t
         let q = t / 1.25, part = min(1, q)
         scanX = (-0.42).mixed(1.56, part * part * (3 - 2 * part))
-        if q >= 0.92 { blade.t = Self.bladeStop(.bike) }
+        if q >= 0.92 { blade.t = Place.bike.cutStop }
         if q >= 1.05 { finishOpening() }
     }
 
@@ -250,7 +230,7 @@ final class SceneEngine {
     /// Nothing moves except perhaps the light on the wire: the display link may slow down.
     var isStill: Bool {
         openingT == nil && fingers.isEmpty && spin.isStill && apartness == (isApart ? 1 : 0)
-            && tiltX.isAtRest(3e-3) && tiltY.isAtRest(3e-3) && blade.isAtRest(3e-4) && camera.isStill
+            && Self.isSteady(tiltX) && Self.isSteady(tiltY) && blade.isAtRest(3e-4) && camera.isStill
             && parts.isStill(apart: apartness, place: place)
             && (place != .power || rings.isStill)
     }
@@ -285,6 +265,15 @@ final class SceneEngine {
         return pending
     }
 
+    /// For a view that pauses or leaves the screen, and may never hear how its touches ended. No tap, no throw,
+    /// and a pinch decides nothing.
+    func releaseTouches() {
+        if fingers.holdsBike { spin.stopBike() }
+        if fingers.holdsWheel { spin.stopWheel() }
+        pinch = nil
+        fingers.forget()
+    }
+
     private func began(_ e: SceneTouch) {
         let start = fingers.began(e)
         if openingT != nil {
@@ -294,7 +283,11 @@ final class SceneEngine {
         }
         switch start {
         case .ignored: return
-        case .pinch: pinchedFrom = apartness
+        case .pinch:
+            // The first finger may have been turning something. Two fingers hold all of it.
+            spin.stopBike()
+            spin.stopWheel()
+            pinch = (from: apartness, by: 0)
         case .first: fingers.hold(grip(at: e))
         }
     }
@@ -323,7 +316,9 @@ final class SceneEngine {
         case .none:
             return
         case let .pinch(r):
-            apartness = ((pinchedFrom ?? apartness) + r * (r > 0 ? 0.9 : 1.7)).clamped(0, 1)
+            guard let from = pinch?.from else { return }
+            pinch = (from: from, by: r)
+            apartness = (from + r * (r > 0 ? 0.9 : 1.7)).clamped(0, 1)
         case let .blade(dy):
             blade.t = (blade.t - dy / camera.pointsPerMeter).clamped(-0.36, 1.5)
             blade.v = blade.v.mixed(blade.t, 0.6)
@@ -348,10 +343,16 @@ final class SceneEngine {
         case .none:
             return
         case let .pinch(cancelled):
-            // Two fingers that only rested on the bike decide nothing, even if they caught it halfway.
-            let pinched = abs(apartness - (pinchedFrom ?? apartness)) > 0.02
-            pinchedFrom = nil
-            if pinched && !cancelled { setApart(isApart ? apartness > 0.72 : apartness > 0.28) }
+            guard let (from, by) = pinch else { return }
+            pinch = nil
+            // Two fingers that only rested on the bike decide nothing.
+            guard !cancelled, abs(by) > 0.02 else { return }
+            if from == (isApart ? 1 : 0) {
+                setApart(isApart ? apartness > 0.72 : apartness > 0.28)
+            } else {
+                // Caught on its way, it goes the way of the fingers.
+                setApart(by > 0)
+            }
         case let .released(threw, at):
             if heldBike && !threw { spin.stopBike() }
             if heldWheel && !threw { spin.stopWheel() }
@@ -361,8 +362,9 @@ final class SceneEngine {
 
     private func tap(_ x: Double, _ y: Double) {
         var nearest: Place?, reach = 64.0
-        for (p, point, part) in Self.targets {
-            let q = project(partPoint(point, part))
+        for p in Place.allCases {
+            guard let target = p.target else { continue }
+            let q = project(partPoint(target.point, target.part))
             let d = hypot(q.x - x, q.y - y)
             if d < reach { (nearest, reach) = (p, d) }
         }
@@ -373,25 +375,9 @@ final class SceneEngine {
         }
     }
 
-    // MARK: - Blade's own numbers (dirs.js)
-
     /// Seconds from whole to all the way apart, before the springs of the parts have had their say.
     private static let apartTime = 0.35
 
-    /// Where a tap has to be near to fly somewhere.
-    private static let targets: [(Place, V3, Part)] = [
-        (.battery, V3(0.67, 0.79, 0), .shell), (.controller, V3(0.57, 0.525, 0), .lid),
-        (.power, BikeModel.rearAxle, .hub), (.rides, BikeModel.frontAxle, .front), (.wheelie, V3(0.85, 1.06, 0), .bars),
-    ]
-
-    /// Where the cutting line waits in each place. -1 is off the bike.
-    private static func bladeStop(_ p: Place) -> Double {
-        switch p {
-        case .bike: return 0.76
-        case .battery: return 1
-        case .controller: return 0.66
-        case .power: return 0.16
-        case .rides, .wheelie: return -1
-        }
-    }
+    /// A hand always trembles, by up to half a degree (0.023 here). The camera hardly follows that, so it counts as rest.
+    private static func isSteady(_ tilt: Spring) -> Bool { abs(tilt.v - tilt.t) < 0.03 && abs(tilt.s) < 0.1 }
 }

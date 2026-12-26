@@ -1,14 +1,5 @@
 import Foundation
 
-/// A finger on the drawing, in points from the top left.
-struct SceneTouch {
-    enum Phase { case began, moved, ended, cancelled }
-    var phase: Phase
-    /// The same number from `began` to `ended`, different for fingers that are down together.
-    var id: Int
-    var x, y: Double
-}
-
 /// Follows the fingers on the drawing and says what they did (app.js, `down`, `move`, `up`).
 /// It knows nothing of the bike: the engine tells it what the first finger took hold of.
 struct SceneFingers {
@@ -73,6 +64,11 @@ struct SceneFingers {
 
     /// Whatever is down now does nothing more until it lifts.
     mutating func ignore() { gesture = down.isEmpty ? .none : .ignored }
+
+    mutating func forget() {
+        down.removeAll(keepingCapacity: true)
+        gesture = .none
+    }
 
     mutating func began(_ e: SceneTouch) -> Start {
         down[e.id] = Finger(x: e.x, y: e.y, x0: e.x, y0: e.y)

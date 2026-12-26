@@ -119,7 +119,7 @@ final class SceneVectorTests: XCTestCase {
     func testMovesLikeTheMockupInEveryRun() throws {
         let scene = try Self.scene.get()
         XCTAssertEqual(scene.watts.count, 180)
-        XCTAssertEqual(scene.runs.count, 17)
+        XCTAssertEqual(scene.runs.count, 18)
         for run in scene.runs {
             lastTouch = [:]
             try play(run, scene.watts)
@@ -129,10 +129,11 @@ final class SceneVectorTests: XCTestCase {
     func testCameraPlacesAreTheMockupsOnBothStages() throws {
         for run in try Self.scene.get().runs {
             let layout = BladeLayout(width: run.width, height: run.height, top: 0, bottom: 0)
-            XCTAssertEqual(run.views.count, 7)
+            XCTAssertEqual(run.views.count, 12)
             for (name, v) in run.views {
-                let place = try XCTUnwrap(name == "bikeApart" ? .bike : Place(rawValue: name))
-                let got = layout.view(place, apart: name == "bikeApart")
+                let apart = name.hasSuffix("Apart")
+                let place = try XCTUnwrap(Place(rawValue: apart ? String(name.dropLast(5)) : name))
+                let got = layout.view(place, apart: apart)
                 let numbers = [got.x, got.y, got.z, got.yaw, got.pitch, got.span, got.roll, got.fov, got.sx, got.sy]
                 for (a, b) in zip(numbers, [v.x, v.y, v.z, v.yaw, v.pit, v.span, v.roll, v.fov, v.sx, v.sy]) {
                     XCTAssertEqual(a, b, accuracy: 1e-9, name)
