@@ -119,7 +119,7 @@ final class SceneVectorTests: XCTestCase {
     func testMovesLikeTheMockupInEveryRun() throws {
         let scene = try Self.scene.get()
         XCTAssertEqual(scene.watts.count, 180)
-        XCTAssertEqual(scene.runs.count, 15)
+        XCTAssertEqual(scene.runs.count, 17)
         for run in scene.runs {
             lastTouch = [:]
             try play(run, scene.watts)

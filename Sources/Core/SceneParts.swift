@@ -44,7 +44,8 @@ struct SceneParts {
     func isStill(apart: Double, place: Place) -> Bool {
         for i in off.indices {
             let gap = off[i].v - Self.reach(i, apart), change = dim[i] - Self.brightness(of: i, in: place)
-            if abs(gap) > 1e-3 || abs(off[i].s) > 1e-2 || abs(change) > 0.01 { return false }
+            // 0.003 of the longest way is 1 mm, a quarter of a point.
+            if abs(gap) > 3e-3 || abs(off[i].s) > 3e-2 || abs(change) > 0.01 { return false }
         }
         return true
     }
@@ -70,12 +71,13 @@ struct SceneParts {
 
     // MARK: - The mockup's numbers
 
+    /// Every part has its own share of the way: they leave in their order, and all are fully off at 1.
+    private static let delay = 0.16
     private static func reach(_ i: Int, _ apart: Double) -> Double {
-        (apart * 1.45 - order[i] * 0.45).clamped(0, 1)
+        (apart * (1 + delay * 5) - delay * order[i]).clamped(0, 1)
     }
 
-    /// How late each part starts to come off, by `Part`. As approved: from 3 on, a part hardly comes off even when
-    /// the bike is all the way apart (3 is a tenth of the way; the lid, the board and the swingarm stay put).
+    /// A part's turn to leave, 0 to 5, by `Part`.
     private static let order: [Double] = [2, 1, 2, 4, 5, 0, 1, 2, 3, 0, 1, 1, 3, 4, 2, 0]
     /// How far each part goes.
     private static let out: [V3] = Part.allCases.map { part in

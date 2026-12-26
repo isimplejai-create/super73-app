@@ -44,6 +44,27 @@ save('matrices.json', { a: [...a], b: [...b], product: [...mmul(a, b)], point: [
 const nothing = new Proxy(function () {}, {
   get: (_, key) => key === Symbol.toPrimitive ? () => 0 : nothing, set: () => true, apply: () => nothing,
 });
+// Two things in the approved page did not do what they were written to do. The app does, so the expected motion comes
+// from corrected formulas. They are changed here, on the way in, and reference/blade stays exactly what was approved.
+const corrected = source => {
+  const change = (from, to) => {
+    if (source.split(from).length !== 2) throw Error('reference/blade no longer has: ' + from);
+    source = source.replace(from, () => to);
+  };
+  // Take apart: the delay of a late part was longer than the way it had to go, so the controller's lid, its board and the
+  // swingarm never moved. Now one driver, S.E, runs from 0 to 1 in 0.35 s (or follows a pinch), and every part's share of
+  // it ends at exactly 1.
+  change('const E=S.ePinch??S.e;for(let i=0;i<G;i++){const d=D().order[i]||0;eIn[i].t=clamp(E*1.45-d*.45,0,1);',
+    'S.E=S.E??0;S.E=S.ePinch??S.E+clamp(S.e-S.E,-dt/.35,dt/.35);const E=S.E;' +
+    'for(let i=0;i<G;i++){const d=D().order[i]||0;eIn[i].t=clamp(E*(1+.16*5)-.16*d,0,1);');
+  // With every part off, the front wheel reached over the ruler, so the camera stands further back.
+  change('span:W/this.k*1.2', 'span:W/this.k*1.4');
+  // Opening: enter('bike') sent the cut to its place right after start() had put it away, so the scan drew a bike that was
+  // already open. The cut now waits for scan(), which lets it in at 92 %. A skip shows the finished picture at once.
+  change('enter(p){this.bx.t={bike:.76,battery', 'enter(p){if(!S.scan)this.bx.t={bike:.76,battery');
+  change('skip(){this.bx.t=.76;this.dims=1}', 'skip(){this.bx.set(.76);this.dims=1}');
+  return source;
+};
 const page = (width, height) => {
   const clock = { ms: 0 };
   const element = () => ({
@@ -53,8 +74,8 @@ const page = (width, height) => {
   const document = {
     hidden: false, documentElement: element(), querySelector: element, querySelectorAll: () => [], createElement: element,
   };
-  const source = ['data.js', 'engine.js', 'app.js', 'dirs.js']
-    .map(file => readFileSync(new URL(`blade/${file}`, import.meta.url), 'utf8')).join('\n');
+  const source = corrected(['data.js', 'engine.js', 'app.js', 'dirs.js']
+    .map(file => readFileSync(new URL(`blade/${file}`, import.meta.url), 'utf8')).join('\n'));
   const start = new Function('nothing', 'document', 'matchMedia', 'performance', 'requestAnimationFrame', 'devicePixelRatio', source + `
     gl = Object.create(GL.prototype);
     Object.assign(gl, { g: nothing, cv: {}, cap: 7000, dyn: new Float32Array(7000 * 16), nD: 0,
@@ -132,7 +153,11 @@ const runs = [
   ...['power', 'controller', 'battery', 'wheelie', 'rides'].map(place => run(place, [[1, { do: 'go', place }]])),
   run('apart', [[1, { do: 'apart', on: true }]], { lines: [12, 180] }),
   run('apart, then into power, then back', [[1, { do: 'apart', on: true }], [40, { do: 'go', place: 'power' }], [110, { do: 'go', place: 'bike' }]]),
-  run('opening', [[1, { do: 'open' }]], { shots: [1, 20, 40, 60, 78, 79, 180], lines: [40] }),
+  // At 60 a second one frame falls exactly on the 92 %, and rounding would decide which side it is on.
+  run('opening', [[1, { do: 'open' }]], { fps: 50, shots: [1, 20, 40, 57, 58, 65, 66, 180], lines: [40] }),
+  run('opening, skipped', [[1, { do: 'open' }], [25, { do: 'began', id: 1, x: 200, y: 300 }], [27, { do: 'ended', id: 1 }]],
+    { shots: [24, 25, 60], lines: [] }),
+  run('together again', [[1, { do: 'apart', on: true }], [90, { do: 'apart', on: false }]], { shots: [89, 92, 100, 110, 180], lines: [] }),
   run('tilt on a small phone at 120 Hz', [[1, { do: 'tiltX', value: .8 }], [1, { do: 'tiltY', value: -.6 }]],
     { width: 375, height: 601, fps: 120, lines: [] }),
   run('level turns the rings', [[1, { do: 'go', place: 'power' }], [50, { do: 'slide', value: 2.4 }], [60, { do: 'slide', value: 2.7 }], [75, { do: 'level', value: 3 }]], { shots: [55, 66, 90, 180], lines: [66, 90] }),

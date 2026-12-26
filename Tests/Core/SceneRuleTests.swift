@@ -136,6 +136,35 @@ final class SceneRuleTests: XCTestCase {
         XCTAssertEqual(tap(engine, hub.x, hub.y), [.went(.power)])
     }
 
+    func testTheCutWaitsUntilTheScanIsNearlyDone() {
+        let engine = engine()
+        engine.open()
+        var t = 0.0
+        while let now = engine.openingT, now < 1.25 * 0.92 - frame {
+            t = now
+            XCTAssertLessThan(engine.cut.x, -0.36, "at \(now) s the scan still draws a whole bike")
+            engine.step(frame, inputs())
+        }
+        XCTAssertGreaterThan(t, 1)
+        run(engine, 2 * frame)
+        XCTAssertNotNil(engine.openingT)
+        XCTAssertGreaterThan(engine.cut.x, -0.6, "it comes in before the scan has ended")
+        run(engine, 1.2)
+        XCTAssertEqual(engine.cut.x, 0.76, accuracy: 1e-3)
+    }
+
+    func testSkippingShowsTheFinishedPicture() {
+        let engine = engine()
+        engine.open()
+        run(engine, 0.3)
+        engine.skipOpening()
+        XCTAssertEqual(engine.cut.x, 0.76)
+        XCTAssertEqual(engine.scan.y, 99)
+        engine.step(frame, inputs())
+        XCTAssertEqual(engine.cut.x, 0.76)
+        XCTAssertTrue(engine.isStill)
+    }
+
     func testGoingSomewhereDuringTheOpeningEndsIt() {
         let engine = engine()
         engine.open()
@@ -161,6 +190,119 @@ final class SceneRuleTests: XCTestCase {
     }
 
     // MARK: - Taking apart
+
+    /// How far each part goes (dirs.js, `Blade.out`), and its turn to leave (`order`).
+    private let wayOut: [(Part, V3, Int)] = [
+        (.shell, V3(0.05, 0.10, 0.26), 1), (.cells, V3(0.05, 0.10, -0.02), 2), (.lid, V3(0, -0.06, 0.30), 4),
+        (.board, V3(0, -0.06, 0.06), 5), (.hub, V3(-0.02, 0, 0.34), 0), (.stator, V3(-0.02, 0, 0.12), 1),
+        (.planet, V3(-0.02, 0, 0.23), 2), (.rear, V3(-0.30, 0, -0.06), 3), (.front, V3(0.34, -0.02, 0), 0),
+        (.fork, V3(0.16, 0.02, 0), 1), (.bars, V3(0.18, 0.12, 0), 1), (.seat, V3(-0.08, 0.16, 0), 3),
+        (.swing, V3(-0.10, -0.02, -0.02), 4), (.crank, V3(0, -0.14, 0.16), 2), (.lamp, V3(0.30, 0.14, 0), 0),
+    ]
+
+    private func moved(_ engine: SceneEngine, _ part: Part) -> V3 { engine.partPoint(V3(0, 0, 0), part) }
+
+    func testEveryPartComesAllTheWayOffAndBack() {
+        let engine = engine()
+        for on in [true, false] {
+            engine.setApart(on)
+            XCTAssertFalse(engine.isStill)
+            run(engine, 1.2)
+            XCTAssertTrue(engine.isStill, "apart \(on), after 1.2 s")
+            for (part, way, _) in wayOut {
+                let left: V3 = moved(engine, part) - (on ? way : V3(0, 0, 0))
+                XCTAssertLessThan(left.length, 1e-3, "\(part), apart \(on), after 1.2 s")
+            }
+            run(engine, 2)
+            for (part, way, _) in wayOut {
+                let left: V3 = moved(engine, part) - (on ? way : V3(0, 0, 0))
+                XCTAssertLessThan(left.length, 1e-6, "\(part), apart \(on), at rest")
+            }
+            XCTAssertEqual(moved(engine, .frame), V3(0, 0, 0))
+        }
+    }
+
+    func testPartsLeaveInTheirOrder() {
+        let engine = engine()
+        engine.setApart(true)
+        run(engine, 0.1)
+        func share(_ order: Int) -> [Double] {
+            wayOut.filter { $0.2 == order }.map { moved(engine, $0.0).length / $0.1.length }
+        }
+        XCTAssertGreaterThan(share(0).min() ?? 0, 0.05)
+        XCTAssertGreaterThan(share(0).min() ?? 0, share(5).max() ?? 1)
+        XCTAssertEqual(share(5), [0], "the board is last")
+    }
+
+    func testLettingGoOfAPinchGoesOnFromWhereTheFingersWere() {
+        let engine = engine()
+        touch(engine, .began, 110, 380, id: 1)
+        touch(engine, .began, 210, 380, id: 2)
+        touch(engine, .moved, 243.4, 380, id: 2)
+        run(engine, 1.5)
+        let held = moved(engine, .hub).z
+        XCTAssertEqual(held, 0.34 * 0.3 * 1.8, accuracy: 2e-3, "0.30 of the way")
+        XCTAssertEqual(touch(engine, .ended, 243.4, 380, id: 2), [.apart(true)])
+        touch(engine, .ended, 110, 380, id: 1)
+        engine.step(frame, inputs())
+        XCTAssertEqual(moved(engine, .hub).z, held, accuracy: 5e-3)
+        XCTAssertEqual(moved(engine, .board), V3(0, 0, 0), "not its turn yet")
+        run(engine, 1.2)
+        XCTAssertEqual(moved(engine, .board).z, 0.06, accuracy: 1e-3)
+    }
+
+    func testTwoFingersCatchTheBikeWhileItComesApart() {
+        let engine = engine()
+        engine.setApart(true)
+        run(engine, 0.1)
+        _ = engine.takeEvents()
+        touch(engine, .began, 110, 380, id: 1)
+        touch(engine, .began, 210, 380, id: 2)
+        run(engine, 1)
+        XCTAssertLessThan(moved(engine, .hub).z, 0.25, "held where they caught it")
+        XCTAssertGreaterThan(moved(engine, .hub).z, 0.1)
+        XCTAssertEqual(touch(engine, .ended, 210, 380, id: 2), [], "they did not pinch, so it goes on")
+        touch(engine, .ended, 110, 380, id: 1)
+        run(engine, 1.2)
+        XCTAssertTrue(engine.isApart)
+        XCTAssertEqual(moved(engine, .hub).z, 0.34, accuracy: 1e-3)
+    }
+
+    /// Between the top line and the readings, and left of the ruler.
+    func testTheBikeInPiecesStaysOnTheScreen() {
+        var low: [Part: V3] = [:], high: [Part: V3] = [:]
+        for line in BikeModel.shared.lines {
+            guard let part = Part(rawValue: Int(line.part)) else { continue }
+            for p in [V3(Double(line.a.0), Double(line.a.1), Double(line.a.2)), V3(Double(line.b.0), Double(line.b.1), Double(line.b.2))] {
+                low[part] = low[part].map { V3(min($0.x, p.x), min($0.y, p.y), min($0.z, p.z)) } ?? p
+                high[part] = high[part].map { V3(max($0.x, p.x), max($0.y, p.y), max($0.z, p.z)) } ?? p
+            }
+        }
+        for (width, height, top, bottom) in [(393.0, 852.0, 59.0, 34.0), (402, 874, 62, 34), (375, 667, 20, 0)] {
+            let engine = SceneEngine()
+            engine.layout = BladeLayout(width: width, height: height, top: top, bottom: bottom)
+            engine.setApart(true)
+            run(engine, 3)
+            var points = Part.allCases.map { part -> (String, V3, Part) in
+                ("\(part)", ((low[part] ?? V3(0, 0, 0)) + (high[part] ?? V3(0, 0, 0))) * 0.5, part)
+            }
+            for (part, axle, radius) in [(Part.rear, BikeModel.rearAxle, 0.318), (.front, BikeModel.frontAxle, 0.308)] {
+                for i in 0..<36 {
+                    let a = Double(i) / 18 * .pi
+                    for z in [-0.06, 0.06] {
+                        points.append(("\(part) tyre", axle + V3(cos(a) * radius, sin(a) * radius, z), part))
+                    }
+                }
+            }
+            for (name, p, part) in points {
+                let q = engine.project(engine.partPoint(p, part)), what = "\(name) on \(Int(width)) x \(Int(height)): \(q)"
+                XCTAssertGreaterThan(q.x, 0, what)
+                XCTAssertLessThan(q.x, engine.layout.rulerX, what)
+                XCTAssertGreaterThan(q.y, top + 52, what)
+                XCTAssertLessThan(q.y, height - bottom - 124, what)
+            }
+        }
+    }
 
     func testPinchOutPastTheMarkTakesItApart() {
         let short = engine()

@@ -13,15 +13,6 @@ struct SceneInputs {
     var reduceMotion: Bool
 }
 
-/// A finger on the drawing, in points from the top left.
-struct SceneTouch {
-    enum Phase { case began, moved, ended, cancelled }
-    var phase: Phase
-    /// The same number from `began` to `ended`, different for fingers that are down together.
-    var id: Int
-    var x, y: Double
-}
-
 enum SceneEvent: Equatable {
     case went(Place), apart(Bool)
     /// One spoke mark of the turning rear wheel went by, 18 to a turn.
@@ -85,43 +76,24 @@ final class SceneEngine {
     private var calm = false
     private var pending: [SceneEvent] = []
 
-    /// How far apart two fingers hold the bike, 0 to 1.
-    private var pinched: Double?
-
-    /// What the finger turned, on top of the camera's own angles, and how fast it still turns.
-    private var turn = 0.0, lean = 0.0, turnSpeed = 0.0, leanSpeed = 0.0
-    /// The turn eases back to nothing after a trip to another place.
-    private var goingHome = false
+    /// How far apart the bike is told to be, 0 to 1. It runs to its end by itself, or follows a pinch.
+    private var apartness = 0.0
+    /// `apartness` when two fingers took hold. Nil when none do.
+    private var pinchedFrom: Double?
+    private var spin = SceneSpin()
+    private var fingers = SceneFingers()
     private var tiltX = Spring(0, 60, 13), tiltY = Spring(0, 60, 13)
-    private var wheel = 0.0, wheelSpeed = 0.0, spokesPassed = 0.0
+    /// Seen from the bike's right side, a turn on the screen is a turn the other way on the bike.
+    private var wheelDirection = -1.0
 
     private var scanX = -9.0
     /// The cutting line, metres from the rear axle.
     private var blade = Spring(0.76, 120, 20)
     private var bladeMark = 0.0
 
-    private var ringA = Spring(0, 90, 9), ringB = Spring(0, 130, 11), ringC = Spring(0, 70, 8)
+    private var rings = SceneRings()
     private var watts: Double?
     private var flow = 0.0
-    private var level: Int?
-    /// The level whose colour is shown: the one in hand, or the bike's.
-    private var shown = 0
-
-    private struct Finger {
-        var x, y: Double
-        let x0, y0: Double
-    }
-    private enum Gesture {
-        case none, ignored, orbit, blade
-        case wheel(x: Double, y: Double, angle: Double, direction: Double)
-        case pinch(Int, Int, distance: Double, from: Double)
-    }
-    private var fingers: [Int: Finger] = [:]
-    private var gesture = Gesture.none
-    private var furthest = 0.0
-    /// Seconds since the finger last moved, and how far it has moved in a frame that is not over yet.
-    private var quiet = 0.0
-    private var unmeasured = SIMD2<Double>(0, 0)
 
     init(model: BikeModel = .shared) {
         lines = SceneLines(model)
@@ -138,31 +110,33 @@ final class SceneEngine {
         if place != .bike { emit(.went(.bike)) }
         place = .bike
         isApart = false
-        pinched = nil
-        gesture = fingers.isEmpty ? .none : .ignored
-        (turn, lean, turnSpeed, leanSpeed) = (0, 0, 0, 0)
-        goingHome = false
+        apartness = 0
+        pinchedFrom = nil
+        fingers.ignore()
+        spin.reset()
         parts.assemble()
+        // Away from the bike: the scan draws it whole, and lets the cut in when it is nearly done.
         blade.set(-0.6)
-        blade.t = Self.bladeStop(.bike)
         camera.aim(layout.view(.bike, apart: false))
         camera.jump()
         openingT = 0
         scanX = -9
         if calm {
-            finishOpening()
+            skipOpening()
             jump()
         }
         refresh()
     }
 
+    /// Shows the finished picture at once, cut included.
     func skipOpening() {
-        if openingT != nil { finishOpening() }
+        guard openingT != nil else { return }
+        blade.set(Self.bladeStop(.bike))
+        finishOpening()
     }
 
     private func finishOpening() {
         openingT = nil
-        blade.t = Self.bladeStop(.bike)
         emit(.openingDone)
     }
 
@@ -170,10 +144,7 @@ final class SceneEngine {
     func go(_ p: Place) {
         skipOpening()
         place = p == place ? .bike : p
-        turn = Self.halfTurn(turn)
-        turnSpeed = 0
-        leanSpeed = 0
-        goingHome = true
+        spin.goHome()
         blade.t = Self.bladeStop(place)
         camera.aim(layout.view(place, apart: isApart))
         if calm { jump() }
@@ -193,12 +164,11 @@ final class SceneEngine {
     private func jump() {
         camera.jump()
         blade.set(blade.t)
+        if pinchedFrom == nil { apartness = isApart ? 1 : 0 }
         parts.aim(apart: apartness, place: place)
         parts.jump()
-        ringA.set(ringA.t)
-        ringB.set(ringB.t)
-        ringC.set(ringC.t)
-        if goingHome { (turn, lean, goingHome) = (0, 0, false) }
+        rings.jump()
+        spin.jumpHome()
         refresh()
     }
 
@@ -207,12 +177,13 @@ final class SceneEngine {
     /// `dt` is the only clock. A late frame, or the first after a pause, counts as 0.05 s at most.
     func step(_ dt: Double, _ inputs: SceneInputs) {
         let dt = dt.isFinite ? dt.clamped(0.001, 0.05) : 0.001
-        quiet += dt
+        fingers.wait(dt)
         calm = inputs.reduceMotion
         if calm { skipOpening() }
 
-        read(inputs)
-        coast(dt)
+        watts = inputs.watts.flatMap { $0.isFinite ? $0.clamped(0, 10_000) : nil }
+        if rings.read(level: inputs.level, preview: inputs.previewLevel) { emit(.detent) }
+        for _ in 0..<spin.coast(dt, bikeHeld: fingers.holdsBike, wheelHeld: fingers.holdsWheel) { emit(.spoke) }
         // Tilt is parallax, which is what Reduce Motion is there to stop.
         tiltX.t = calm || !inputs.tiltX.isFinite ? 0 : inputs.tiltX.clamped(-1.4, 1.4)
         tiltY.t = calm || !inputs.tiltY.isFinite ? 0 : inputs.tiltY.clamped(-1.4, 1.4)
@@ -223,89 +194,43 @@ final class SceneEngine {
             tiltX.step(dt)
             tiltY.step(dt)
         }
-        ringA.step(dt)
-        ringB.step(dt)
-        ringC.step(dt)
+        rings.step(dt)
         // A charger's current does not come from the motor, so it does not make the light run backwards.
         flow = (flow + dt * (0.12 + (watts ?? 0) / 2400 * 1.7)).truncatingRemainder(dividingBy: 1)
         if let t = openingT { sweep(t + dt) }
 
         camera.step(dt)
+        if pinchedFrom == nil {
+            let pace = dt / Self.apartTime
+            apartness += ((isApart ? 1 : 0) - apartness).clamped(-pace, pace)
+        }
         parts.aim(apart: apartness, place: place)
         parts.step(dt)
         blade.step(dt)
         if calm { jump() } else { refresh() }
     }
 
-    /// What was let go of keeps moving, and slows down.
-    private func coast(_ dt: Double) {
-        if case .orbit = gesture {} else {
-            turn += turnSpeed * dt
-            lean += leanSpeed * dt
-            let slower = exp(-dt * 2.6)
-            turnSpeed *= slower
-            leanSpeed *= slower
-            // Seen from right above or below, the bike leans back by itself.
-            if goingHome || abs(lean) > 0.9 { lean *= exp(-dt * (goingHome ? 6 : 1.5)) }
-            if goingHome { turn *= exp(-dt * 6) }
-            if goingHome && abs(turn) < 0.002 && abs(lean) < 0.002 { goingHome = false }
-        }
-        if case .wheel = gesture {} else {
-            wheelSpeed *= exp(-dt * 0.42)
-            if abs(wheelSpeed) < 0.05 { wheelSpeed = 0 }
-            wheel += wheelSpeed * dt
-        }
-        let passed = (wheel / (2 * .pi / 18)).rounded(.down)
-        for _ in 0..<Int(min(20, abs(passed - spokesPassed))) { emit(.spoke) }
-        spokesPassed = passed
-    }
-
-    private func read(_ inputs: SceneInputs) {
-        watts = inputs.watts.flatMap { $0.isFinite ? $0.clamped(0, 10_000) : nil }
-        let now = min(4, max(0, inputs.level))
-        // The first level is where the rings are, not a turn.
-        if let before = level, before != now {
-            ringA.t += 1.9
-            ringB.t -= 2.7
-            ringC.t += 1.256
-        }
-        level = now
-        guard let hand = inputs.previewLevel, hand.isFinite else {
-            shown = now
-            return
-        }
-        let held = Int(hand.clamped(0, 4).rounded())
-        if held != shown {
-            ringA.t += 0.35
-            ringB.t -= 0.5
-            emit(.detent)
-        }
-        shown = held
-    }
-
     private func sweep(_ t: Double) {
         openingT = t
         let q = t / 1.25, part = min(1, q)
         scanX = (-0.42).mixed(1.56, part * part * (3 - 2 * part))
+        if q >= 0.92 { blade.t = Self.bladeStop(.bike) }
         if q >= 1.05 { finishOpening() }
     }
 
     // MARK: - The picture
 
-    /// How far apart the bike should be now, 0 to 1.
-    private var apartness: Double { pinched ?? (isApart ? 1 : 0) }
-
     /// Everything the renderer reads, from where things are now.
     private func refresh() {
-        parts.place(wheel: wheel)
+        parts.place(wheel: spin.wheel)
         camera.look(width: layout.width, height: layout.height,
-                    turn: turn + tiltX.v * 0.16, lean: lean + tiltY.v * 0.12)
+                    turn: spin.turn + tiltX.v * 0.16, lean: spin.lean + tiltY.v * 0.12)
         lines.outline(eye: camera.eye, parts: parts.matrices)
-        let color = Self.levelColors[shown]
+        let color = Self.levelColors[rings.shown]
         if let watts = watts, openingT == nil, place != .rides {
             lines.light(watts: watts, flow: flow, color: color)
         }
-        if place == .power { lines.rings((ringA.v, ringB.v, ringC.v), color: color, alpha: 0.55) }
+        if place == .power { lines.rings(rings.angles, color: color, alpha: 0.55) }
     }
 
     /// Where a point of a part is now that the part may have come off. For labels that point at parts.
@@ -324,12 +249,10 @@ final class SceneEngine {
 
     /// Nothing moves except perhaps the light on the wire: the display link may slow down.
     var isStill: Bool {
-        openingT == nil && fingers.isEmpty && wheelSpeed == 0
-            && abs(turnSpeed) < 3e-3 && abs(leanSpeed) < 3e-3 && abs(lean) <= 0.9
-            && !(goingHome && (abs(turn) > 3e-3 || abs(lean) > 3e-3))
+        openingT == nil && fingers.isEmpty && spin.isStill && apartness == (isApart ? 1 : 0)
             && tiltX.isAtRest(3e-3) && tiltY.isAtRest(3e-3) && blade.isAtRest(3e-4) && camera.isStill
             && parts.isStill(apart: apartness, place: place)
-            && (place != .power || (ringA.isAtRest(3e-3) && ringB.isAtRest(3e-3) && ringC.isAtRest(3e-3)))
+            && (place != .power || rings.isStill)
     }
 
     // MARK: - Events
@@ -363,119 +286,77 @@ final class SceneEngine {
     }
 
     private func began(_ e: SceneTouch) {
-        fingers[e.id] = Finger(x: e.x, y: e.y, x0: e.x, y0: e.y)
+        let start = fingers.began(e)
         if openingT != nil {
             skipOpening()
-            gesture = .ignored
+            fingers.ignore()
             return
         }
-        if fingers.count == 2, let (other, b) = fingers.first(where: { $0.key != e.id }) {
-            gesture = .pinch(e.id, other, distance: max(1, hypot(e.x - b.x, e.y - b.y)), from: isApart ? 1 : 0)
-            return
+        switch start {
+        case .ignored: return
+        case .pinch: pinchedFrom = apartness
+        case .first: fingers.hold(grip(at: e))
         }
-        // A third finger changes nothing.
-        guard fingers.count == 1 else { return }
-        furthest = 0
-        quiet = 0
-        unmeasured = SIMD2(0, 0)
+    }
+
+    /// What is under the first finger: the cutting line, the rear wheel, or else the bike as a whole.
+    private func grip(at e: SceneTouch) -> SceneFingers.Grip {
         if let y = cutLineY, abs(e.y - y) < 24, e.x < layout.rulerX {
-            gesture = .blade
             bladeMark = (blade.t * 20).rounded(.down)
-            return
+            return .blade
         }
         let c = project(partPoint(BikeModel.rearAxle, .rear))
         let radius = BikeModel.rearAxle.y * camera.pointsPerMeter * camera.distance / c.w
         let d = hypot(e.x - c.x, e.y - c.y)
         // In Power the wheel is behind the numbers.
         if d < radius * 1.02 && d > radius * 0.22 && place != .power {
-            // From the left side a turn on the screen is a turn the other way on the bike.
-            gesture = .wheel(x: c.x, y: c.y, angle: atan2(e.y - c.y, e.x - c.x), direction: eye.z > 0 ? -1 : 1)
-            wheelSpeed = 0
-        } else {
-            gesture = .orbit
-            goingHome = false
-            turnSpeed = 0
-            leanSpeed = 0
+            wheelDirection = eye.z > 0 ? -1 : 1
+            spin.stopWheel()
+            return .wheel(x: c.x, y: c.y, angle: atan2(e.y - c.y, e.x - c.x))
         }
+        spin.holdBike()
+        return .orbit
     }
 
     private func moved(_ e: SceneTouch) {
-        guard var finger = fingers[e.id] else { return }
-        let dx = e.x - finger.x, dy = e.y - finger.y
-        finger.x = e.x
-        finger.y = e.y
-        fingers[e.id] = finger
-        switch gesture {
-        case .none, .ignored:
+        switch fingers.moved(e) {
+        case .none:
             return
-        case let .pinch(a, b, distance, from):
-            guard e.id == a || e.id == b, let p = fingers[a], let q = fingers[b] else { return }
-            let r = hypot(p.x - q.x, p.y - q.y) / distance - 1
-            pinched = (from + r * (r > 0 ? 0.9 : 1.7)).clamped(0, 1)
-            return
-        case .blade:
+        case let .pinch(r):
+            apartness = ((pinchedFrom ?? apartness) + r * (r > 0 ? 0.9 : 1.7)).clamped(0, 1)
+        case let .blade(dy):
             blade.t = (blade.t - dy / camera.pointsPerMeter).clamped(-0.36, 1.5)
             blade.v = blade.v.mixed(blade.t, 0.6)
             let mark = (blade.t * 20).rounded(.down)
             if mark != bladeMark { emit(.cutMoved) }
             bladeMark = mark
-        case let .wheel(x, y, before, direction):
-            let angle = atan2(e.y - y, e.x - x)
-            let d = Self.halfTurn(angle - before) * direction
-            gesture = .wheel(x: x, y: y, angle: angle, direction: direction)
-            wheel += d
-            if let v = speed(SIMD2(d, 0)) { wheelSpeed = wheelSpeed.mixed(v.x.clamped(-70, 70), 0.45) }
-        case .orbit:
+        case let .wheel(d, speed):
+            spin.turnWheel(d * wheelDirection, speed: speed.map { $0 * wheelDirection })
+        case let .orbit(d, speed):
             // The camera lies on its side, so right on the screen is not right for the camera.
             let c = cos(camera.rollAngle), s = sin(camera.rollAngle), perPoint = 0.0075
-            let d = SIMD2(-(dx * c + dy * s) * perPoint, (dy * c - dx * s) * perPoint)
-            turn += d.x
-            lean += d.y
-            if let v = speed(d) {
-                turnSpeed = turnSpeed.mixed(v.x, 0.35)
-                leanSpeed = leanSpeed.mixed(v.y, 0.35)
+            func turned(_ d: SIMD2<Double>) -> SIMD2<Double> {
+                SIMD2(-(d.x * c + d.y * s) * perPoint, (d.y * c - d.x * s) * perPoint)
             }
+            spin.turnBike(turned(d), speed: speed.map(turned))
         }
-        furthest = max(furthest, hypot(e.x - finger.x0, e.y - finger.y0))
-    }
-
-    /// Speed of a finger, from the frames since it last moved. Nil for a second move within one frame:
-    /// no time has passed, so that one is counted with the next.
-    private func speed(_ d: SIMD2<Double>) -> SIMD2<Double>? {
-        unmeasured += d
-        guard quiet > 0 else { return nil }
-        defer {
-            quiet = 0
-            unmeasured = SIMD2(0, 0)
-        }
-        return unmeasured / max(0.004, quiet)
     }
 
     private func lifted(_ e: SceneTouch) {
-        guard let finger = fingers.removeValue(forKey: e.id) else { return }
-        let cancelled = e.phase == .cancelled
-        switch gesture {
-        case .none, .ignored:
-            break
-        case let .pinch(a, b, _, from):
-            guard e.id == a || e.id == b else { return }
-            let reached = pinched ?? from
-            pinched = nil
-            gesture = .ignored
-            if !cancelled { setApart(from > 0.5 ? reached > 0.72 : reached > 0.28) }
-        case .orbit, .wheel, .blade:
-            // Another finger's lift does not end this one's drag.
-            guard fingers.isEmpty else { return }
-            let isTap = !cancelled && max(furthest, hypot(e.x - finger.x0, e.y - finger.y0)) < 9
-            // A finger that stopped before it lifted, or that the system took away, throws nothing.
-            if cancelled || quiet > Self.stopped {
-                if case .orbit = gesture { (turnSpeed, leanSpeed) = (0, 0) }
-                if case .wheel = gesture { wheelSpeed = 0 }
-            }
-            gesture = .none
-            if isTap { tap(finger.x, finger.y) }
+        let heldBike = fingers.holdsBike, heldWheel = fingers.holdsWheel
+        switch fingers.lifted(e) {
+        case .none:
+            return
+        case let .pinch(cancelled):
+            // Two fingers that only rested on the bike decide nothing, even if they caught it halfway.
+            let pinched = abs(apartness - (pinchedFrom ?? apartness)) > 0.02
+            pinchedFrom = nil
+            if pinched && !cancelled { setApart(isApart ? apartness > 0.72 : apartness > 0.28) }
+        case let .released(threw, at):
+            if heldBike && !threw { spin.stopBike() }
+            if heldWheel && !threw { spin.stopWheel() }
+            if let at = at { tap(at.x, at.y) }
         }
-        if fingers.isEmpty { gesture = .none }
     }
 
     private func tap(_ x: Double, _ y: Double) {
@@ -494,8 +375,8 @@ final class SceneEngine {
 
     // MARK: - Blade's own numbers (dirs.js)
 
-    /// Seconds without a move after which a finger counts as standing still.
-    private static let stopped = 0.1
+    /// Seconds from whole to all the way apart, before the springs of the parts have had their say.
+    private static let apartTime = 0.35
 
     /// Where a tap has to be near to fly somewhere.
     private static let targets: [(Place, V3, Part)] = [
@@ -512,11 +393,5 @@ final class SceneEngine {
         case .power: return 0.16
         case .rides, .wheelie: return -1
         }
-    }
-
-    /// The same angle between -half and +half a turn.
-    private static func halfTurn(_ a: Double) -> Double {
-        let r = a.truncatingRemainder(dividingBy: 2 * .pi)
-        return r > .pi ? r - 2 * .pi : r < -.pi ? r + 2 * .pi : r
     }
 }

@@ -78,8 +78,9 @@ struct BladeLayout: Equatable {
         switch p {
         case .bike:
             let sy = centerY - height / 2
+            // Wide enough for every part, all the way off, to stay left of the ruler. The mockup had 1.2.
             return apart
-                ? target(0.60, 0.5, yaw: 0.62, pitch: -0.46, span: width / scale * 1.2, sx: middleX + 26, sy: sy)
+                ? target(0.60, 0.5, yaw: 0.62, pitch: -0.46, span: width / scale * 1.4, sx: middleX + 26, sy: sy)
                 : target(Self.middle, 0.5, yaw: 0, pitch: 0, span: width / scale,
                          sx: rulerX - 0.5 * scale - width / 2, sy: sy)
         case .battery:
