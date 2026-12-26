@@ -84,18 +84,20 @@ struct SceneLines {
         }
     }
 
-    /// The motor's lens rings, each turned to its own angle.
-    mutating func rings(_ angles: (Double, Double, Double), color: SIMD3<Float>, alpha: Double) {
-        ring(0.128, marks: 24, part: 0.30, angles.0, markLength: 0.007, markWidth: 0.8, color, alpha)
-        ring(0.152, marks: 60, part: 0.62, angles.1, markLength: 0.007, markWidth: 0.8, color, alpha)
-        ring(0.176, marks: 5, part: 0.86, angles.2, markLength: 0.017, markWidth: 2, color, alpha)
+    /// The motor's lens rings around `middle`, each turned to its own angle.
+    mutating func rings(_ angles: (Double, Double, Double), around middle: V3, color: SIMD3<Float>, alpha: Double) {
+        ring(middle, 0.128, marks: 24, part: 0.30, angles.0, markLength: 0.007, markWidth: 0.8, color, alpha)
+        ring(middle, 0.152, marks: 60, part: 0.62, angles.1, markLength: 0.007, markWidth: 0.8, color, alpha)
+        ring(middle, 0.176, marks: 5, part: 0.86, angles.2, markLength: 0.017, markWidth: 2, color, alpha)
     }
 
     /// An open ring: `part` of the way round, with marks on its inner side.
-    private mutating func ring(_ r: Double, marks: Int, part: Double, _ angle: Double, markLength: Double,
-                               markWidth: Float, _ color: SIMD3<Float>, _ alpha: Double) {
-        let y = BikeModel.rearAxle.y, turn = Double.pi * 2
-        func at(_ a: Double, _ r: Double, _ z: Double) -> V3 { V3(cos(a) * r, y + sin(a) * r, z) }
+    private mutating func ring(_ middle: V3, _ r: Double, marks: Int, part: Double, _ angle: Double,
+                               markLength: Double, markWidth: Float, _ color: SIMD3<Float>, _ alpha: Double) {
+        let turn = Double.pi * 2
+        func at(_ a: Double, _ r: Double, _ z: Double) -> V3 {
+            V3(middle.x + cos(a) * r, middle.y + sin(a) * r, middle.z + z)
+        }
         for z in Self.ringSides {
             var last = at(angle, r, z)
             for j in 1...64 {

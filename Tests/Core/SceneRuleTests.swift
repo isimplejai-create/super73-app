@@ -475,6 +475,30 @@ final class SceneRuleTests: XCTestCase {
         }
     }
 
+    /// In Power the only lines after the wire are the motor's rings.
+    func testTheMotorsRingsStayAroundTheMotorAndLeftOfTheRuler() {
+        for (width, height, top, bottom) in [(393.0, 852.0, 59.0, 34.0), (402, 874, 62, 34), (375, 667, 20, 0)] {
+            for apart in [false, true] {
+                let engine = SceneEngine()
+                engine.layout = BladeLayout(width: width, height: height, top: top, bottom: bottom)
+                engine.go(.power)
+                engine.setApart(apart)
+                run(engine, 3, inputs(watts: nil))
+                let rings = engine.dynamicLines[engine.overStart...]
+                let points = rings.map { V3(Double($0.a.0), Double($0.a.1), Double($0.a.2)) }
+                let what = "\(Int(width)) x \(Int(height)), apart \(apart)"
+                XCTAssertGreaterThan(points.count, 400, what)
+                let hub = engine.partPoint(BikeModel.rearAxle, .hub)
+                let away: [V3] = points.map { $0 - hub }
+                XCTAssertLessThan(away.map { hypot($0.x, $0.y) }.max() ?? 1, 0.177, what)
+                XCTAssertLessThan(away.map { abs($0.z) }.max() ?? 1, 0.021, what)
+                let x = points.map { engine.project($0).x }
+                XCTAssertLessThan(x.max() ?? 9999, engine.layout.rulerX, what)
+                XCTAssertGreaterThan(x.min() ?? -1, 0, what)
+            }
+        }
+    }
+
     // MARK: - Tapping parts
 
     private let parts: [(Place, V3, Part)] = [
@@ -852,7 +876,7 @@ final class SceneRuleTests: XCTestCase {
 
     func testTheLineBufferStopsAtItsLimit() {
         var lines = SceneLines(.shared)
-        for _ in 0..<30 { lines.rings((0, 0, 0), color: SIMD3(1, 1, 1), alpha: 1) }
+        for _ in 0..<30 { lines.rings((0, 0, 0), around: BikeModel.rearAxle, color: SIMD3(1, 1, 1), alpha: 1) }
         XCTAssertEqual(lines.lines.count, 7000)
         lines.light(watts: 100, flow: 0, color: SIMD3(1, 1, 1))
         XCTAssertEqual(lines.lines.count, 7000)

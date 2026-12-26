@@ -210,7 +210,9 @@ final class SceneEngine {
         if let watts = watts, openingT == nil, place != .rides {
             lines.light(watts: watts, flow: flow, color: color)
         }
-        if place == .power { lines.rings(rings.angles, color: color, alpha: 0.55) }
+        if place == .power {
+            lines.rings(rings.angles, around: partPoint(BikeModel.rearAxle, .hub), color: color, alpha: 0.55)
+        }
     }
 
     /// Where a point of a part is now that the part may have come off. For labels that point at parts.

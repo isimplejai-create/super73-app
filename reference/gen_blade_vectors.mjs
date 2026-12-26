@@ -64,6 +64,10 @@ const corrected = source => {
   change('return{z:0,roll:-z,fov:.34,...v}},', 'const o=S.e&&{battery:P.shell,controller:P.lid,power:P.hub,rides:P.front,' +
     'wheelie:P.bars}[p];const a=o?this.out[o]:[0,0,0];return{roll:-z,fov:.34,...v,x:v.x+a[0],y:v.y+a[1],z:a[2]}},');
   change("if(S.place==='bike')placeCam(D().view('bike'))", 'placeCam(D().view(S.place))');
+  // The motor's rings stayed at the axle when the hub came off. They now go with it.
+  change('const L=lv();[[.128,24,.30]', 'const L=lv(),O=partAt([0,0,0],P.hub);[[.128,24,.30]');
+  change('q=[Math.cos(a)*r,.318+Math.sin(a)*r,z]', 'q=add(O,[Math.cos(a)*r,.318+Math.sin(a)*r,z])');
+  change('gl.put([c*r,.318+q*r,.02],[c*(r-d),.318+q*(r-d),.02],', 'gl.put(add(O,[c*r,.318+q*r,.02]),add(O,[c*(r-d),.318+q*(r-d),.02]),');
   // Opening: enter('bike') sent the cut to its place right after start() had put it away, so the scan drew a bike that was
   // already open. The cut now waits for scan(), which lets it in at 92 %. A skip shows the finished picture at once.
   change('enter(p){this.bx.t={bike:.76,battery', 'enter(p){if(!S.scan)this.bx.t={bike:.76,battery');
@@ -157,7 +161,8 @@ const runs = [
   run('bike', []),
   ...['power', 'controller', 'battery', 'wheelie', 'rides'].map(place => run(place, [[1, { do: 'go', place }]])),
   run('apart', [[1, { do: 'apart', on: true }]], { lines: [12, 180] }),
-  run('apart, then into power, then back', [[1, { do: 'apart', on: true }], [40, { do: 'go', place: 'power' }], [110, { do: 'go', place: 'bike' }]]),
+  run('apart, then into power, then back', [[1, { do: 'apart', on: true }], [40, { do: 'go', place: 'power' }], [110, { do: 'go', place: 'bike' }]],
+    { shots: [1, 12, 30, 45, 60, 109, 180], lines: [45, 109] }),
   run('apart while in the controller', [[1, { do: 'go', place: 'controller' }], [60, { do: 'apart', on: true }]], { shots: [60, 75, 180], lines: [] }),
   // At 60 a second one frame falls exactly on the 92 %, and rounding would decide which side it is on.
   run('opening', [[1, { do: 'open' }]], { fps: 50, shots: [1, 20, 40, 57, 58, 65, 66, 180], lines: [40] }),
