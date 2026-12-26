@@ -8,6 +8,8 @@ enum SlideEnd: Equatable {
 /// The level control's slide: one level per slide, and the step into +4 has to be held.
 struct SlideRule {
     static let hold = 0.7  // seconds
+    /// A stalled frame must not count as holding, so one tick is never worth more than this.
+    private static let longestTick = 0.1
     private static let top = 4
 
     /// Where to draw the jaws, in levels. Nil when not dragging.
@@ -29,15 +31,24 @@ struct SlideRule {
     }
 
     mutating func tick(_ dt: Double) {
-        guard let jaws = jaws else { return }
+        guard let jaws = jaws, dt.isFinite, dt > 0 else { return }
+        let part = min(dt, Self.longestTick) / Self.hold
         if level == Self.top - 1 && jaws > Double(level) + 0.5 {
-            holdProgress = min(1, holdProgress + dt / Self.hold)
+            holdProgress = min(1, holdProgress + part)
         } else {
-            holdProgress = max(0, holdProgress - 5 * dt / Self.hold)
+            holdProgress = max(0, holdProgress - 5 * part)
         }
     }
 
-    mutating func end() -> SlideEnd {
+    /// Drops the slide if the bike's level is no longer the one it began from. The step is taken
+    /// from the bike's level, so a slide drawn from 2 could otherwise send 3 to +4 with no hold.
+    mutating func sync(level current: Int) {
+        if current != level { cancel() }
+    }
+
+    /// `current` is the level the bike reports now, checked again here in case `sync` was not called.
+    mutating func end(level current: Int) -> SlideEnd {
+        sync(level: current)
         defer { cancel() }
         guard let jaws = jaws else { return .none }
         let moved = jaws - Double(level)

@@ -2,6 +2,7 @@ import Foundation
 
 /// Decides when the calm riding screen shows. Quick to come on, slow to go off,
 /// so a speed that flickers around the line does not make the screen flap.
+/// No speed reading leaves the screen as it is.
 struct RidingGate {
     static let on = 3.0  // mph
     static let holdOff = 3.0  // seconds
@@ -16,7 +17,11 @@ struct RidingGate {
             slowSince = nil
             return
         }
-        guard let mph = mph else { return }
+        guard let mph = mph else {
+            // Silence is not a slow reading, so it breaks the "in a row".
+            slowSince = nil
+            return
+        }
         if mph > Self.on {
             isRiding = true
             slowSince = nil

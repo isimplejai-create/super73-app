@@ -43,6 +43,15 @@ final class RidingGateTests: XCTestCase {
         XCTAssertTrue(feed(nil, 60))
     }
 
+    func testSilenceBetweenSlowReadingsIsNotInARow() {
+        XCTAssertTrue(feed(10, 0))
+        XCTAssertTrue(feed(2, 1))
+        XCTAssertTrue(feed(nil, 2))
+        XCTAssertTrue(feed(2, 10))  // the count starts again here
+        XCTAssertTrue(feed(2, 12.9))
+        XCTAssertFalse(feed(2, 13))
+    }
+
     func testBlockedIsOffAtOnceAndForgetsTheCount() {
         XCTAssertTrue(feed(10, 0))
         XCTAssertTrue(feed(1, 1))

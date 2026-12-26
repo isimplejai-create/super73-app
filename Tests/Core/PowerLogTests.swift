@@ -73,6 +73,15 @@ final class PowerLogTests: XCTestCase {
         XCTAssertEqual(PowerSeries.allCases.map(\.limit), [50, nil, nil])
     }
 
+    func testFullTextCarriesItsUnitExactlyOnce() {
+        let giving = PowerSample(t: 0, mV: 49100, mA: -25700)
+        XCTAssertEqual(PowerSeries.allCases.map { $0.full(giving) }, ["25.7 A", "1262 W", "49.1 V"])
+        let resting = PowerSample(t: 0, mV: 53720, mA: 0)
+        XCTAssertEqual(PowerSeries.allCases.map { $0.full(resting) }, ["under 0.3 A", "0 W", "53.7 V"])
+        let charging = PowerSample(t: 0, mV: 54000, mA: 2000)
+        XCTAssertEqual(PowerSeries.allCases.map { $0.full(charging) }, ["charging 2.0 A", "-108 W", "54.0 V"])
+    }
+
     // MARK: the log
 
     func testAGapOfThreeSecondsSplitsTheLine() {
@@ -127,6 +136,12 @@ final class PowerLogTests: XCTestCase {
         XCTAssertEqual(l.latest(at: 12.99), sample(10))
         XCTAssertNil(l.latest(at: 13))
         XCTAssertNil(PowerLog().latest(at: 0))
+    }
+
+    func testLatestIsNotAReadingFromTheFuture() {
+        let l = log([sample(10)])
+        XCTAssertEqual(l.latest(at: 9), sample(10))
+        XCTAssertNil(l.latest(at: 8.9))
     }
 
     func testPeakAndNearestLookOnlyInTheSpan() {

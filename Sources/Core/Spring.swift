@@ -21,7 +21,7 @@ struct Spring: Equatable {
 
     @discardableResult
     mutating func step(_ dt: Double) -> Double {
-        guard dt > 0 else { return v }
+        guard dt.isFinite && dt > 0 else { return v }
         let n = max(1, Int((dt / Self.maxStep).rounded(.up)))
         let h = dt / Double(n)
         for _ in 0..<n {

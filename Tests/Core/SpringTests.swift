@@ -38,6 +38,7 @@ final class SpringTests: XCTestCase {
         spring.step(0)
         spring.step(-1)
         spring.step(.nan)
+        spring.step(.infinity)
         XCTAssertEqual(spring, before)
     }
 }

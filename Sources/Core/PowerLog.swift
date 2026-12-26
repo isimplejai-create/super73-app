@@ -2,7 +2,9 @@ import Foundation
 
 // Battery readings from record 0401 and the short history the amps chart is drawn from.
 
-/// One reading the bike sent. `t` is in seconds on the caller's monotonic clock.
+/// One reading the bike sent. `t` is in seconds on the caller's clock, which must never go back and
+/// must keep counting while the phone sleeps (ContinuousClock, not systemUptime), or a sleep would
+/// look like no time at all and the chart would join readings from either side of it.
 struct PowerSample: Codable, Equatable {
     var t: Double
     var mV: Int
@@ -41,6 +43,12 @@ enum PowerSeries: String, CaseIterable {
         case .volts:
             return String(format: "%.1f", s.volts)
         }
+    }
+
+    /// The text with its unit exactly once, for where no separate unit is drawn.
+    func full(_ s: PowerSample) -> String {
+        if self == .amps && (s.isUnderFloor || s.isCharging) { return text(s) }
+        return "\(text(s)) \(unit)"
     }
 
     var unit: String {
@@ -121,7 +129,8 @@ struct PowerLog {
     }
 
     func latest(at now: Double) -> PowerSample? {
-        guard let last = samples.last, now - last.t < Self.gap else { return nil }
+        // A reading well ahead of `now` means the clock went back, and its age is unknown.
+        guard let last = samples.last, now - last.t < Self.gap, last.t - now <= 1 else { return nil }
         return last
     }
 
