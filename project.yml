@@ -3,7 +3,7 @@ name: Super73
 options:
   bundleIdPrefix: local.super73
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "18.0"
   createIntermediateGroups: true
 settings:
   base:
@@ -11,13 +11,14 @@ settings:
     SWIFT_STRICT_CONCURRENCY: minimal
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
-    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
 targets:
   Super73:
     type: application
     platform: iOS
     sources:
       - path: Sources
+      - path: Resources
     # The only place where Info.plist keys are set. XcodeGen writes the file; it is not committed.
     info:
       path: Config/Info.plist
@@ -26,7 +27,16 @@ targets:
         CFBundleShortVersionString: $(MARKETING_VERSION)
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSRequiresIPhoneOS: true
-        UILaunchScreen: {}
+        # Black from the first frame: the opening starts on black.
+        UILaunchScreen:
+          UIColorName: LaunchBlack
+        # Lets the display link go above 60 Hz on ProMotion screens.
+        CADisableMinimumFrameDurationOnPhone: true
+        UIAppFonts:
+          - SairaExtraCondensed-Light.ttf
+          - SairaExtraCondensed-Regular.ttf
+          - SairaExtraCondensed-Medium.ttf
+          - SairaExtraCondensed-SemiBold.ttf
         UIApplicationSceneManifest:
           UIApplicationSupportsMultipleScenes: false
         UISupportedInterfaceOrientations:
@@ -44,15 +54,19 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_STYLE: Automatic
         ENABLE_PREVIEWS: NO
-        # No asset catalog and so no app icon; without this XcodeGen would set the name to AppIcon.
-        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
   Super73Tests:
     type: bundle.unit-test
     platform: iOS
     # Logic tests without a host app: the protocol sources are compiled straight into the test bundle.
     sources:
       - path: Tests
+        excludes: ["Core/vectors/**"]
       - path: Sources/Protocol
+      # Everything in Core is plain Swift, so these tests also run on Linux (ci/linux_tests.sh).
+      - path: Sources/Core
+      - path: Tests/Core/vectors
+        buildPhase: resources
       - path: reference/vectors.json
         buildPhase: resources
       - path: reference/page_trace.json
