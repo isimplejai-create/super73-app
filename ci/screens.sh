@@ -5,20 +5,23 @@
 app="$1"; out="$2"
 mkdir -p "$out"
 here=$(cd "$(dirname "$0")" && pwd)
+sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
+# The newest iOS that is not newer than the SDK the app was built with.
 pick() { xcrun simctl list devices available -j | python3 -c '
 import json, re, sys
-want = sys.argv[1:]
+sdk = tuple(int(x) for x in sys.argv[1].split(".")[:2])
+want = sys.argv[2:]
 found = {}
 for runtime, items in json.load(sys.stdin)["devices"].items():
     m = re.search(r"iOS-(\d+)-(\d+)", runtime)
-    if m:
+    if m and (int(m.group(1)), int(m.group(2))) <= sdk:
         for d in items:
             found.setdefault(d["name"], []).append(((int(m.group(1)), int(m.group(2))), d["udid"]))
 for name in want:
     if name in found:
         print(name.replace(" ", "-") + " " + max(found[name])[1])
         break
-' "$@"; }
+' "$sdk" "$@"; }
 status=0
 for phone in "$(pick 'iPhone 16 Pro' 'iPhone 17 Pro' 'iPhone 17' 'iPhone 16')" "$(pick 'iPhone SE (3rd generation)' 'iPhone 16e' 'iPhone 17e' 'iPhone 13 mini')"; do
   [ -n "$phone" ] || continue

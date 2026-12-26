@@ -147,14 +147,19 @@ jobs:
           retention-days: 14
 
   screens:
-    # Pictures of every screen, from the simulator. The arm64 runner's simulator has a Metal device, the Intel one's
-    # may not. The app the owner installs is still the one the ipa job builds.
+    # Pictures of every screen, from the simulator. The Intel runner's simulator has a Metal device and an iPhone 16
+    # Pro, and it is picked up at once; jobs for the arm64 runner were dropped after 15 minutes without a machine.
     name: Screenshots
     needs: reference
-    runs-on: macos-latest
+    runs-on: macos-15-intel
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v6
+      - name: Select Xcode 16
+        run: |
+          XCODE=$(ls -d /Applications/Xcode_16.[0-9]*.app | sort -V | tail -n 1)
+          sudo xcode-select -s "$XCODE"
+          xcodebuild -version
       - name: Install XcodeGen
         run: brew install --quiet xcodegen
         env:
