@@ -34,7 +34,7 @@ struct PowerPlace: View {
         let room = right - 116 - Blade.margin
         return ZStack {
             Settle(layout: layout, from: g.powerCaption - 34)
-            Words(caption, Blade.Size.row).pinned(Blade.margin, g.powerCaption).allowsHitTesting(false)
+            Words(caption, Blade.Size.row).pinned(Blade.margin, isPhrase ? g.phraseCaption : g.powerCaption).allowsHitTesting(false)
             big(g.powerSize, width: room).pinned(Blade.margin - 1, g.power, width: room)
             ForEach(Array(PowerSeries.allCases.enumerated()), id: \.element) { i, s in
                 pick(s).pinned(right - 12 - Double(2 - i) * Blade.touch, g.power - 2, .center)
@@ -72,6 +72,9 @@ struct PowerPlace: View {
         .accessibilityValue(reading.map(series.full) ?? "no reading")
         .allowsHitTesting(false)
     }
+
+    /// "no reading" and "under 0.3 A" are lower than a number, so their caption comes down to them.
+    private var isPhrase: Bool { reading.map { series.text($0).contains(" ") } ?? true }
 
     private func phrase(_ text: String, _ color: Color) -> some View {
         Text(text).font(Blade.font(Blade.Size.phrase, .medium)).foregroundStyle(color)

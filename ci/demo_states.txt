@@ -17,3 +17,6 @@ link  60  -demo link
 locationOff  60  -demo locationOff
 largeBike  60  -demo bike -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
 largePower  60  -demo power -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+controller  60  -demo controller
+rides  60  -demo rides
+wheelie  60  -demo wheelie

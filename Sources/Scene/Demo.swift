@@ -10,6 +10,8 @@ enum Demo: String {
     case link, locationOff
     /// A long answer from the bike.
     case notice
+    /// Build 8's screens, over the bike.
+    case controller, rides, wheelie
 
     static let asked = UserDefaults.standard.string(forKey: "demo").flatMap(Demo.init)
 
@@ -71,6 +73,9 @@ enum Demo: String {
         switch self {
         case .power, .noReading, .under: return .power
         case .battery, .charging: return .battery
+        case .controller: return .controller
+        case .rides: return .rides
+        case .wheelie: return .wheelie
         default: return .bike
         }
     }

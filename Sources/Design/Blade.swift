@@ -47,13 +47,13 @@ enum Blade {
         static let levelNow = 32.0
         static let unit = 38.0
         /// A sentence where a number would be.
-        static let phrase = 46.0
+        static let phrase = ScreenGrid.phrase
     }
 
     // MARK: Distance
 
     /// From the edge of the screen to words and lines.
-    static let margin = 18.0
+    static let margin = ScreenGrid.margin
     /// Between the content and the ruler.
     static let gutter = 14.0
     /// The least size of anything that takes a touch.

@@ -214,7 +214,7 @@ private struct NoticeButton: View {
 
     var body: some View {
         Button(action: onRead) {
-            VStack(alignment: .leading, spacing: 6) {
+            VStack(alignment: .leading, spacing: 4) {
                 Blade.line.frame(height: 1)
                 HStack(alignment: .firstTextBaseline, spacing: 16) {
                     Words(text, Blade.Size.caption, .medium, Blade.ink).environment(\.wordsWrap, true)
@@ -223,7 +223,6 @@ private struct NoticeButton: View {
                 }
             }
             .padding(.horizontal, Blade.margin)
-            .padding(.bottom, 8)
             .background(.black)
         }
         .buttonStyle(EngravedStyle())
@@ -263,6 +262,13 @@ struct Column<Content: View>: View {
                     .padding(.vertical, 12)
             }
             .scrollIndicators(.visible)
+            .mask {
+                // Lines that go on below sink away instead of being cut in half.
+                VStack(spacing: 0) {
+                    Rectangle()
+                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 22)
+                }
+            }
             end
         }
         .environment(\.wordsWrap, true)

@@ -4,6 +4,8 @@ import Foundation
 /// drawing or from the level line, so words, bike and ruler keep together on every iPhone.
 struct ScreenGrid {
     static let margin = 18.0
+    /// The size of words that stand where a number would be.
+    static let phrase = 46.0
 
     /// The line at the top: the connection and "Take apart".
     let topLine: Double
@@ -21,7 +23,7 @@ struct ScreenGrid {
     let columns: [Double]
 
     // Power.
-    let powerCaption, power, powerSize, energy, range, estimateNote: Double
+    let powerCaption, power, powerSize, phraseCaption, energy, range, estimateNote: Double
     let chart: ChartFrame
 
     // Battery.
@@ -45,8 +47,8 @@ struct ScreenGrid {
         displayNote = display + 16
 
         amps = layout.rulerY(-0.318) - (isTall ? 1 : 8)
-        rowRule = level - (isTall ? 106 : 96)
-        rowCaption = level - (isTall ? 87 : 80)
+        rowRule = level - (isTall ? 106 : 97)
+        rowCaption = level - (isTall ? 87 : 82)
         row = level - (isTall ? 62 : 59)
         columns = [Self.margin, layout.width * 0.37, layout.width * 0.6]
         levelLine = level - 38
@@ -57,6 +59,7 @@ struct ScreenGrid {
         power = chart.y0 - 22
         powerSize = isTall ? 116 : 104
         powerCaption = power - TextFit.cap * powerSize - 11
+        phraseCaption = power - TextFit.cap * Self.phrase - 16
         energy = bottom + (isTall ? 50 : 43)
         range = energy + (isTall ? 29 : 24)
         estimateNote = range + (isTall ? 23 : 19)
