@@ -776,3 +776,40 @@ extension BikeLink: CBPeripheralDelegate {
         if let e = error { finish(.notify, characteristic, .failure(e)) } else { finish(.notify, characteristic, .success(nil)) }
     }
 }
+
+// MARK: - Added after build 8: one level of a lock or cap code
+
+extension BikeLink {
+    /// Writes one level, exactly one step from the one the bike reports. LockCode decides which and when; this only does
+    /// what stepAssist does, without its 5 s before +4. Everything build 8 asks of a level step is asked here too, and the
+    /// stepper hears of it, so the level control's own rules are true during the write and after it.
+    /// Both answers come on the main queue, after the level itself was reported there. `done` comes once. After .noAnswer,
+    /// `late` comes once as well: true if the bike took the level after all, false when the connection ended without a word.
+    func writeCodeLevel(_ level: Int, done: @escaping (LockCode.Answer) -> Void, late: @escaping (Bool) -> Void) {
+        queue.async {
+            func tell(_ answer: LockCode.Answer) { DispatchQueue.main.async { done(answer) } }
+            guard self.isReady, self.haveBikeState, self.telemetryOn, !self.wheelieActive,
+                  self.stepper.open(level: level, from: self.control.assist, now: self.now()) else {
+                tell(.notSent)
+                return
+            }
+            self.writeControl(light: nil, assist: level, mode: nil, done: { [weak self] end, _ in
+                switch end {
+                case .confirmed:
+                    self?.levelWriteOver(true)
+                    tell(.confirmed)
+                case .failed:
+                    self?.levelWriteOver(false)
+                    tell(.failed)
+                case .noAnswer:
+                    // As in writeLevel: it can still arrive, so the stepper is not told that it is over.
+                    self?.emit(.notice(BikeLink.levelNotConfirmed + " The assist buttons stay off until it answers. To get them back sooner, tap Disconnect, then Reconnect."))
+                    tell(.noAnswer)
+                }
+            }, late: { [weak self] ok in
+                self?.levelWriteOver(ok)
+                DispatchQueue.main.async { late(ok) }
+            })
+        }
+    }
+}

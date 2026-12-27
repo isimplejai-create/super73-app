@@ -25,7 +25,7 @@ jobs:
         with:
           fetch-depth: 0   # ci/frozen.sh compares with build 8's commit
       - name: Build 8's Bluetooth and wheelie files are unchanged
-        run: ci/frozen.sh
+        run: ci/frozen.sh && ci/frozen_test.sh
       - name: Python reference tests
         run: python3 reference/test_protocol_ref.py
       - name: Core tests
