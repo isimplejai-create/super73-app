@@ -87,7 +87,10 @@ final class AppModel: NSObject, ObservableObject {
     private var distance = DistanceAccumulator()
     private var tripTimer: Timer?
     private var active = true
-    let recorder = RideRecorder(folder: TripStore.folder.appendingPathComponent("power", isDirectory: true))
+    private var tripFile = TripFile(folder: AppModel.documents)
+    private var unsaved = UnsavedRides()
+    let recorder = RideRecorder(folder: AppModel.documents.appendingPathComponent("power", isDirectory: true))
+    private static let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
 
     private enum Keys {
         static let settings = "app.settings"
@@ -95,6 +98,8 @@ final class AppModel: NSObject, ObservableObject {
         static let deviceName = "device.name"
         static let energy = "energy.estimator"
         static let currentTrip = "trip.current"
+        /// Rides that ended on a full disk and have no room in `trip.current`. Hardly ever there.
+        static let unsavedTrips = "trips.unsaved"
     }
 
     override init() {
@@ -114,13 +119,12 @@ final class AppModel: NSObject, ObservableObject {
         if let data = d.data(forKey: Keys.energy), let e = try? JSONDecoder().decode(EnergyEstimator.self, from: data) {
             energy = e
         }
-        if let data = d.data(forKey: Keys.currentTrip), let t = try? JSONDecoder().decode(Trip.self, from: data) {
-            currentTrip = t
-        }
-        let saved = TripStore.load()
-        trips = saved ?? []
-        // An app that was closed between saving a ride and forgetting that it runs.
-        if let t = currentTrip, trips.contains(where: { $0.id == t.id }) { currentTrip = nil }
+        let atStart = RidesAtStart(saved: tripFile.load(),
+                                   current: d.data(forKey: Keys.currentTrip).flatMap { try? JSONDecoder().decode(Trip.self, from: $0) },
+                                   others: d.data(forKey: Keys.unsavedTrips).flatMap { try? JSONDecoder().decode([Trip].self, from: $0) } ?? [])
+        trips = atStart.trips
+        currentTrip = atStart.running
+        unsaved = UnsavedRides(atStart.unsaved)
 
         link.onEvent = { [weak self] e in self?.handle(e) }
         let w = wheelie
@@ -148,7 +152,7 @@ final class AppModel: NSObject, ObservableObject {
 
         recorder.onRides = { [weak self] in self?.ridesWithPower = $0 }
         if let t = currentTrip { recorder.begin(t, clock: clock()) }
-        recorder.look(known: saved.map { Set($0.map(\.id)).union([currentTrip?.id].compactMap { $0 }) })
+        recorder.look(known: tripFile.isWhole ? Set((trips + [currentTrip].compactMap { $0 }).map(\.id)) : nil)
 
         NotificationCenter.default.addObserver(self, selector: #selector(willResignActive),
                                                name: UIApplication.willResignActiveNotification, object: nil)
@@ -197,10 +201,16 @@ final class AppModel: NSObject, ObservableObject {
     private func persist() {
         let d = UserDefaults.standard
         if let data = try? JSONEncoder().encode(energy) { d.set(data, forKey: Keys.energy) }
-        if let t = currentTrip, let data = try? JSONEncoder().encode(t) {
+        let kept = unsaved.kept(running: currentTrip)
+        if let t = kept.current, let data = try? JSONEncoder().encode(t) {
             d.set(data, forKey: Keys.currentTrip)
         } else {
             d.removeObject(forKey: Keys.currentTrip)
+        }
+        if !kept.others.isEmpty, let data = try? JSONEncoder().encode(kept.others) {
+            d.set(data, forKey: Keys.unsavedTrips)
+        } else {
+            d.removeObject(forKey: Keys.unsavedTrips)
         }
         recorder.save()
     }
@@ -306,12 +316,22 @@ final class AppModel: NSObject, ObservableObject {
         t.end = Date()
         if let b = batteryPct { t.socEnd = b }
         trips.insert(t, at: 0)
-        TripStore.save(trips)
+        unsaved.add(t)
         currentTrip = nil
+        saveTrips()
         recorder.end()
         tripTimer?.invalidate()
         tripTimer = nil
         persist()
+    }
+
+    /// If it fails, the ride that just ended stays in `trip.current`, and `look` tries again.
+    @discardableResult
+    private func saveTrips() -> Bool {
+        let saved = tripFile.save(trips)
+        if let saved, saved.count != trips.count { trips = saved }
+        unsaved.tried(isSaved: saved != nil, now: clock())
+        return saved != nil
     }
 
     /// The rides without those that were just deleted.
@@ -326,7 +346,9 @@ final class AppModel: NSObject, ObservableObject {
         guard !bin.rides.isEmpty else { return }
         let gone = bin.empty()
         trips.removeAll { gone.contains($0.id) }
-        if TripStore.save(trips) { recorder.delete(gone) }
+        unsaved.forget(gone)
+        if saveTrips() { recorder.delete(gone) }
+        persist()
     }
 
     func resetEnergy() {
@@ -363,6 +385,7 @@ final class AppModel: NSObject, ObservableObject {
         let now = clock()
         // VoiceOver needs longer to get to "Undo".
         if bin.isOver(at: now, after: UIAccessibility.isVoiceOverRunning ? 20 : RideBin.seconds) { emptyBin() }
+        if unsaved.isDue(at: now), saveTrips() { persist() }
         func set<T: Equatable>(_ path: ReferenceWritableKeyPath<AppModel, T>, _ value: T) {
             if self[keyPath: path] != value { self[keyPath: path] = value }
         }
@@ -541,22 +564,5 @@ extension AppModel: CLLocationManagerDelegate {
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {
         // One failure says little. The last speed goes when it is 5 s old.
         look()
-    }
-}
-
-enum TripStore {
-    static let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-    private static var url: URL { folder.appendingPathComponent("trips.json") }
-
-    /// Nil when there is no list, or none that can be read.
-    static func load() -> [Trip]? {
-        guard let data = try? Data(contentsOf: url) else { return nil }
-        return try? JSONDecoder().decode([Trip].self, from: data)
-    }
-
-    @discardableResult
-    static func save(_ trips: [Trip]) -> Bool {
-        guard let data = try? JSONEncoder().encode(trips) else { return false }
-        return (try? data.write(to: url, options: .atomic)) != nil
     }
 }

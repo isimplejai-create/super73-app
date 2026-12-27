@@ -8,6 +8,8 @@ final class RideRecorder {
     private let shelf: PowerShelf
     /// The ride that is being recorded. Only on `queue`.
     private var tape: RideTape?
+    /// Rides that ended while the disk was full, with readings that are not on it yet. Only on `queue`.
+    private var left: [RideTape] = []
     /// The rides that have readings, on the main queue, each time that changes.
     var onRides: (Set<UUID>) -> Void = { _ in }
 
@@ -36,6 +38,7 @@ final class RideRecorder {
     func end() {
         queue.async {
             self.write()
+            if let tape = self.tape, tape.hasNews { self.left.append(tape) }
             self.tape = nil
             self.tell()
         }
@@ -43,6 +46,7 @@ final class RideRecorder {
 
     func delete(_ rides: [UUID]) {
         queue.async {
+            self.left.removeAll { rides.contains($0.trip) }
             rides.forEach(self.shelf.delete)
             self.tell()
         }
@@ -62,6 +66,10 @@ final class RideRecorder {
 
     /// If the disk refuses, the readings stay in hand and the next one tries again.
     private func write() {
+        if !left.isEmpty {
+            left.removeAll { shelf.save($0.file, of: $0.trip) }
+            tell()
+        }
         guard let tape, tape.hasNews, shelf.save(tape.file, of: tape.trip) else { return }
         self.tape?.wasSaved()
     }
