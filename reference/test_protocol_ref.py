@@ -221,7 +221,7 @@ class AppTexts(unittest.TestCase):
                     self.assertTrue(m.group().endswith("+4 may give no throttle power"), (name, m.group()))
                 bad = re.findall(r"did not get|did not take|could not be sent|writes? failed|writes sent|No \+4 power", text)
                 self.assertEqual(bad, [], name)
-        self.assertEqual(power, 6)
+        self.assertEqual(power, 7)   # the seventh is the demo picture of a faulted assist, in the same words
 
     def test_park_lock_texts_keep_the_throttle_closed_at_4(self):
         """The lock gesture and the unlock code both end at +4. Opening the throttle there is full power, on the ground."""
