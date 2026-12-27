@@ -83,4 +83,13 @@ final class ScreenGridTests: XCTestCase {
             XCTAssertGreaterThan(RidingGrid(layout, slots: 2).speedSize, 380, name)
         }
     }
+
+    /// Room for the wheelie screen's bar after a fault, and what it needs at the size it gets (WheelieHost).
+    func testStopIsWholeAtTheLargestTextOfTheWheelieScreen() {
+        for (height, safe, largest, needs) in [(667.0, 20.0, false, 459.0), (812, 84, true, 577), (874, 96, true, 577), (956, 96, true, 577)] {
+            XCTAssertEqual(TextFit.wheelieAllowsLargest(height: height), largest, "\(height)")
+            XCTAssertLessThanOrEqual(needs, height - safe - 44 - 44, "\(height)")
+        }
+        XCTAssertFalse(TextFit.wheelieAllowsLargest(height: 0))
+    }
 }

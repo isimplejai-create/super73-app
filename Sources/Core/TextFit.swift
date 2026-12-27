@@ -24,6 +24,11 @@ enum TextFit {
     /// Up to here a name and its value, or two actions, stand beside each other. Larger ones stand below each other.
     static let mostBeside = 1.25
 
+    /// How large text on the wheelie screen may get, from the height of the whole screen. After a fault the bar with STOP
+    /// needs up to 577 points at the first accessibility size, and 459 one size smaller. A phone 667 high has 559 for it, one
+    /// of 812 or more has at least 640.
+    static func wheelieAllowsLargest(height: Double) -> Bool { height > 800 }
+
     /// Text is never made smaller than designed: 15 points of this narrow font is the least that reads well.
     static func scale(_ scale: Double, atMost most: Double) -> Double { scale.clamped(1, most) }
 }
