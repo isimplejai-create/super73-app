@@ -10,10 +10,14 @@ enum Demo: String {
     case link, locationOff
     /// A long answer from the bike.
     case notice
-    /// Build 8's screens, over the bike.
     case controller, rides, wheelie
     /// The wheelie screen itself, with ARM and STOP, and a connection that failed with a long reason from iOS.
     case wheelieMain, failed
+    /// As it looks while the assist runs. Nothing is armed: there is no bike and no sensor here.
+    case wheelieArmed
+    case noRides, recording, ridesList, undo, energy
+    case settings, locationDenied, key, wheelieSettings, parkLock, diagnostics
+    case connect, signInRefused, bluetoothOff
 
     static let asked = UserDefaults.standard.string(forKey: "demo").flatMap(Demo.init)
 
@@ -24,7 +28,24 @@ enum Demo: String {
         let silence = self == .noReading ? 5.0 : 0
         var time = 0.0
         model.clock = { time }
-        model.settings.acknowledgedR341 = self == .wheelieMain
+        model.settings.acknowledgedR341 = [.wheelieMain, .wheelieArmed, .wheelieSettings].contains(self)
+        model.settings.keyHex = ""
+        fillRides(model)
+        let phases: [Demo: LinkPhase] = [.connect: .idle, .key: .signInRefused, .signInRefused: .signInRefused, .bluetoothOff: .poweredOff]
+        if let phase = phases[self] {
+            time = Self.now
+            // A name as long as they come, and numbers that belong to no display.
+            model.rememberedName = self == .connect ? nil : "SUPER73 RX display"
+            model.handle(.phase(phase))
+            model.heardGPS(mps: 0)
+            if self == .connect {
+                model.handle(.devices([
+                    DiscoveredDisplay(id: UUID(), name: "SUPER73 RX display", rssi: -52, looksLikeDisplay: true, serial: "00000000"),
+                    DiscoveredDisplay(id: UUID(), name: "RX", rssi: -81, looksLikeDisplay: true, serial: nil),
+                ]))
+            }
+            return
+        }
         guard self != .disconnected && self != .connecting && self != .locationOff && self != .failed else {
             time = Self.now
             model.rememberedName = "RX display"
@@ -37,7 +58,11 @@ enum Demo: String {
         model.rememberedName = "RX display"
         model.handle(.phase(.ready))
         model.handle(.firmwareRevision("221122"))
-        model.handle(.record(.versions(controller: 346, bms: 0), raw: []))
+        model.handle(.record(.versions(controller: 346, bms: 0), raw: [0xFA, 0xFA, 0, 0, 1, 0x5A, 0, 0, 0, 0]))
+        model.handle(.record(.display(stm: 310, variant: 230), raw: [0xFC, 0xFC, 0, 1, 0x36, 0xE6, 0, 0, 0, 0]))
+        model.handle(.record(.odometer(meters: 663_000), raw: []))
+        model.handle(.ackStats(medianMs: 41, lastMs: 38))
+        for line in ["connected", "signed in", "telemetry on", "history 0200: 1 try"] { model.handle(.log(line)) }
         for (t, mV, mA) in Self.recording {
             time = t
             // A hole of 6 s, to see the line end and begin again.
@@ -65,6 +90,25 @@ enum Demo: String {
             model.energy = EnergyEstimator()
         }
         model.currentTrip = nil
+        if self == .recording {
+            model.currentTrip = Trip(start: Date(timeIntervalSinceNow: -768), meters: 5310, maxSpeedMps: 11.2, socStart: 99, socEnd: 96,
+                                     secondsByAssist: [0, 60, 700, 0, 0])
+        }
+        if self == .locationDenied { model.locationStatus = .denied }
+        if self == .undo { model.deleteTrip(model.trips[1].id) }
+        if self == .wheelieArmed {
+            model.wheelie.onSnapshot = nil
+            var snap = WheelieSnapshot()
+            snap.mode = .armed
+            snap.canStop = true
+            snap.message = "The front is down and still."
+            snap.calibrationDate = Date()
+            snap.pitch = 3
+            snap.level = 4
+            snap.motionHz = 100
+            snap.medianAckMs = 41
+            model.wheelieSnap = snap
+        }
         if self == .lowBattery {
             model.currentTrip = Trip(start: Date(timeIntervalSinceNow: -768), meters: 5310, maxSpeedMps: 12, socStart: 99, socEnd: 96)
         }
@@ -78,11 +122,48 @@ enum Demo: String {
         switch self {
         case .power, .noReading, .under: return .power
         case .battery, .charging: return .battery
-        case .controller: return .controller
-        case .rides: return .rides
-        case .wheelie, .wheelieMain: return .wheelie
+        case .controller, .key, .wheelieSettings, .parkLock, .diagnostics: return .controller
+        case .rides, .noRides, .recording: return .rides
+        case .wheelie, .wheelieMain, .wheelieArmed: return .wheelie
         default: return .bike
         }
+    }
+
+    /// A list or a page over the place.
+    @MainActor
+    func open(_ pit: Cockpit) {
+        switch self {
+        case .ridesList, .undo: pit.show(.rides)
+        case .energy: pit.show(.energy)
+        case .settings, .locationDenied: pit.show(.settings)
+        case .key: pit.open(.key)
+        case .wheelieSettings: pit.open(.wheelieSettings)
+        case .parkLock: pit.open(.parkLock)
+        case .diagnostics: pit.open(.diagnostics)
+        case .connect: pit.open(.connect)
+        default: break
+        }
+    }
+
+    /// Rides that nobody rode. The first one has the mockup's numbers.
+    private func fillRides(_ model: AppModel) {
+        model.trips = []
+        guard self != .noRides else { return }
+        typealias Made = (day: Int, start: Double, minutes: Double, meters: Double, speed: Double, from: Int, to: Int, level: Int)
+        let made: [Made] = [
+            (14, 34_000.0, 2.4, 1207.0, 13.858, 99, 96, 2), (13, 61_300, 74, 24_100, 14.6, 88, 31, 3),
+            (9, 28_900, 41, 11_300, 11.9, 97, 74, 2), (2, 52_000, 6, 640, 0, 60, 59, 0), (1, 40_500, 185, 58_200, 14.1, 100, 12, 1),
+        ]
+        for (day, start, minutes, meters, speed, from, to, level) in made {
+            var noon = DateComponents()
+            (noon.year, noon.month, noon.day) = (2026, 6, day)
+            let begin = Calendar.current.date(from: noon)!.addingTimeInterval(start)
+            var ride = Trip(start: begin, end: begin.addingTimeInterval(minutes * 60), meters: meters, maxSpeedMps: speed,
+                            socStart: from, socEnd: to)
+            ride.secondsByAssist[level] = minutes * 60
+            model.trips.append(ride)
+        }
+        model.ridesWithPower = Set(model.trips.prefix(3).map(\.id))
     }
 
     private static func record(_ id: UInt16, _ a: Int, _ b: Int) -> [UInt8] {
@@ -133,6 +214,7 @@ struct DemoView: View {
             if demo != .opening {
                 pit.skipOpening()
                 if demo.place != .bike { pit.go(demo.place) }
+                demo.open(pit)
                 if demo == .apart { pit.toggleApart() }
             }
             // The build machine's simulator is too slow to wait for a flight to end.

@@ -12,46 +12,43 @@ struct BladeRoot: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     /// The person's text size, for a size of 1.
     @ScaledMetric(relativeTo: .body) private var wordScale = 1.0
-    @State private var showsPicker = false
     @State private var hint: String?
 
     /// The riding screen never covers the wheelie screen. The model says no by itself; this is the second lock.
-    private var isRiding: Bool { model.isRiding && pit.cover != .wheelie }
+    private var isRiding: Bool { model.isRiding && pit.here.hasScene }
     private var level: Int { model.currentAssist ?? 0 }
     private var accent: Color { Blade.accent(pit.handLevel ?? level) }
 
     var body: some View {
         ZStack {
             Color.black.ignoresSafeArea()
-            if pit.cover == .wheelie {
-                Covering(title: "Back to the bike", onBack: leaveCover) { WheelieView() }.transition(.identity)
+            if !pit.here.hasScene {
+                WheelieHost(onBack: leaveWheelie).transition(.identity)
             } else {
                 // The fades are in here, so they cannot reach the change to and from the wheelie screen.
                 ZStack { bike }
                     .animation(Blade.Motion.calm, value: isRiding)
-                    .animation(Blade.Motion.swap, value: pit.cover)
+                    .animation(Blade.Motion.swap, value: pit.here.page)
                     .transition(.identity)
             }
         }
         // In one frame, also inside somebody else's animation: STOP is there at once, and the drawing gone.
-        .transaction(value: pit.cover == .wheelie) {
+        .transaction(value: pit.here.hasScene) {
             $0.animation = nil
             $0.disablesAnimations = true
         }
-        .sheet(isPresented: $showsPicker) { DevicePickerView() }
         .onChange(of: scenePhase) { _, phase in
             pit.isAwake = phase == .active
             model.scenePhaseChanged(phase)
         }
-        .onChange(of: pit.cover) { _, cover in model.isWheelieOpen = cover == .wheelie }
+        .onChange(of: pit.here.blocksRiding, initial: true) { _, blocks in model.isWheelieOpen = blocks }
         .onChange(of: model.wheelieSnap.mode.isActive) { _, active in pit.feels = !active }
         .onChange(of: model.isRiding) { _, riding in
-            guard riding && pit.cover != .wheelie else { return }
+            guard riding && pit.here.hasScene else { return }
             // Everything falls away, so that the bike is there when the ride ends.
-            showsPicker = false
             pit.skipOpening()
             pit.stopTilt()
-            if pit.cover != nil { pit.uncover() }
+            pit.clear()
         }
     }
 
@@ -64,21 +61,21 @@ struct BladeRoot: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .ignoresSafeArea()
         }
-        // A keyboard in a covering screen must not squeeze the bike.
+        // A keyboard on a page must not squeeze the bike.
         .ignoresSafeArea(.keyboard)
-        if let cover = pit.cover {
-            Covering(title: "Back to the bike", onBack: leaveCover) {
-                if cover == .rides { RideLogView() } else { SettingsView() }
-            }
-            .transition(.opacity)
+        .accessibilityHidden(isRiding || pit.here.page != nil)
+        if let page = pit.here.page {
+            PageHost(page: page, accent: accent, onBack: { pit.closePage() })
+                .environment(\.wordScale, TextFit.scale(wordScale, atMost: 2.4))
+                .transition(.opacity)
         }
         if isRiding { RidingView().transition(.opacity) }
     }
 
-    private func leaveCover() {
+    private func leaveWheelie() {
         // STOP is on the wheelie screen, so the assist never runs without it.
-        if pit.cover == .wheelie { model.wheelie.leaveScreen() }
-        pit.uncover()
+        model.wheelie.leaveScreen()
+        pit.leaveWheelie()
     }
 
     // MARK: - The bike and what is around it
@@ -92,24 +89,24 @@ struct BladeRoot: View {
                       battery: { model.liveBatteryPct },
                       onEvent: { pit.happened($0) },
                       // Only where nothing of it can be seen: a paused drawing keeps its last picture.
-                      paused: isRiding || pit.cover != nil || isFrozen)
+                      paused: isRiding || pit.here.sceneRests || isFrozen)
                 .accessibilityHidden(true)
-            SceneMarks(pit: pit, layout: layout, accent: accent, isCovered: isRiding || pit.cover != nil)
+            SceneMarks(pit: pit, layout: layout, accent: accent, isCovered: isRiding || pit.here.sceneRests)
             if pit.isOpen {
                 Group {
                     if column { ColumnVeil(layout: layout) }
                     Ruler(layout: layout, place: pit.place, accent: accent, power: pit.isApart ? nil : model.power,
-                          isLive: model.hasRecentPower && !isRiding && pit.cover == nil, clock: model.clock,
+                          isLive: model.hasRecentPower && !isRiding && !pit.here.sceneRests, clock: model.clock,
                           onGo: { pit.show($0) })
                     place(layout, column: column)
-                    if !column { apartButton.pinned(layout.width - Blade.margin, layout.stageTop + 30, .trailing) }
+                    if !column && pit.here.panel == nil { apartButton.pinned(layout.width - Blade.margin, layout.stageTop + 30, .trailing) }
                     if pit.place != .bike {
                         Blade.veil.frame(height: layout.height - layout.levelY + 38).padding(.top, layout.levelY - 38)
                             .frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false)
                     }
                     LevelCaliper(pit: pit, layout: layout, level: model.currentAssist, offReason: levelOff,
-                                 refusals: model.notices.count, isCovered: isRiding || pit.cover != nil, clock: model.clock,
-                                 levelNow: { model.currentAssist }, onStep: { if pit.cover == nil { model.stepAssist(up: $0) } }, hint: $hint)
+                                 refusals: model.notices.count, isCovered: isRiding || pit.here.sceneRests, clock: model.clock,
+                                 levelNow: { model.currentAssist }, onStep: { if !pit.here.sceneRests { model.stepAssist(up: $0) } }, hint: $hint)
                     if !column { LevelLine(hint: hint, notice: model.notices.shown, offReason: levelOff, layout: layout) { model.putNoticeAway() } }
                 }
                 .environment(\.wordScale, TextFit.scale(wordScale, atMost: column ? 2.4 : 1.12))
@@ -133,9 +130,13 @@ struct BladeRoot: View {
                 PowerPlace(layout: layout, accent: accent, column: column, end: line, apart: apartButton)
             case .battery:
                 BatteryPlace(layout: layout, column: column, end: line, apart: apartButton)
-            default:
+            case .rides:
+                RidesPlace(pit: pit, layout: layout, column: column, end: line, apart: apartButton)
+            case .controller:
+                ControllerPlace(pit: pit, layout: layout, accent: accent, column: column, end: line, apart: apartButton)
+            case .bike, .wheelie:
                 BikePlace(pit: pit, layout: layout, accent: accent, column: column, end: line, apart: apartButton,
-                          onChoose: { showsPicker = true })
+                          onChoose: { pit.open(.connect) })
             }
         }
         .transition(.opacity)
@@ -170,23 +171,6 @@ struct ApartButton: View {
             Words(isApart ? "Put together" : "Take apart", Blade.Size.action, .medium, Blade.ink)
         }
         .buttonStyle(EngravedStyle())
-    }
-}
-
-/// A screen from build 8 over everything, on black, with the way back above it.
-struct Covering<Content: View>: View {
-    let title: String
-    let onBack: () -> Void
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Button(action: onBack) { Words(title, Blade.Size.action, .medium, Blade.ink) }
-                .buttonStyle(EngravedStyle())
-                .padding(.horizontal, Blade.margin)
-            content
-        }
-        .background(Color.black.ignoresSafeArea())
     }
 }
 
@@ -277,13 +261,7 @@ struct Column<Content: View>: View {
                     .padding(.vertical, 12)
             }
             .scrollIndicators(.visible)
-            .mask {
-                // Lines that go on below sink away instead of being cut in half.
-                VStack(spacing: 0) {
-                    Rectangle()
-                    LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom).frame(height: 22)
-                }
-            }
+            .modifier(SinkingEdge())
             end
         }
         .environment(\.wordsWrap, true)

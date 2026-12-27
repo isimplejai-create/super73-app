@@ -3,6 +3,9 @@ import Foundation
 /// Rides and Controller: a large number under the drawing, three lines about it, a fourth one apart from them, and what
 /// you can do there. Baselines like those of ScreenGrid, counted up from the level control.
 struct FactGrid {
+    /// Between actions that stand in a row.
+    static let between = 14.0
+
     let caption, phraseCaption, big, bigSize, note, last, actions: Double
     private let first, step: Double
 
@@ -20,4 +23,10 @@ struct FactGrid {
     }
 
     func row(_ i: Int) -> Double { first + step * Double(i) }
+
+    /// How large the number is, so that its unit fits beside it.
+    func size(of number: String, room: Double, unit: Double) -> Double {
+        let left = unit > 0 ? room - unit - 8 : room
+        return min(bigSize, TextFit.size(slots: TextFit.slots(number, atLeast: 3), width: left, height: 1000))
+    }
 }

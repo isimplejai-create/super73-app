@@ -190,7 +190,7 @@ struct BikePlace: View {
         case .idle: return model.rememberedName == nil ? "Switch the bike on, then choose its display."
             : "Switch the bike on and close the SUPER73 app."
         case .starting, .scanning, .connecting, .discovering, .signingIn: return "Keep the bike on and near the phone."
-        case .signInRefused: return "Check the sign-in key in Controller, then reconnect."
+        case .signInRefused: return "Check the sign-in key, then reconnect."
         case let .failed(reason):
             // The reason can be a sentence from iOS, and all of it is here.
             let end = reason.hasSuffix(".") ? "" : "."
@@ -243,7 +243,7 @@ struct BikePlace: View {
         switch model.phase {
         case .ready:
             return [
-                Action(title: "How to unlock") { pit.show(.controller) },
+                Action(title: "How to unlock") { pit.open(.parkLock) },
                 Action(title: "Change display", isOff: isBusy, run: onChoose),
                 Action(title: "Disconnect", isOff: isBusy) {
                     pit.showsLink = false
@@ -254,6 +254,9 @@ struct BikePlace: View {
             return [Action(title: "Open Settings", run: openSettings)]
         case .unsupported, .poweredOff:
             return []
+        case .signInRefused:
+            return [Action(title: "Reconnect") { model.link.reconnect() }, Action(title: "Sign-in key") { pit.open(.key) },
+                    Action(title: "Change display", isOff: isBusy, run: onChoose)]
         default:
             guard model.rememberedName != nil else { return [Action(title: "Choose display", isOff: isBusy, run: onChoose)] }
             return [Action(title: "Reconnect") { model.link.reconnect() },

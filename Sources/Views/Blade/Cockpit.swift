@@ -8,7 +8,9 @@ import UIKit
 final class Cockpit: ObservableObject {
     let engine = SceneEngine()
 
-    @Published private(set) var place = Place.bike
+    /// The place, and what lies over it.
+    @Published private(set) var here = Whereabouts()
+    var place: Place { here.place }
     @Published private(set) var isApart = false
     /// The opening is over: words and controls are there.
     @Published private(set) var isOpen = false
@@ -16,9 +18,6 @@ final class Cockpit: ObservableObject {
     @Published private(set) var isMoving = true
     /// The level in hand while the jaws are held.
     @Published private(set) var handLevel: Int?
-    /// A screen that covers everything. Controller, Wheelie and Rides are still build 8's.
-    @Published private(set) var cover: Place?
-
     /// The connection's own buttons are out, although it is connected.
     @Published var showsLink = false
 
@@ -54,32 +53,58 @@ final class Cockpit: ObservableObject {
         isMoving = true
     }
 
-    /// Back from a covering screen.
-    func uncover() {
-        setCover(nil)
+    /// Back from the wheelie screen.
+    func leaveWheelie() {
         if engine.place != .bike { engine.go(.bike) }
         arrive()
     }
 
+    /// Goes to the place of a list, and opens it.
+    func show(_ p: Panel) {
+        if p.place != engine.place { engine.go(p.place) }
+        arrive()
+        move { $0.show(p) }
+        Feel.tap()
+    }
+
+    func closePanel() {
+        move { $0.closePanel() }
+        Feel.tap()
+    }
+
+    func open(_ p: Page) {
+        move { $0.open(p) }
+        tilt.stop()
+        Feel.tap()
+    }
+
+    func closePage() {
+        move { $0.closePage() }
+        isMoving = true
+    }
+
+    /// The riding screen comes.
+    func clear() { move { $0.clear() } }
+
     /// The engine knows where it is at once, but tells it with the next frame, and with none while it is covered.
     private func arrive() {
-        place = engine.place
+        move { $0.go(engine.place) }
         isMoving = true
-        let covering: Place? = [.controller, .wheelie, .rides].contains(place) ? place : nil
-        if cover != covering { setCover(covering) }
-        if covering != nil { tilt.stop() }
+        if here.sceneRests { tilt.stop() }
     }
 
     /// The wheelie screen comes and goes in one frame, whatever animation this happens in: STOP is never half there.
-    private func setCover(_ next: Place?) {
-        guard cover != next else { return }
-        guard cover == .wheelie || next == .wheelie else {
-            cover = next
+    private func move(_ change: (inout Whereabouts) -> Void) {
+        var next = here
+        change(&next)
+        guard next != here else { return }
+        guard next.hasScene != here.hasScene else {
+            here = next
             return
         }
         var atOnce = Transaction()
         atOnce.disablesAnimations = true
-        withTransaction(atOnce) { cover = next }
+        withTransaction(atOnce) { here = next }
     }
 
     func skipOpening() {
@@ -113,7 +138,7 @@ final class Cockpit: ObservableObject {
 
     /// `isCovered`: the drawing is about to stop. The display may ask once more after that, and must not wake the sensor.
     func inputs(watts: Double?, level: Int, reduceMotion: Bool, isCovered: Bool) -> SceneInputs {
-        let lean = tilt.read(on: !reduceMotion && !isCovered && cover == nil && isAwake)
+        let lean = tilt.read(on: !reduceMotion && !isCovered && !here.sceneRests && isAwake)
         let now = RideClock.now
         if !engine.isStill { lastMoved = now }
         // A trembling hand would otherwise start and stop everything that follows the drawing.

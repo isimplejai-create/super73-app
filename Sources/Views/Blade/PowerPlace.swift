@@ -147,7 +147,7 @@ struct PowerPlace: View {
         Button {
             let now = model.clock()
             let samples = model.power.runs(from: now - PowerLog.keep, to: now).flatMap { $0 }
-            shared = SharedFile(csv: RideSamples(tripID: UUID(), samples: samples).csv())
+            shared = SharedFile(csv: RideSamples(tripID: UUID(), samples: samples).csv(), name: "RX-battery-readings.csv")
         } label: {
             Words("Share CSV", Blade.Size.caption, .medium, Blade.ink)
         }
@@ -155,24 +155,4 @@ struct PowerPlace: View {
         .disabled(!model.hasRecentPower)
         .accessibilityHint("Shares the last 90 seconds of battery readings")
     }
-}
-
-private struct SharedFile: Identifiable {
-    let url: URL
-    var id: URL { url }
-
-    init?(csv: String) {
-        url = FileManager.default.temporaryDirectory.appendingPathComponent("RX-battery-readings.csv")
-        guard (try? Data(csv.utf8).write(to: url, options: .atomic)) != nil else { return nil }
-    }
-}
-
-private struct ShareSheet: UIViewControllerRepresentable {
-    let url: URL
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: [url], applicationActivities: nil)
-    }
-
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
 }

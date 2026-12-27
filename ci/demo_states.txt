@@ -23,3 +23,26 @@ wheelie  60  -demo wheelie
 wheelieMain  60  -demo wheelieMain
 largeWheelie  60  -demo wheelieMain -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
 failed  60  -demo failed
+noRides  60  -demo noRides
+recording  60  -demo recording
+ridesList  60  -demo ridesList
+undo  60  -demo undo
+energy  60  -demo energy
+settings  60  -demo settings
+locationDenied  60  -demo locationDenied
+key  60  -demo key
+wheelieSettings  60  -demo wheelieSettings
+parkLock  60  -demo parkLock
+diagnostics  60  -demo diagnostics
+connect  60  -demo connect
+signInRefused  60  -demo signInRefused
+bluetoothOff  60  -demo bluetoothOff
+wheelieArmed  60  -demo wheelieArmed
+largeRides  60  -demo rides -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+largeRidesList  60  -demo undo -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+largeController  60  -demo controller -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+largeSettings  60  -demo settings -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+largeWheelieSettings  60  -demo wheelieSettings -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+largeArmed  60  -demo wheelieArmed -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+wideRides  60  -demo rides -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
+wideController  60  -demo controller -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL

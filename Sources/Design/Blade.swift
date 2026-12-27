@@ -45,6 +45,10 @@ enum Blade {
         static let action = 20.0
         static let value = 25.0
         static let level = 23.0
+        /// Over a page.
+        static let title = 34.0
+        /// Minus and plus.
+        static let sign = 30.0
         static let levelNow = 32.0
         static let unit = 38.0
         /// A sentence where a number would be.
@@ -241,6 +245,7 @@ struct EngravedStyle: ButtonStyle {
 /// A label, a hairline and a value, like an entry on a data plate.
 struct Entry: View {
     @Environment(\.wordScale) private var scale
+    @Environment(\.wordsWrap) private var wraps
     let label: String
     let value: String
     var note: String?
@@ -254,8 +259,10 @@ struct Entry: View {
             } else {
                 HStack(alignment: .firstTextBaseline, spacing: 8) {
                     name.fixedSize()
-                    Blade.rule.frame(height: 1).alignmentGuide(.firstTextBaseline) { $0[.bottom] + 5 }
-                    number.fixedSize()
+                    Blade.rule.frame(minWidth: 8, maxWidth: .infinity, minHeight: 1, maxHeight: 1)
+                        .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 5 }
+                    // Where words may take more lines, a long value does so instead of running off the screen.
+                    number.fixedSize(horizontal: !wraps, vertical: true).layoutPriority(1)
                 }
             }
             if let note { Words(note, Blade.Size.note) }
