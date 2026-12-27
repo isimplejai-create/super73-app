@@ -126,6 +126,9 @@ final class Renderer {
         commands.commit()
         lastFrame = commands
         turn = (turn + 1) % Self.framesUnderWay
+        #if targetEnvironment(simulator)
+        if encoder != nil { LoopTiming.frames += 1 }
+        #endif
         return encoder != nil
     }
 

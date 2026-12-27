@@ -15,6 +15,8 @@ enum Demo: String {
     case wheelieMain, failed
     /// As it looks while the assist runs, and after a fault. Nothing is armed: there is no bike and no sensor here.
     case wheelieArmed, wheelieFaulted
+    /// No picture: LoopTiming runs, on the wheelie screen and then on the bike.
+    case timing
     case noRides, underway, ridesList, undo, energy
     case settings, locationDenied, key, wheelieSettings, parkLock, diagnostics
     case connect, signInRefused, bluetoothOff
@@ -30,7 +32,7 @@ enum Demo: String {
         let silence = self == .noReading ? 5.0 : 0
         var time = 0.0
         model.clock = { time }
-        model.settings.acknowledgedR341 = [.wheelieMain, .wheelieArmed, .wheelieFaulted, .wheelieSettings].contains(self)
+        model.settings.acknowledgedR341 = [.wheelieMain, .wheelieArmed, .wheelieFaulted, .wheelieSettings, .timing].contains(self)
         model.settings.keyHex = ""
         fillRides(model)
         let phases: [Demo: LinkPhase] = [.connect: .idle, .key: .signInRefused, .signInRefused: .signInRefused, .bluetoothOff: .poweredOff]
@@ -146,7 +148,7 @@ enum Demo: String {
         case .controller, .key, .wheelieSettings, .parkLock, .diagnostics, .lockReady, .lockRunning, .lockSent, .lockStopped,
              .lockRefused: return .controller
         case .rides, .noRides, .underway: return .rides
-        case .wheelie, .wheelieMain, .wheelieArmed, .wheelieFaulted: return .wheelie
+        case .wheelie, .wheelieMain, .wheelieArmed, .wheelieFaulted, .timing: return .wheelie
         default: return .bike
         }
     }
@@ -299,7 +301,14 @@ struct DemoView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             let isActive = UIApplication.shared.applicationState == .active
             guard isActive && active >= 5 && demo.isTrue(of: model) else { return report(to: file, active: isActive ? active + 1 : 0) }
-            try? Data().write(to: URL(fileURLWithPath: file))
+            guard demo == .timing else {
+                try? Data().write(to: URL(fileURLWithPath: file))
+                return
+            }
+            Task { @MainActor in
+                // Whole or not at all, because somebody waits for it.
+                if let text = await LoopTiming.run(pit) { try? Data(text.utf8).write(to: URL(fileURLWithPath: file), options: .atomic) }
+            }
         }
     }
 }

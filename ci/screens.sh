@@ -66,6 +66,15 @@ for phone in "$large" "$small"; do
     kill -0 "$pid" 2>/dev/null || { echo "$file: the app is no longer running"; status=1; }
     echo "$(date +%T) $file"
   done 3< "$here/demo_states.txt"
+  # Not a picture: how evenly the wheelie loop's timer runs, once per phone. The numbers never fail the run, because this
+  # is a shared, virtual Mac. Two times 20 s, and the start of the app.
+  if [ "$part" != 2 ]; then
+    ready="${TMPDIR:-/tmp}/ready-timing"; rm -f "$ready"
+    xcrun simctl terminate "$udid" local.super73.rx 2>/dev/null
+    xcrun simctl launch "$udid" local.super73.rx -demo timing -ready "$ready" > /dev/null
+    for _ in $(seq 180); do [ -s "$ready" ] && break; sleep 1; done
+    if [ -s "$ready" ]; then cp "$ready" "$out/timing-$name.txt"; cat "$ready"; else echo "the loop timing was not measured"; status=1; fi
+  fi
   xcrun simctl shutdown "$udid"
   while read -r one other <&3; do
     a="$out/$name-$one.png"; b="$out/$name-$other.png"
