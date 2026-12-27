@@ -7,7 +7,7 @@ import XCTest
 final class LockSimulationTests: XCTestCase {
     private struct Faults {
         var name = "clean", lost = 0.0, late = 0.0, stale = 0.0, sticks = 0.0, hand = 0.0, drop = 0.0, jump = 0.0, assist = 0.0
-        var refuse = 0.0, cancel = 0.0, silent = 0.0, busy = 0.0
+        var refuse = 0.0, takesRefused = 0.0, cancel = 0.0, silent = 0.0, busy = 0.0
         var ack = 0.06...0.4
     }
 
@@ -48,6 +48,8 @@ final class LockSimulationTests: XCTestCase {
         var sends: [(level: Int, t: Double)] = [], writes: [Double] = [], isOpen = false, answered = -1e9
         var report: LockCode.Report?, endedAt = 0.0
         var isLinked = true, dropped = false, unanswered = false, usedHand = false, wasStale = false, reached = false
+        /// Refused, and not taken.
+        var refusals = 0
         var wrong: [String] = []
 
         init(seed: UInt64, goal: LockCode.Goal, start: Int, faults: Faults) {
@@ -132,7 +134,19 @@ final class LockSimulationTests: XCTestCase {
                     if isLate { at(t + g.between(0.6, 4)) { if self.isLinked { self.writing = nil; self.hear(n) } } }
                 }
             } else if g.happens(f.refuse) {
-                at(t + ack) { [self] in if isMine() { writing = nil; answer(.failed, took: ack) } }
+                at(t + ack) { [self] in 
+                    guard isMine() else { return }
+                    writing = nil
+                    // Refused, and taken all the same. The report comes before the answer, or a little later.
+                    if !g.happens(f.takesRefused) {
+                        refusals += 1
+                    } else {
+                        reached = true
+                        if real != n { real = n; controller.set(n, t) }
+                        if g.happens(0.5) { hear(n) } else { at(t + g.between(0.01, 0.4)) { if self.isLinked { self.hear(self.real) } } }
+                    }
+                    answer(.failed, took: ack)
+                }
             } else {
                 at(t + ack * g.between(0.2, 0.95)) { self.bikeTakes(n) }
                 at(t + ack) { [self] in
@@ -248,7 +262,6 @@ final class LockSimulationTests: XCTestCase {
             if r.isUntouched && reached { wrong.append("says that nothing has changed") }
             if real == 4 && !dropped && !unanswered && !bike.isAssistActive && !usedHand && refusals < 3 { wrong.append("left at +4") }
         }
-        var refusals: Int { report?.lines.contains { $0.contains("has not confirmed") } == true && !(report?.isAtZero ?? true) ? 3 : 0 }
     }
 
     private func check(_ f: Faults, _ count: Int = 40, file: StaticString = #filePath, line: UInt = #line) {
@@ -281,8 +294,9 @@ final class LockSimulationTests: XCTestCase {
     func testReadings() { check(Faults(name: "readings", jump: 0.15, cancel: 0.5, silent: 0.2)) }
     func testAssist() { check(Faults(name: "assist", assist: 1, refuse: 0.15)) }
     func testRefused() { check(Faults(name: "refused", refuse: 0.1, cancel: 0.3)) }
+    func testRefusedAndTaken() { check(Faults(name: "refused and taken", refuse: 0.1, takesRefused: 1, cancel: 0.3), 100) }
     func testAllOfIt() {
         check(Faults(name: "all", lost: 0.04, late: 0.04, stale: 0.1, sticks: 0.3, hand: 0.3, drop: 0.2, jump: 0.02, assist: 0.1,
-                     refuse: 0.05, cancel: 0.2, silent: 0.05, busy: 0.1, ack: 0.06...0.9), 100)
+                     refuse: 0.05, takesRefused: 0.3, cancel: 0.2, silent: 0.05, busy: 0.1, ack: 0.06...0.9), 100)
     }
 }

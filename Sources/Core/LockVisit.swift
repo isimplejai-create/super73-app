@@ -30,5 +30,6 @@ struct LockVisit {
         guard isReady != wasReady else { return }
         wasReady = isReady
         if report?.stop == nil { report = nil }
+        report?.linkIsOver()
     }
 }

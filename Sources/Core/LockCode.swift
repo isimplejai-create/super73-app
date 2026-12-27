@@ -144,7 +144,9 @@ struct LockCode {
     private var run: Run?
     private var bike = Bike()
     /// The level the bike reports. Nil without a connection.
-    private(set) var level: Int?
+    private(set) var level: Int? { didSet { if let level { lastLevel = level } } }
+    /// The same, kept when the connection ends.
+    private var lastLevel: Int?
     private var watch = CodeWatch()
     private var zeroAt: Double?
     private var changedAt = -Double.infinity
@@ -196,8 +198,16 @@ struct LockCode {
         guard var r = run else { return }
         defer { run = r }
         if let target = r.open {
-            if new != target && new != r.at { change(&r, to: new) }
+            if new == r.unsure, new != r.at {
+                r.arrived(at: new)
+                r.unsure = nil
+            } else if new != target && new != r.at { change(&r, to: new) }
         } else if new == r.at {
+            r.doubtSince = nil
+        } else if new == r.unsure {
+            // Refused, and taken all the same.
+            r.arrived(at: new)
+            r.unsure = nil
             r.doubtSince = nil
         } else if new == r.was {
             r.doubtSince = r.doubtSince ?? now
@@ -318,9 +328,14 @@ struct LockCode {
             }
         case .failed:
             r.isUntouched = false
-            r.unsure = target
-            if r.stop != nil || r.isCodeDone { miss(&r) }
-            if r.stop == nil { r.stop = .failed(target) }
+            if r.stop == nil && !r.isCodeDone {
+                r.stop = .failed(target)
+            } else {
+                if level != target { miss(&r) }
+                r.stop = r.stop ?? .failed(target)
+            }
+            // The bike's own word counts more than the answer.
+            if level == target { r.arrived(at: target) } else { r.unsure = target }
         case .noAnswer:
             // It can still arrive, and nobody knows where the bike is then.
             r.stop = .noAnswer(target)
@@ -328,8 +343,12 @@ struct LockCode {
             r.unanswered = target
             r.isSilent = true
         case .notSent:
-            // Nothing was written, so the same level can be asked for again.
-            if r.stop != nil {
+            // Nothing was written, so the same level can be asked for again. Not if somebody was quicker on the display.
+            if level == target {
+                r.arrived(at: target)
+                r.unsure = nil
+                r.stop = r.stop ?? .changed
+            } else if r.stop != nil {
                 miss(&r)
             } else {
                 r.waits += 1
@@ -358,6 +377,11 @@ struct LockCode {
             }
             change(&r, to: level)
         }
+        // The way down begins where the bike says that it is, and never where the app remembers it.
+        if let level, level != r.at {
+            if r.stop == nil { r.stop = .changed }
+            r.arrived(at: level)
+        }
         if r.isSilent || bike.isAssistActive { return end(r) }
 
         var next: Int?
@@ -366,7 +390,14 @@ struct LockCode {
             if next == nil && r.stop == nil && r.steps.isEmpty { return end(r) }
         }
         if r.stop != nil {
-            if r.at == 0 { return end(r) }
+            if r.at == 0 {
+                // A refused +1 can have been taken all the same. Then the bike says so in a moment.
+                guard r.unsure == nil || now - r.overAt >= Self.doubt else {
+                    run = r
+                    return nil
+                }
+                return end(r)
+            }
             next = r.at - 1
         }
         guard let next, now >= r.sentAt + Self.pace, now >= r.overAt + Self.gap else {
@@ -416,7 +447,8 @@ struct LockCode {
         }
         run = nil
         return .over(Report(goal: r.goal, stop: r.stop, levels: r.levels, codes: r.codes, mayBeCapped: mayBeCapped,
-                            isAtZero: r.at == 0 && lost == nil && !r.isDisputed, isUntouched: r.isUntouched && lost == nil))
+                            isAtZero: r.at == 0 && lost == nil && !r.isDisputed, lastLevel: lastLevel,
+                            isUntouched: r.isUntouched && lost == nil))
     }
 
     // MARK: - For the page
@@ -516,15 +548,22 @@ extension LockCode {
         /// going up after a stop.
         let mayBeCapped: Bool
         let isAtZero: Bool
+        /// What the bike reported last, also when the connection ended after that.
+        let lastLevel: Int?
         /// Nothing can have reached the bike.
         let isUntouched: Bool
         /// The answer that was missing came after the end.
         private(set) var isAnsweredLate = false
+        /// There was another connection after the end, or there is none now. A missing answer does not matter any more.
+        private(set) var isLinkOver = false
 
-        init(goal: Goal, stop: Stop?, levels: [Int], codes: Set<LevelCode>, mayBeCapped: Bool, isAtZero: Bool, isUntouched: Bool) {
+        init(goal: Goal, stop: Stop?, levels: [Int], codes: Set<LevelCode>, mayBeCapped: Bool, isAtZero: Bool, lastLevel: Int?,
+             isUntouched: Bool) {
             (self.goal, self.stop, self.levels, self.codes) = (goal, stop, levels, codes)
-            (self.mayBeCapped, self.isAtZero, self.isUntouched) = (mayBeCapped, isAtZero, isUntouched)
+            (self.mayBeCapped, self.isAtZero, self.lastLevel, self.isUntouched) = (mayBeCapped, isAtZero, lastLevel, isUntouched)
         }
+
+        mutating func linkIsOver() { isLinkOver = true }
 
         /// `ok`: the bike took the level after all. If not, still nobody knows.
         mutating func heardLate(_ ok: Bool) {
@@ -549,8 +588,8 @@ extension LockCode {
             let first = "\(title) \(lines[0])"
             if stop == nil { return first }
             if case let .noAnswer(level) = stop, !isAnsweredLate {
-                return "\(title) No answer for \(name(level)). The level control stays off until the bike answers. "
-                    + "Sooner: tap Disconnect, then Reconnect."
+                return "\(title) No answer for \(name(level)). The bike may or may not be locked. "
+                    + "If the level control stays off, tap Disconnect, then Reconnect."
             }
             return first + (isUntouched ? " \(lines[1])" : " The bike may or may not be locked. The page \"Lock and speed cap\" says more.")
         }
@@ -558,11 +597,16 @@ extension LockCode {
         /// The bike's own word on where it is, when that is not what everybody expects or was in doubt.
         func now(level: Int?) -> String? {
             guard let level, level != 0 || !(isAtZero || isUntouched) else { return nil }
+            // The report has just said that, unless there was another connection.
+            if level == lastLevel && level != 0 && !isLinkOver && stop != .block(.notConnected) { return nil }
             return "The bike says that it is at \(name(level)) now."
         }
 
         /// It went from 0 to +4, or may have, so the bike can be locked now.
-        var mayBeLocked: Bool { goal == .lock && (levels.contains(4) || stop == .noAnswer(4)) }
+        var mayBeLocked: Bool { goal == .lock && (levels.contains(4) || stop == .noAnswer(4) || stop == .failed(4)) }
+
+        /// For a run that sent nothing: the level stays what it was.
+        private var stays: String { lastLevel.map { $0 == 0 ? "" : " The bike is at \(name($0))." } ?? "" }
 
         var lines: [String] {
             var lines: [String] = []
@@ -572,7 +616,7 @@ extension LockCode {
                 } else {
                     lines.append(stop.words)
                 }
-                if isUntouched { return lines + ["No level was sent, so nothing has changed."] }
+                if isUntouched { return lines + ["No level was sent, so the app has changed nothing." + stays] }
                 if !levels.isEmpty { lines.append("Levels sent: \(levels.map(name).joined(separator: ", ")).") }
                 if codes.contains(.lock) {
                     lines.append("The whole lock code was entered.")
@@ -589,10 +633,13 @@ extension LockCode {
                 if goal == .unlockCapped { lines.append("The bike does not report the cap. Check your speed on GPS.") }
             }
             if mayBeCapped { lines.append("The way down can also have set the 20 mph cap. The unlock code lifts it.") }
-            if case .noAnswer = stop, !isAnsweredLate {
+            if case .noAnswer = stop, !isAnsweredLate, !isLinkOver {
                 lines.append("The level control stays off until the bike answers. To get it back sooner, tap Disconnect, then Reconnect.")
             }
-            if !isAtZero { lines.append("The bike may not be at level 0. Look at its display and go down to 0 first.") }
+            if !isAtZero {
+                let last = lastLevel.map { $0 == 0 ? "" : ": the last it reported is \(name($0))" } ?? ""
+                lines.append("The bike may not be at level 0\(last). Look at its display and go down to 0 first.")
+            }
             return lines
         }
     }

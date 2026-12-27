@@ -35,6 +35,8 @@ private final class Rig {
     private(set) var sent: [(level: Int, t: Double)] = []
     private(set) var confirmed: [(level: Int, t: Double)] = []
     private(set) var report: LockCode.Report?
+    /// Where the bike is, whatever the app thinks.
+    var real = 0
     private var open: (level: Int, due: Double, n: Int, wrote: Double)?
     private var lastSpeed = -10.0, lastAmps = -10.0
     var onStep: (Rig) -> Void = { _ in }
@@ -43,6 +45,7 @@ private final class Rig {
         code.link(bike, now: now)
         for level in levels {
             code.reported(level, now: now)
+            real = level ?? 0
             wait(0.6)
         }
         wait(standing)
@@ -59,6 +62,7 @@ private final class Rig {
             let how = answer(o.n, o.level)
             if how == .confirmed {
                 code.reported(o.level, now: now)
+                real = o.level
                 confirmed.append((o.level, now))
             }
             code.written(how, now: now, took: now - o.wrote)
@@ -541,6 +545,83 @@ final class LockCodeTests: XCTestCase {
         XCTAssertEqual(r?.isAtZero, false)
     }
 
+    // MARK: The bike is at the level that was asked for, but not by a confirmed write
+
+    private enum Way: CaseIterable { case byHand, refusedReportedFirst, refusedReportedAfter }
+
+    /// At every step of every code, from every level: the display's button is quicker than the write, which the link then does
+    /// not send any more, or the bike refuses the write and takes the level all the same.
+    func testTheWayDownStartsWhereTheBikeSaysItIs() {
+        for goal in LockCode.Goal.allCases {
+            for from in 0...4 {
+                let whole = Rig(at: from)
+                whole.run(goal)
+                for n in 1...whole.sent.count {
+                    for way in Way.allCases {
+                        let what = "\(goal) from \(from), write \(n), \(way)"
+                        let rig = Rig(at: from)
+                        var late: (level: Int, t: Double)?
+                        rig.answer = { [unowned rig] k, level in
+                            // Like the link: one step from where the bike is, or it does not write.
+                            guard k == n else { return abs(level - rig.real) == 1 ? .confirmed : .notSent }
+                            rig.real = level
+                            if way == .refusedReportedAfter { late = (level, rig.now + 0.15) } else { rig.code.reported(level, now: rig.now) }
+                            return way == .byHand ? .notSent : .failed
+                        }
+                        rig.onStep = { r in
+                            guard let l = late, r.now >= l.t else { return }
+                            late = nil
+                            r.code.reported(l.level, now: r.now)
+                        }
+                        let r = rig.run(goal)!
+                        XCTAssertEqual(rig.real, 0, "\(what): sent \(rig.levels)")
+                        XCTAssertEqual(r.isAtZero, true, what)
+                        XCTAssertEqual(r.stop, way == .byHand ? .changed : .failed(whole.levels[n - 1]), what)
+                        // Only down from there.
+                        for (a, b) in zip(rig.sent.dropFirst(n - 1), rig.sent.dropFirst(n)) { XCTAssertEqual(b.level, a.level - 1, what) }
+                        let made = rig.controller(after: [from]).made
+                        if goal != .lock { XCTAssertFalse(made.contains(.lock), what) }
+                    }
+                }
+            }
+        }
+    }
+
+    /// A refusal that was taken all the same is a step down, so it does not count towards giving up.
+    func testEveryWriteRefusedAndTakenStillEndsAt0() {
+        for first in 1...8 {
+            let rig = Rig(at: 2)
+            rig.answer = { [unowned rig] n, level in
+                guard n >= first else { return .confirmed }
+                rig.real = level
+                rig.code.reported(level, now: rig.now)
+                return .failed
+            }
+            XCTAssertEqual(rig.run(.unlock)?.isAtZero, true, "from write \(first)")
+            XCTAssertEqual(rig.real, 0, "from write \(first)")
+        }
+    }
+
+    /// Whatever ends it above 0, the report says which level the bike reported last.
+    func testAnEndAbove0NamesTheLevel() {
+        let rig = Rig(at: 2)
+        rig.answer = { n, _ in n >= 5 ? .failed : .confirmed }   // no way down from +4
+        let r = rig.run(.unlock)!
+        XCTAssertEqual(r.lastLevel, 4)
+        XCTAssertTrue(r.lines.contains("The bike may not be at level 0: the last it reported is +4. Look at its display and go down to 0 first."), "\(r.lines)")
+
+        let lost = Rig(at: 2)
+        lost.onStep = { if $0.levels.count == 5 { $0.bike.isReady = false } }
+        XCTAssertEqual(lost.run(.unlock)?.lastLevel, 4, "also when the link is gone")
+
+        let none = Rig(at: 3)
+        none.onStep = { r in
+            r.bike.isAssistActive = r.code.isRunning
+            r.code.link(r.bike, now: r.now)
+        }
+        XCTAssertEqual(none.run(.unlock)?.lines.last, "No level was sent, so the app has changed nothing. The bike is at +3.")
+    }
+
     // MARK: A link that has to wait for its turn
 
     func testThePaceCountsFromTheRealWrite() {
@@ -769,6 +850,8 @@ final class LockCodeTests: XCTestCase {
     func testThePageSaysWhereTheBikeIsNow() {
         let bad = report(.unlock, .block(.notConnected), levels: [3, 2, 3, 4], codes: [.unlock], atZero: false)
         XCTAssertNil(bad.now(level: nil))
+        XCTAssertNil(report(.unlock, .failed(3), atZero: false).now(level: 4), "the report has just said that")
+        XCTAssertEqual(report(.unlock, .failed(3), atZero: false).now(level: 3), "The bike says that it is at +3 now.")
         XCTAssertEqual(bad.now(level: 4), "The bike says that it is at +4 now.")
         XCTAssertEqual(bad.now(level: 0), "The bike says that it is at 0 now.")
         XCTAssertNil(report(.unlock, .cancelled).now(level: 0), "that is what everybody expects")
@@ -785,7 +868,7 @@ final class LockCodeTests: XCTestCase {
 
     private func report(_ goal: LockCode.Goal, _ stop: LockCode.Stop?, levels: [Int] = [3, 2, 1, 0], codes: Set<LevelCode> = [],
                         capped: Bool = false, atZero: Bool = true) -> LockCode.Report {
-        LockCode.Report(goal: goal, stop: stop, levels: levels, codes: codes, mayBeCapped: capped, isAtZero: atZero,
+        LockCode.Report(goal: goal, stop: stop, levels: levels, codes: codes, mayBeCapped: capped, isAtZero: atZero, lastLevel: atZero ? 0 : 4,
                         isUntouched: levels.isEmpty)
     }
 
@@ -806,9 +889,9 @@ final class LockCodeTests: XCTestCase {
     func testTheShortFormFitsAboveTheCaliper() {
         XCTAssertEqual(report(.unlock, nil, codes: [.unlock]).short,
                        "Unlock code sent. The bike does not say if it is locked. Check at level 0, on level ground: open the throttle slowly.")
-        XCTAssertEqual(report(.unlock, .noAnswer(3)).short, "Stopped. No answer for +3. The level control stays off until the bike answers. "
-            + "Sooner: tap Disconnect, then Reconnect.")
-        XCTAssertEqual(report(.unlock, .cancelled, levels: []).short, "Stopped. You cancelled. No level was sent, so nothing has changed.")
+        XCTAssertEqual(report(.unlock, .noAnswer(3)).short, "Stopped. No answer for +3. The bike may or may not be locked. "
+            + "If the level control stays off, tap Disconnect, then Reconnect.", "true before and after another connection")
+        XCTAssertEqual(report(.unlock, .cancelled, levels: []).short, "Stopped. You cancelled. No level was sent, so the app has changed nothing.")
         XCTAssertEqual(report(.unlock, .cancelled).short, "Stopped. You cancelled. The bike may or may not be locked. The page \"Lock and speed cap\" says more.")
         for goal in LockCode.Goal.allCases {
             for stop in stops.map(Optional.init) + [nil] {
@@ -835,7 +918,7 @@ final class LockCodeTests: XCTestCase {
                 XCTAssertTrue(all.contains("may not be at level 0"), all)
             }
             let none = report(goal, .cancelled, levels: [])
-            XCTAssertEqual(none.lines, ["You cancelled.", "No level was sent, so nothing has changed."])
+            XCTAssertEqual(none.lines, ["You cancelled.", "No level was sent, so the app has changed nothing."])
         }
         XCTAssertTrue(report(.unlockCapped, .cancelled, codes: [.unlock]).lines
             .contains("The whole unlock code was entered. The cap code was not."))
@@ -859,7 +942,7 @@ final class LockCodeTests: XCTestCase {
                 let r = rig.run(.unlock)
                 XCTAssertEqual(r?.levels, [])
                 XCTAssertEqual(r?.isUntouched, isUntouched, "\(answer)")
-                XCTAssertEqual(r!.lines.contains { $0.contains("nothing has changed") }, isUntouched)
+                XCTAssertEqual(r!.lines.contains { $0.contains("has changed nothing") }, isUntouched)
             }
         }
         let rig = Rig(at: 0)

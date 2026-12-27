@@ -3,7 +3,7 @@ import XCTest
 /// How long the end of a code stays on its page, and which page may close it.
 final class LockVisitTests: XCTestCase {
     private func report(_ stop: LockCode.Stop?) -> LockCode.Report {
-        LockCode.Report(goal: .unlock, stop: stop, levels: [3], codes: [], mayBeCapped: false, isAtZero: stop == nil, isUntouched: false)
+        LockCode.Report(goal: .unlock, stop: stop, levels: [3], codes: [], mayBeCapped: false, isAtZero: stop == nil, lastLevel: stop == nil ? 0 : 3, isUntouched: false)
     }
 
     func testAWarningOutlastsALinkThatComesBack() {
@@ -60,6 +60,24 @@ final class LockVisitTests: XCTestCase {
         XCTAssertTrue(v.leave(2, isRunning: true))
         XCTAssertFalse(v.isOpen)
         XCTAssertFalse(v.leave(2, isRunning: true), "once")
+    }
+
+    /// Another connection gives the level control back.
+    func testTheLevelControlIsBackAfterAnotherConnection() {
+        func saysOff(_ v: LockVisit) -> Bool { v.report!.lines.contains { $0.contains("level control stays off") } }
+        var v = LockVisit()
+        v.link(isReady: true)
+        v.ended(report(.noAnswer(3)))
+        v.link(isReady: true)
+        XCTAssertTrue(saysOff(v))
+        v.link(isReady: false)
+        XCTAssertFalse(saysOff(v))
+        v.link(isReady: true)
+        XCTAssertFalse(saysOff(v))
+        XCTAssertTrue(v.report!.lines.contains { $0.contains("may not be at level 0") }, "the warning itself stays")
+        // The next one says it again.
+        v.ended(report(.noAnswer(3)))
+        XCTAssertTrue(saysOff(v))
     }
 
     func testALateAnswerReachesTheReport() {
