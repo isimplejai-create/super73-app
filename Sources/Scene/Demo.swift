@@ -13,8 +13,8 @@ enum Demo: String {
     case controller, rides, wheelie
     /// The wheelie screen itself, with ARM and STOP, and a connection that failed with a long reason from iOS.
     case wheelieMain, failed
-    /// As it looks while the assist runs. Nothing is armed: there is no bike and no sensor here.
-    case wheelieArmed
+    /// As it looks while the assist runs, and after a fault. Nothing is armed: there is no bike and no sensor here.
+    case wheelieArmed, wheelieFaulted
     case noRides, underway, ridesList, undo, energy
     case settings, locationDenied, key, wheelieSettings, parkLock, diagnostics
     case connect, signInRefused, bluetoothOff
@@ -30,7 +30,7 @@ enum Demo: String {
         let silence = self == .noReading ? 5.0 : 0
         var time = 0.0
         model.clock = { time }
-        model.settings.acknowledgedR341 = [.wheelieMain, .wheelieArmed, .wheelieSettings].contains(self)
+        model.settings.acknowledgedR341 = [.wheelieMain, .wheelieArmed, .wheelieFaulted, .wheelieSettings].contains(self)
         model.settings.keyHex = ""
         fillRides(model)
         let phases: [Demo: LinkPhase] = [.connect: .idle, .key: .signInRefused, .signInRefused: .signInRefused, .bluetoothOff: .poweredOff]
@@ -99,18 +99,11 @@ enum Demo: String {
         if [.lockReady, .lockRunning, .lockSent, .lockStopped, .lockRefused].contains(self) { showLock(model) { time = $0 } }
         if self == .locationDenied { model.locationStatus = .denied }
         if self == .undo { model.deleteTrip(model.trips[1].id) }
-        if self == .wheelieArmed {
+        if let snap = running {
+            // What the controller has said so far, "not armed", is still on its way to the main queue. It says no more
+            // from here on, and this takes the same way behind it, so it is the last word.
             model.wheelie.onSnapshot = nil
-            var snap = WheelieSnapshot()
-            snap.mode = .armed
-            snap.canStop = true
-            snap.message = "The front is down and still."
-            snap.calibrationDate = Date()
-            snap.pitch = 3
-            snap.level = 4
-            snap.motionHz = 100
-            snap.medianAckMs = 41
-            model.wheelieSnap = snap
+            model.link.queue.async { DispatchQueue.main.async { model.wheelieSnap = snap } }
         }
         if self == .lowBattery {
             model.currentTrip = Trip(start: Date(timeIntervalSinceNow: -768), meters: 5310, maxSpeedMps: 12, socStart: 99, socEnd: 96)
@@ -121,6 +114,31 @@ enum Demo: String {
         }
     }
 
+    /// What WheelieController would say while the assist runs.
+    private var running: WheelieSnapshot? {
+        guard self == .wheelieArmed || self == .wheelieFaulted else { return nil }
+        var snap = WheelieSnapshot()
+        snap.mode = .armed
+        snap.canStop = true
+        snap.calibrationDate = Date()
+        snap.pitch = 3
+        snap.level = 4
+        snap.motionHz = 100
+        snap.medianAckMs = 41
+        if self == .wheelieFaulted {
+            // Its longest message while armed, word for word, with the longer of the two reasons.
+            let reason = "motion sensor stopped"
+            snap.mode = .faulted(reason)
+            snap.message = "Fault: \(reason). Close the throttle. The app is asking for zero power. If the limit had started, +4 may give no throttle power. If it had not started, +4 is not limited until the throttle has been closed for a moment. Tap STOP, then calibrate and ARM again."
+            snap.level = 0
+            snap.motionHz = 0
+        }
+        return snap
+    }
+
+    /// The assist is shown as running exactly where this demo says so. Otherwise the picture would be of something else.
+    func isTrue(of model: AppModel) -> Bool { model.wheelieSnap.mode == running?.mode ?? .idle }
+
     var place: Place {
         switch self {
         case .power, .noReading, .under: return .power
@@ -128,7 +146,7 @@ enum Demo: String {
         case .controller, .key, .wheelieSettings, .parkLock, .diagnostics, .lockReady, .lockRunning, .lockSent, .lockStopped,
              .lockRefused: return .controller
         case .rides, .noRides, .underway: return .rides
-        case .wheelie, .wheelieMain, .wheelieArmed: return .wheelie
+        case .wheelie, .wheelieMain, .wheelieArmed, .wheelieFaulted: return .wheelie
         default: return .bike
         }
     }
@@ -276,11 +294,11 @@ struct DemoView: View {
     }
 
     /// Frames are drawn while the app is still opening, or while the home screen is in front of it. Not ready until
-    /// it has been the active app for a few seconds.
+    /// it has been the active app for a few seconds, and never if it shows something else than it was asked for.
     private func report(to file: String, active: Int = 0) {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             let isActive = UIApplication.shared.applicationState == .active
-            guard isActive && active >= 5 else { return report(to: file, active: isActive ? active + 1 : 0) }
+            guard isActive && active >= 5 && demo.isTrue(of: model) else { return report(to: file, active: isActive ? active + 1 : 0) }
             try? Data().write(to: URL(fileURLWithPath: file))
         }
     }

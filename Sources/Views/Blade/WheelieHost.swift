@@ -14,8 +14,9 @@ struct WheelieHost: View {
                 .environment(\.wordScale, TextFit.scale(wordScale, atMost: 1.4))
             WheelieView()
         }
-        // Larger than this, the words above STOP while armed push it off the small phone.
-        .dynamicTypeSize(...DynamicTypeSize.accessibility1)
+        // The way back and the title leave 559 points on a 375 x 667 phone. The bar with STOP is tallest after a fault: 459 at
+        // this size, 120 of them STOP. One size larger it needs up to 577, and STOP might not be whole.
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         .background(Color.black.ignoresSafeArea())
     }
 }

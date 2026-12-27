@@ -25,6 +25,15 @@ for name in want:
         print(name.replace(" ", "-") + " " + max(found[name])[1])
         break
 ' "$sdk" "$@"; }
+# The first picture of each line must not look like the second. An armed screen that looks unarmed means that the demo did
+# not show what it says.
+# In demo_states.txt the two are an even number of lines apart, so that one machine takes both.
+different='
+wheelieArmed wheelieMain
+wheelieFaulted wheelieMain
+largeArmed largeWheelie
+largeFaulted largeWheelie
+'
 status=0
 [ "$only" = small ] || large=$(pick 'iPhone 16 Pro' 'iPhone 17 Pro' 'iPhone 17' 'iPhone 16')
 [ "$only" = large ] || small=$(pick 'iPhone SE (3rd generation)' 'iPhone 16e' 'iPhone 17e' 'iPhone 13 mini')
@@ -56,6 +65,12 @@ for phone in "$large" "$small"; do
     echo "$(date +%T) $file"
   done 3< "$here/demo_states.txt"
   xcrun simctl shutdown "$udid"
+  while read -r one other <&3; do
+    a="$out/$name-$one.png"; b="$out/$name-$other.png"
+    [ -f "$a" ] || [ -f "$b" ] || continue   # the other machine has them, or this line is empty
+    if ! [ -f "$a" ] || ! [ -f "$b" ]; then echo "$one and $other were not both taken here, so nothing compares them"; status=1
+    elif cmp -s "$a" "$b"; then echo "$one is the same picture as $other"; status=1; fi
+  done 3<<< "$different"
 done
 # Who crashed, if anybody did: our app, or a part of the simulator (then every picture after it is black).
 [ "$status" = 0 ] || find ~/Library/Logs/DiagnosticReports -name '*.ips' -mmin -60 2>/dev/null | while read -r report; do

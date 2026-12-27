@@ -17,11 +17,7 @@ link  60  -demo link
 locationOff  60  -demo locationOff
 largeBike  60  -demo bike -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
 largePower  60  -demo power -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
-controller  60  -demo controller
-rides  60  -demo rides
 wheelie  60  -demo wheelie
-wheelieMain  60  -demo wheelieMain
-largeWheelie  60  -demo wheelieMain -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
 failed  60  -demo failed
 noRides  60  -demo noRides
 underway  60  -demo underway
@@ -37,13 +33,20 @@ diagnostics  60  -demo diagnostics
 connect  60  -demo connect
 signInRefused  60  -demo signInRefused
 bluetoothOff  60  -demo bluetoothOff
-wheelieArmed  60  -demo wheelieArmed
 largeRides  60  -demo rides -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
 largeRidesList  60  -demo undo -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
 largeController  60  -demo controller -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
 largeSettings  60  -demo settings -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
 largeWheelieSettings  60  -demo wheelieSettings -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+# ci/screens.sh compares some of these with each other: keep the order, so that one machine takes both.
+wheelieMain  60  -demo wheelieMain
+largeWheelie  60  -demo wheelieMain -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+wheelieArmed  60  -demo wheelieArmed
 largeArmed  60  -demo wheelieArmed -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+wheelieFaulted  60  -demo wheelieFaulted
+largeFaulted  60  -demo wheelieFaulted -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+rides  60  -demo rides
+controller  60  -demo controller
 wideRides  60  -demo rides -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
 wideController  60  -demo controller -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
 lockReady  60  -demo lockReady
