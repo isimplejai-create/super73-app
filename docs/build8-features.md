@@ -9,28 +9,28 @@ are byte for byte the same (`ci/frozen.sh`).
 
 | Build 8 | Old line | Now | New line |
 | --- | --- | --- | --- |
-| Tab "Ride" | `RootView.swift:14` | Place "Bike" on the ruler | `Ruler.swift:18` |
-| Tab "Wheelie" | `RootView.swift:17` | Place "Wheelie" on the ruler | `Ruler.swift:17`, `WheelieHost.swift:25` |
-| Tab "Rides" | `RootView.swift:20` | Place "Rides" on the ruler | `Ruler.swift:17`, `RidesPlace.swift:5` |
-| Tab "Settings" | `RootView.swift:23` | Place "Controller" on the ruler, and "Settings" in it | `Ruler.swift:17`, `ControllerPlace.swift:31` |
-| Leaving the wheelie screen stops the assist | `RootView.swift:26-29` | The same call when you leave the wheelie screen | `BladeRoot.swift:84` |
-| The app going to the back or coming to the front is passed on | `RootView.swift:30-32` | The same | `BladeRoot.swift:43` |
+| Tab "Ride" | `RootView.swift:14` | Place "Bike" on the ruler | `Ruler.swift:19` |
+| Tab "Wheelie" | `RootView.swift:17` | Place "Wheelie" on the ruler | `Ruler.swift:18`, `WheelieHost.swift:25` |
+| Tab "Rides" | `RootView.swift:20` | Place "Rides" on the ruler | `Ruler.swift:18`, `RidesPlace.swift:5` |
+| Tab "Settings" | `RootView.swift:23` | Place "Controller" on the ruler, and "Settings" in it | `Ruler.swift:18`, `ControllerPlace.swift:31` |
+| Leaving the wheelie screen stops the assist | `RootView.swift:26-29` | The same call when you leave the wheelie screen | `BladeRoot.swift:85` |
+| The app going to the back or coming to the front is passed on | `RootView.swift:30-32` | The same | `BladeRoot.swift:44` |
 
 ## RideView: connection
 
 | Build 8 | Old line | Now | New line |
 | --- | --- | --- | --- |
-| Controls blocked on a display that is not 221122 | `RideView.swift:10-13` | The same test | `BladeRoot.swift:170` |
+| Controls blocked on a display that is not 221122 | `RideView.swift:10-13` | The same test | `BladeRoot.swift:172` |
 | Title "SUPER73 RX" | `RideView.swift:28` | Gone. The bike is the title | gone on purpose |
-| State of the connection | `RideView.swift:37` | Top line of Bike, and in Diagnostics | `BikePlace.swift:203`, `SettingsPages.swift:207` |
+| State of the connection | `RideView.swift:37` | Top line of Bike, and in Diagnostics | `BikePlace.swift:203`, `SettingsPages.swift:210` |
 | Colour of the state | `RideView.swift:37` | Gone. The words say it | gone on purpose |
-| Name of the remembered display | `RideView.swift:39` | After the state while there is no connection, and in Settings | `BikePlace.swift:178`, `ControllerPlace.swift:93` |
-| Note: display build is not 221122, controls are off | `RideView.swift:41-44` | Short after the state, in full above the level control, under the state when tapped, and in Controller | `BikePlace.swift:179`, `BladeRoot.swift:161`, `BikePlace.swift:188`, `ControllerPlace.swift:53` |
+| Name of the remembered display | `RideView.swift:39` | After the state while there is no connection, and in Settings | `BikePlace.swift:178`, `ControllerPlace.swift:94` |
+| Note: display build is not 221122, controls are off | `RideView.swift:41-44` | Short after the state, in full above the level control, under the state when tapped, and in Controller | `BikePlace.swift:179`, `BladeRoot.swift:163`, `BikePlace.swift:188`, `ControllerPlace.swift:55` |
 | "Choose display" / "Change display" | `RideView.swift:46` | Under the state of the connection. Connected: tap the state first | `BikePlace.swift:265`, `BikePlace.swift:251` |
-| Off while the wheelie assist is active | `RideView.swift:48` | The same, with the reason above the level control | `BikePlace.swift:246`, `BladeRoot.swift:159` |
+| Off while the wheelie assist is active | `RideView.swift:48` | The same, with the reason above the level control | `BikePlace.swift:246`, `BladeRoot.swift:161` |
 | "Disconnect", when connected | `RideView.swift:50-52` | Tap "Connected" | `BikePlace.swift:252` |
 | Off while the wheelie assist is active | `RideView.swift:53` | The same | `BikePlace.swift:246` |
-| "Reconnect", when not connected and a display is remembered | `RideView.swift:54-56` | The same, and on the key page after a refused sign-in | `BikePlace.swift:262`, `SettingsPages.swift:86` |
+| "Reconnect", when not connected and a display is remembered | `RideView.swift:54-56` | The same, and on the key page after a refused sign-in | `BikePlace.swift:262`, `SettingsPages.swift:88` |
 
 ## RideView: readings
 
@@ -44,7 +44,7 @@ are byte for byte the same (`ci/frozen.sh`).
 | "not reported yet" | `RideView.swift:82` | "no reading" | `BikePlace.swift:294` |
 | Assist level | `RideView.swift:83` | The caliper | `LevelCaliper.swift:94` |
 | Lights on or off | `RideView.swift:84` | Under the bike | `BikePlace.swift:62` |
-| Ride distance, "GPS" | `RideView.swift:85-86` | Under "End ride", and in Rides while a ride is recorded | `BikePlace.swift:308`, `RidesPlace.swift:63` |
+| Ride distance, "GPS" | `RideView.swift:85-86` | Under "End ride", and in Rides while a ride is recorded | `BikePlace.swift:308`, `RidesPlace.swift:66` |
 | Energy (estimate), Wh/mi or Wh/km | `RideView.swift:87` | Power | `PowerPlace.swift:57` |
 | "needs 2 % drop and 0.5 mi" / "1 % = about 8.5 Wh" | `RideView.swift:88` | Under it | `PowerPlace.swift:154` |
 | Range, this mode (estimate) | `RideView.swift:89` | Power | `PowerPlace.swift:146` |
@@ -57,15 +57,15 @@ are byte for byte the same (`ci/frozen.sh`).
 | Build 8 | Old line | Now | New line |
 | --- | --- | --- | --- |
 | Heading "Assist" | `RideView.swift:100` | The caliper. VoiceOver reads "Assist level" | `LevelCaliper.swift:133` |
-| Minus and plus, one level per tap | `RideView.swift:102-106` | One slide, one level, sent on release. +4 has to be held | `LevelCaliper.swift:184`, `BladeRoot.swift:116` |
+| Minus and plus, one level per tap | `RideView.swift:102-106` | One slide, one level, sent on release. +4 has to be held | `LevelCaliper.swift:184`, `BladeRoot.swift:118` |
 | The level between them | `RideView.swift:103` | The caliper | `LevelCaliper.swift:94` |
 | "Each tap moves one level." | `RideView.swift:108` | Said by VoiceOver. A slide cannot go further than one level | `LevelCaliper.swift:136` |
-| What the bike or the app answered to the last step | `RideView.swift:109-111` | Above the caliper until you put it away | `BladeRoot.swift:203` |
+| What the bike or the app answered to the last step | `RideView.swift:109-111` | Above the caliper until you put it away | `BladeRoot.swift:205` |
 | "No drive after switching on? The bike starts locked." | `RideView.swift:112-113` | After "Connected" until the bike has moved, under it with very large text, and when you tap it. "Lock or unlock" opens the page for the lock and the cap | `BikePlace.swift:180`, `BikePlace.swift:187`, `BikePlace.swift:250` |
 | Lights switch | `RideView.swift:114-116` | Tap "Lights" | `BikePlace.swift:301` |
 | Lights off limits without a connection or on another display | `RideView.swift:117` | The same, and also until the lights have been read once | `BikePlace.swift:300` |
 | Plus off at +4, minus off at 0 | `RideView.swift:123` | The caliper ends there | `LevelCaliper.swift:159` |
-| Both off while the wheelie assist is active, or on another display | `RideView.swift:124` | The same, with the reason in words | `BladeRoot.swift:158` |
+| Both off while the wheelie assist is active, or on another display | `RideView.swift:124` | The same, with the reason in words | `BladeRoot.swift:160` |
 | Dimmed while off | `RideView.swift:136` | The caliper loses its colour | `LevelCaliper.swift:35` |
 | Spoken names of the buttons | `RideView.swift:137` | VoiceOver steps the caliper up and down | `LevelCaliper.swift:142` |
 
@@ -73,83 +73,83 @@ are byte for byte the same (`ci/frozen.sh`).
 
 | Build 8 | Old line | Now | New line |
 | --- | --- | --- | --- |
-| "Recording a ride" | `RideView.swift:143` | "End ride" on Bike, "Top speed, this ride" in Rides | `BikePlace.swift:307`, `RidesPlace.swift:61` |
-| Distance and time so far | `RideView.swift:144-145` | Under "End ride", and in Rides | `BikePlace.swift:308`, `RidesPlace.swift:64` |
+| "Recording a ride" | `RideView.swift:143` | "End ride" on Bike, "Top speed, this ride" in Rides | `BikePlace.swift:307`, `RidesPlace.swift:64` |
+| Distance and time so far | `RideView.swift:144-145` | Under "End ride", and in Rides | `BikePlace.swift:308`, `RidesPlace.swift:67` |
 | "End ride" | `RideView.swift:146-150` | Bike, and Rides while a ride is recorded | `BikePlace.swift:314`, `RidesPlace.swift:44` |
 | "Start ride" | `RideView.swift:151-154` | Bike, and Rides when there is no ride yet | `BikePlace.swift:314`, `RidesPlace.swift:35` |
-| Note: location is off | `RideView.swift:155-158` | Where the speed would be and in Settings, both with the way to iOS Settings, and in Rides as long as there is no ride | `BikePlace.swift:289`, `RidesPlace.swift:58`, `ControllerPlace.swift:105` |
+| Note: location is off | `RideView.swift:155-158` | Where the speed would be and in Settings, both with the way to iOS Settings, and in Rides as long as there is no ride | `BikePlace.swift:289`, `RidesPlace.swift:60`, `ControllerPlace.swift:106` |
 | Words for a length of time (`durationText`) | `RideView.swift:164-167` | Moved, unchanged | `RideWords.swift:5` |
 
 ## RideLogView
 
 | Build 8 | Old line | Now | New line |
 | --- | --- | --- | --- |
-| Section "In progress" | `RideLogView.swift:12-14` | First in "All rides", and large on the place itself | `RidesPlace.swift:95`, `RidesPlace.swift:61` |
+| Section "In progress" | `RideLogView.swift:12-14` | First in "All rides", and large on the place itself | `RidesPlace.swift:98`, `RidesPlace.swift:64` |
 | Section "Rides", newest first | `RideLogView.swift:15` | "All rides" | `RidesPlace.swift:40` |
-| "No rides yet. Start one on the Ride tab." | `RideLogView.swift:16-18` | "No rides yet", with "Start ride" under it | `RidesPlace.swift:57` |
-| Swipe to delete | `RideLogView.swift:19-20` | Tap a ride, then "Delete". "Undo" stays for 5 s | `RidesPlace.swift:135`, `RidesPlace.swift:116` |
-| Energy by assist level, 0 to +4, or "not enough data" | `RideLogView.swift:23-30` | "Energy by level" | `RidesPlace.swift:200`, `RidesPlace.swift:202` |
-| "Reset energy estimate" | `RideLogView.swift:31` | The same | `RidesPlace.swift:218` |
-| Heading "Energy by assist level (estimate)" | `RideLogView.swift:33` | The same | `RidesPlace.swift:198` |
-| Note: how the energy is learned, unverified battery | `RideLogView.swift:35` | The same words | `RidesPlace.swift:204` |
-| Title "Rides" | `RideLogView.swift:38` | The ruler, and the title over the list | `Ruler.swift:17` |
-| "Reset the learned energy numbers?" with "Reset" and "Cancel" | `RideLogView.swift:39-41` | Asked in place, with "Reset" and "Keep" | `RidesPlace.swift:208` |
-| Ride: date and time | `RideLogView.swift:58` | The same | `RidesPlace.swift:122` |
-| Ride: distance | `RideLogView.swift:60` | The same | `RidesPlace.swift:172` |
-| Ride: time | `RideLogView.swift:61` | The same | `RidesPlace.swift:172` |
-| Ride: battery used | `RideLogView.swift:62` | The same | `RidesPlace.swift:174` |
-| Ride: level used most | `RideLogView.swift:63` | The same | `RidesPlace.swift:174` |
-| Ride: battery from and to, and top speed | `RideLogView.swift:66-69` | The same. The top speed also shows when no battery was read | `RidesPlace.swift:178` |
+| "No rides yet. Start one on the Ride tab." | `RideLogView.swift:16-18` | "No rides yet", with "Start ride" under it | `RidesPlace.swift:59` |
+| Swipe to delete | `RideLogView.swift:19-20` | Tap a ride, then "Delete". "Undo" stays for 5 s | `RidesPlace.swift:138`, `RidesPlace.swift:119` |
+| Energy by assist level, 0 to +4, or "not enough data" | `RideLogView.swift:23-30` | "Energy by level" | `RidesPlace.swift:203`, `RidesPlace.swift:205` |
+| "Reset energy estimate" | `RideLogView.swift:31` | The same | `RidesPlace.swift:221` |
+| Heading "Energy by assist level (estimate)" | `RideLogView.swift:33` | The same | `RidesPlace.swift:201` |
+| Note: how the energy is learned, unverified battery | `RideLogView.swift:35` | The same words | `RidesPlace.swift:207` |
+| Title "Rides" | `RideLogView.swift:38` | The ruler, and the title over the list | `Ruler.swift:18` |
+| "Reset the learned energy numbers?" with "Reset" and "Cancel" | `RideLogView.swift:39-41` | Asked in place, with "Reset" and "Keep" | `RidesPlace.swift:211` |
+| Ride: date and time | `RideLogView.swift:58` | The same | `RidesPlace.swift:125` |
+| Ride: distance | `RideLogView.swift:60` | The same | `RidesPlace.swift:175` |
+| Ride: time | `RideLogView.swift:61` | The same | `RidesPlace.swift:175` |
+| Ride: battery used | `RideLogView.swift:62` | The same | `RidesPlace.swift:177` |
+| Ride: level used most | `RideLogView.swift:63` | The same | `RidesPlace.swift:177` |
+| Ride: battery from and to, and top speed | `RideLogView.swift:66-69` | The same. The top speed also shows when no battery was read | `RidesPlace.swift:181` |
 
 ## SettingsView
 
 | Build 8 | Old line | Now | New line |
 | --- | --- | --- | --- |
-| Speed and distance: mph or km/h | `SettingsView.swift:9-14` | Settings | `ControllerPlace.swift:84` |
+| Speed and distance: mph or km/h | `SettingsView.swift:9-14` | Settings | `ControllerPlace.swift:85` |
 | Key field, "Default key (20 bytes of FF)" | `SettingsView.swift:17-20` | Page "Sign-in key", one tap from Controller. The same field, saved the same way with every letter | `SettingsPages.swift:65`, `ControllerPlace.swift:28` |
-| Note: 40 hex digits needed, default key used until then | `SettingsView.swift:21-24` | The same words | `SettingsPages.swift:78` |
+| Note: 40 hex digits needed, default key used until then | `SettingsView.swift:21-24` | The same words | `SettingsPages.swift:80` |
 | Heading "Sign-in key" | `SettingsView.swift:26` | Title of the page | `SettingsPages.swift:63` |
-| Note: empty is the factory key, what a wrong key does | `SettingsView.swift:28` | The same words | `SettingsPages.swift:81` |
-| Remembered display, or "none" | `SettingsView.swift:35` | Settings | `ControllerPlace.swift:93` |
-| "Forget this display", when there is one | `SettingsView.swift:36-37` | Settings | `ControllerPlace.swift:95` |
-| Off while the wheelie assist is active | `SettingsView.swift:38` | The same, with the reason | `ControllerPlace.swift:95` |
+| Note: empty is the factory key, what a wrong key does | `SettingsView.swift:28` | The same words | `SettingsPages.swift:83` |
+| Remembered display, or "none" | `SettingsView.swift:35` | Settings | `ControllerPlace.swift:94` |
+| "Forget this display", when there is one | `SettingsView.swift:36-37` | Settings | `ControllerPlace.swift:96` |
+| Off while the wheelie assist is active | `SettingsView.swift:38` | The same, with the reason | `ControllerPlace.swift:96` |
 | "Diagnostics" | `SettingsView.swift:40` | Controller | `ControllerPlace.swift:32` |
-| Location permission: allowed, denied, restricted, not asked yet | `SettingsView.swift:44` | Settings, the same words | `ControllerPlace.swift:115` |
-| "Allow location", when it was never asked | `SettingsView.swift:45-47` | The same | `ControllerPlace.swift:106` |
-| Build number, last line | `SettingsView.swift:50-53` | Last line of Settings | `ControllerPlace.swift:111` |
-| Title "Settings" | `SettingsView.swift:55` | Title over the list | `ControllerPlace.swift:81` |
-| Limit angle, 6 to 34 degrees in steps of 2 | `SettingsView.swift:72-74` | Page "Wheelie settings" | `SettingsPages.swift:109` |
-| Max power: 50, 62, 75, 88 or 100 % | `SettingsView.swift:75-79` | The same | `SettingsPages.swift:119` |
-| "First-ride settings (10°, 50 %)" | `SettingsView.swift:80` | The same | `SettingsPages.swift:125` |
-| Switch: r341, r345 or r346 is flashed | `SettingsView.swift:81` | The same | `SettingsPages.swift:131` |
-| Switch: allow ARM when the version cannot be read | `SettingsView.swift:82` | The same | `SettingsPages.swift:135` |
-| Off without a connection | `SettingsView.swift:83` | The same, with the reason | `SettingsPages.swift:137` |
-| Heading "Wheelie assist" | `SettingsView.swift:85` | Title "Wheelie settings" | `SettingsPages.swift:106` |
-| Note about the last switch | `SettingsView.swift:87` | The same words | `SettingsPages.swift:143` |
-| All of it off while the wheelie assist is active | `SettingsView.swift:89` | The same, with the reason | `SettingsPages.swift:141` |
-| Park lock: starts locked | `SettingsView.swift:94` | Page "Lock and speed cap", under the buttons, the same words | `SettingsPages.swift:162` |
-| Park lock: unlock code | `SettingsView.swift:95` | The same words | `SettingsPages.swift:163` |
-| Park lock: how to lock | `SettingsView.swift:96` | The same words | `SettingsPages.swift:164` |
-| Park lock: how to check | `SettingsView.swift:97` | The same words | `SettingsPages.swift:165` |
-| Park lock: 20 mph cap | `SettingsView.swift:98` | The same words | `SettingsPages.swift:166` |
-| Heading "Park lock" | `SettingsView.swift:100` | Title of the page | `SettingsPages.swift:172` |
-| Park lock: the app never sends codes, not a brake, unexpected restart | `SettingsView.swift:102` | The same words, but for the first sentence: the app sends the codes only when a button is held | `SettingsPages.swift:168` |
+| Location permission: allowed, denied, restricted, not asked yet | `SettingsView.swift:44` | Settings, the same words | `ControllerPlace.swift:116` |
+| "Allow location", when it was never asked | `SettingsView.swift:45-47` | The same | `ControllerPlace.swift:107` |
+| Build number, last line | `SettingsView.swift:50-53` | Last line of Settings | `ControllerPlace.swift:112` |
+| Title "Settings" | `SettingsView.swift:55` | Title over the list | `ControllerPlace.swift:82` |
+| Limit angle, 6 to 34 degrees in steps of 2 | `SettingsView.swift:72-74` | Page "Wheelie settings" | `SettingsPages.swift:111` |
+| Max power: 50, 62, 75, 88 or 100 % | `SettingsView.swift:75-79` | The same | `SettingsPages.swift:121` |
+| "First-ride settings (10°, 50 %)" | `SettingsView.swift:80` | The same | `SettingsPages.swift:127` |
+| Switch: r341, r345 or r346 is flashed | `SettingsView.swift:81` | The same | `SettingsPages.swift:133` |
+| Switch: allow ARM when the version cannot be read | `SettingsView.swift:82` | The same | `SettingsPages.swift:137` |
+| Off without a connection | `SettingsView.swift:83` | The same, with the reason | `SettingsPages.swift:139` |
+| Heading "Wheelie assist" | `SettingsView.swift:85` | Title "Wheelie settings" | `SettingsPages.swift:108` |
+| Note about the last switch | `SettingsView.swift:87` | The same words | `SettingsPages.swift:145` |
+| All of it off while the wheelie assist is active | `SettingsView.swift:89` | The same, with the reason | `SettingsPages.swift:143` |
+| Park lock: starts locked | `SettingsView.swift:94` | Page "Lock and speed cap", under the buttons, the same words | `SettingsPages.swift:164` |
+| Park lock: unlock code | `SettingsView.swift:95` | The same words | `SettingsPages.swift:165` |
+| Park lock: how to lock | `SettingsView.swift:96` | The same words | `SettingsPages.swift:166` |
+| Park lock: how to check | `SettingsView.swift:97` | The same words | `SettingsPages.swift:167` |
+| Park lock: 20 mph cap | `SettingsView.swift:98` | The same words | `SettingsPages.swift:168` |
+| Heading "Park lock" | `SettingsView.swift:100` | Title of the page | `SettingsPages.swift:174` |
+| Park lock: the app never sends codes, not a brake, unexpected restart | `SettingsView.swift:102` | The same words, but for the first sentence: the app sends the codes only when a button is held | `SettingsPages.swift:170` |
 
 ## SettingsView: DiagnosticsView
 
 | Build 8 | Old line | Now | New line |
 | --- | --- | --- | --- |
 | Heading "Link" | `SettingsView.swift:113` | Gone. The page begins with what was under it | gone on purpose |
-| State of the link | `SettingsView.swift:114` | Page "Diagnostics" | `SettingsPages.swift:207` |
-| Display build, or "not read" | `SettingsView.swift:115` | The same, and on Controller | `SettingsPages.swift:208`, `ControllerPlace.swift:50` |
-| Write ack, median | `SettingsView.swift:116` | The same | `SettingsPages.swift:209` |
-| Write ack, last | `SettingsView.swift:117` | The same | `SettingsPages.swift:210` |
-| Controller version, raw | `SettingsView.swift:118` | The same. Controller shows it as a number | `SettingsPages.swift:211`, `ControllerPlace.swift:37` |
-| Records seen: number, kind, time and bytes | `SettingsView.swift:121-131` | The same | `SettingsPages.swift:214` |
-| Heading "Records seen" | `SettingsView.swift:133` | The same | `SettingsPages.swift:213` |
-| Note: which records are documented, which still need checking | `SettingsView.swift:135` | The same words | `SettingsPages.swift:220` |
-| Log, last 60 lines | `SettingsView.swift:137-141` | The same | `SettingsPages.swift:224` |
-| Title "Diagnostics" | `SettingsView.swift:143` | Title of the page | `SettingsPages.swift:205` |
+| State of the link | `SettingsView.swift:114` | Page "Diagnostics" | `SettingsPages.swift:210` |
+| Display build, or "not read" | `SettingsView.swift:115` | The same, and on Controller | `SettingsPages.swift:211`, `ControllerPlace.swift:50` |
+| Write ack, median | `SettingsView.swift:116` | The same | `SettingsPages.swift:212` |
+| Write ack, last | `SettingsView.swift:117` | The same | `SettingsPages.swift:214` |
+| Controller version, raw | `SettingsView.swift:118` | The same. Controller shows it as a number | `SettingsPages.swift:216`, `ControllerPlace.swift:37` |
+| Records seen: number, kind, time and bytes | `SettingsView.swift:121-131` | The same | `SettingsPages.swift:220` |
+| Heading "Records seen" | `SettingsView.swift:133` | The same | `SettingsPages.swift:219` |
+| Note: which records are documented, which still need checking | `SettingsView.swift:135` | The same words | `SettingsPages.swift:226` |
+| Log, last 60 lines | `SettingsView.swift:137-141` | The same | `SettingsPages.swift:230` |
+| Title "Diagnostics" | `SettingsView.swift:143` | Title of the page | `SettingsPages.swift:208` |
 
 ## DevicePickerView
 
@@ -159,16 +159,16 @@ are byte for byte the same (`ci/frozen.sh`).
 | Switch "Show all named devices" | `DevicePickerView.swift:16` | The same | `ConnectSheet.swift:24` |
 | Note: bike on, SUPER73 app closed, how displays are recognised | `DevicePickerView.swift:18` | The same words | `ConnectSheet.swift:22` |
 | Heading "Nearby" | `DevicePickerView.swift:20` | The same | `ConnectSheet.swift:27` |
-| "Searching..." with a turning wheel | `DevicePickerView.swift:21-26` | "Searching...", and after 20 s that nothing was found. No wheel | `ConnectSheet.swift:66` |
-| Device: tap to choose it and close | `DevicePickerView.swift:28-30` | The same | `ConnectSheet.swift:31` |
-| Device: name | `DevicePickerView.swift:34` | The same | `ConnectSheet.swift:36` |
-| Device: "Display" and its serial number | `DevicePickerView.swift:35-37` | The same | `ConnectSheet.swift:40` |
-| Device: signal strength in dBm | `DevicePickerView.swift:40` | The same | `ConnectSheet.swift:38` |
+| "Searching..." with a turning wheel | `DevicePickerView.swift:21-26` | "Searching...", and after 20 s that nothing was found. No wheel | `ConnectSheet.swift:68` |
+| Device: tap to choose it and close | `DevicePickerView.swift:28-30` | The same | `ConnectSheet.swift:32` |
+| Device: name | `DevicePickerView.swift:34` | The same | `ConnectSheet.swift:37` |
+| Device: "Display" and its serial number | `DevicePickerView.swift:35-37` | The same | `ConnectSheet.swift:41` |
+| Device: signal strength in dBm | `DevicePickerView.swift:40` | The same | `ConnectSheet.swift:39` |
 | Title "Choose display" | `DevicePickerView.swift:46` | The same | `ConnectSheet.swift:21` |
 | "Close" | `DevicePickerView.swift:49` | "Back" | `SettingsPages.swift:14` |
-| "Search again" | `DevicePickerView.swift:50` | The same | `ConnectSheet.swift:48` |
-| Searches when it opens | `DevicePickerView.swift:52` | The same | `ConnectSheet.swift:54` |
-| Stops searching when it closes | `DevicePickerView.swift:53` | The same | `ConnectSheet.swift:55` |
+| "Search again" | `DevicePickerView.swift:50` | The same | `ConnectSheet.swift:50` |
+| Searches when it opens | `DevicePickerView.swift:52` | The same | `ConnectSheet.swift:56` |
+| Stops searching when it closes | `DevicePickerView.swift:53` | The same | `ConnectSheet.swift:57` |
 
 ## What is gone on purpose
 
