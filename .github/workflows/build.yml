@@ -34,6 +34,7 @@ jobs:
           command -v swift > /dev/null || { echo "::error::This runner has no Swift toolchain any more, so the Core tests cannot run here."; exit 1; }
           swift --version
           ci/linux_tests.sh
+          ci/lock_link.sh
 
   ipa:
     name: Unsigned IPA

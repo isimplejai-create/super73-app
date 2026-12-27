@@ -22,6 +22,8 @@ enum Demo: String {
     case connect, signInRefused, bluetoothOff
     /// The buttons for the lock and the cap: ready, in the middle of a code, after it, after a stop, and not possible.
     case lockReady, lockRunning, lockSent, lockStopped, lockRefused
+    /// The link was lost at +4 and came back by itself.
+    case lockLost
 
     static let asked = UserDefaults.standard.string(forKey: "demo").flatMap(Demo.init)
 
@@ -98,7 +100,7 @@ enum Demo: String {
             model.currentTrip = Trip(start: Date(timeIntervalSinceNow: -768), meters: 5310, maxSpeedMps: 11.2, socStart: 99, socEnd: 96,
                                      secondsByAssist: [0, 60, 700, 0, 0])
         }
-        if [.lockReady, .lockRunning, .lockSent, .lockStopped, .lockRefused].contains(self) { showLock(model) { time = $0 } }
+        if [.lockReady, .lockRunning, .lockSent, .lockStopped, .lockRefused, .lockLost].contains(self) { showLock(model) { time = $0 } }
         if self == .locationDenied { model.locationStatus = .denied }
         if self == .undo { model.deleteTrip(model.trips[1].id) }
         if let snap = running {
@@ -146,7 +148,7 @@ enum Demo: String {
         case .power, .noReading, .under: return .power
         case .battery, .charging: return .battery
         case .controller, .key, .wheelieSettings, .parkLock, .diagnostics, .lockReady, .lockRunning, .lockSent, .lockStopped,
-             .lockRefused: return .controller
+             .lockRefused, .lockLost: return .controller
         case .rides, .noRides, .underway: return .rides
         case .wheelie, .wheelieMain, .wheelieArmed, .wheelieFaulted, .timing: return .wheelie
         default: return .bike
@@ -162,7 +164,7 @@ enum Demo: String {
         case .settings, .locationDenied: pit.openList(.settings)
         case .key: pit.open(.key)
         case .wheelieSettings: pit.open(.wheelieSettings)
-        case .parkLock, .lockReady, .lockRunning, .lockSent, .lockStopped, .lockRefused: pit.open(.parkLock)
+        case .parkLock, .lockReady, .lockRunning, .lockSent, .lockStopped, .lockRefused, .lockLost: pit.open(.parkLock)
         case .diagnostics: pit.open(.diagnostics)
         case .connect: pit.open(.connect)
         default: break
@@ -193,11 +195,11 @@ enum Demo: String {
         model.lock.askLink = { $0(false) }
         model.lock.send = { level, done, _ in
             model.handle(.control(ControlState(light: false, assist: level, mode: 1)))
-            done(.confirmed)
+            done(.confirmed, 0)
         }
         pass(6)
         switch self {
-        case .lockRefused: pass(2, amps: 800)
+        case .lockRefused: pass(2, amps: 3000)
         case .lockRunning:
             model.lock.start(.unlock)
             pass { model.control?.assist == 3 }
@@ -210,6 +212,16 @@ enum Demo: String {
             pass { model.control?.assist == 2 }
             model.lock.stop(.cancelled)
             pass { model.lock.report != nil }
+        case .lockLost:
+            model.lock.start(.unlock)
+            pass { model.control?.assist == 4 }
+            model.handle(.phase(.connecting))
+            pass(1)
+            model.handle(.phase(.ready))
+            model.handle(.firmwareRevision("221122"))
+            model.handle(.record(.versions(controller: 346, bms: 0), raw: []))
+            model.handle(.control(ControlState(light: false, assist: 4, mode: 1)))
+            pass(4)
         default: break
         }
     }

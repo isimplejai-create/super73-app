@@ -235,7 +235,7 @@ class AppTexts(unittest.TestCase):
                 with open(os.path.join(folder, name), encoding="utf-8") as f:
                     opens += [line.strip() for line in f if re.search(r"\bopen the throttle", line, re.I) and not line.lstrip().startswith("//")]
         # The only advice to open it is the lock check: the long one on the page, and the one after a code was sent.
-        short = [line for line in opens if line.endswith('"Check at level 0: open the throttle slowly."')]
+        short = [line for line in opens if line.endswith('"Check at level 0, on level ground: open the throttle slowly."')]
         self.assertEqual(len(short), 1, opens)
         opens.remove(short[0])
         self.assertEqual(len(opens), 1, opens)

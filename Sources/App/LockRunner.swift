@@ -7,12 +7,13 @@ final class LockRunner: ObservableObject {
     @Published private(set) var blocks: [LockCode.Block] = [.notConnected]
     /// Nil when nothing runs.
     @Published private(set) var progress: LockCode.Progress?
-    /// How the last one ended.
-    @Published private(set) var report: LockCode.Report?
+    /// How the last one ended, and the page.
+    @Published private(set) var visit = LockVisit()
+    var report: LockCode.Report? { visit.report }
 
-    typealias Send = (_ level: Int, _ done: @escaping (LockCode.Answer) -> Void, _ late: @escaping (Bool) -> Void) -> Void
+    typealias Send = (_ level: Int, _ done: @escaping (LockCode.Answer, _ took: Double) -> Void, _ late: @escaping (Bool) -> Void) -> Void
     /// These are set once by AppModel. The simulator's demo has its own.
-    var send: Send = { _, done, _ in done(.notSent) }
+    var send: Send = { _, done, _ in done(.notSent, 0) }
     var clock: () -> Double = { RideClock.now }
     var bike: () -> LockCode.Bike = { LockCode.Bike() }
     /// Asks the link whether a level still has no answer. The reply comes on the main queue.
@@ -22,7 +23,7 @@ final class LockRunner: ObservableObject {
 
     private var code = LockCode()
     private var isLevelOpen = false
-    private var isPageOpen = false
+    private var pages = 0
     private var wasReady = false
     /// Counts the runs, so that an answer to an old one cannot count for a new one.
     private var turn = 0
@@ -46,19 +47,22 @@ final class LockRunner: ObservableObject {
 
     // MARK: - What the person does
 
-    func openPage() {
-        isPageOpen = true
+    /// A number for a page that is about to open. It says who it is when it leaves.
+    func newPage() -> Int {
+        pages += 1
+        return pages
+    }
+
+    func openPage(_ page: Int) {
+        visit.open(page)
         ask()
         look()
         keepTime()
     }
 
     /// Without the page there is no Cancel, so nothing goes on without it but the way down.
-    func leavePage() {
-        guard isPageOpen else { return }
-        isPageOpen = false
-        // What was read is done with. A code that is still going down tells its end on the next visit as well.
-        if !code.isRunning { report = nil }
+    func leavePage(_ page: Int) {
+        guard visit.leave(page, isRunning: code.isRunning) else { return }
         stop(.cancelled)
         look()
         keepTime()
@@ -70,7 +74,7 @@ final class LockRunner: ObservableObject {
         look()
         guard code.start(goal, now: clock()) else { return false }
         turn += 1
-        report = nil
+        visit.started()
         // From the first level on, so that the way down is sent even if the app goes to the back at once.
         MainActor.assumeIsolated {
             task = UIApplication.shared.beginBackgroundTask(withName: "lock-code") { [weak self] in self?.endTask() }
@@ -92,7 +96,7 @@ final class LockRunner: ObservableObject {
     private func keepTime() {
         timer?.invalidate()
         timer = nil
-        guard code.isRunning || isPageOpen else { return }
+        guard code.isRunning || visit.isOpen else { return }
         let isRunning = code.isRunning
         let timer = Timer(timeInterval: isRunning ? 0.05 : 0.25, repeats: true) { [weak self] _ in
             if !isRunning { self?.ask() }
@@ -112,17 +116,17 @@ final class LockRunner: ObservableObject {
         var bike = bike()
         bike.isLevelOpen = isLevelOpen
         code.link(bike, now: now)
+        // Only a change, because the page listens to every write here.
         if bike.isReady != wasReady {
-            // A bike that was switched off is locked again, so how the last code ended says nothing any more.
             wasReady = bike.isReady
-            report = nil
+            visit.link(isReady: wasReady)
         }
         switch code.tick(now) {
         case let .send(level): write(level)
         case let .over(report): end(report)
         case nil: break
         }
-        guard isPageOpen || code.isRunning || progress != nil else { return }
+        guard visit.isOpen || code.isRunning || progress != nil else { return }
         // Only what is different, because the page listens.
         let progress = code.progress(now)
         if self.progress != progress { self.progress = progress }
@@ -134,24 +138,24 @@ final class LockRunner: ObservableObject {
 
     private func write(_ level: Int) {
         let mine = turn
-        send(level, { [weak self] answer in
+        send(level, { [weak self] answer, took in
             guard let self, self.turn == mine else { return }
-            self.code.written(answer, now: self.clock())
+            self.code.written(answer, now: self.clock(), took: took)
             // Until the link says that it is over.
             if answer == .noAnswer { self.isLevelOpen = true }
             self.look()
         }, { [weak self] ok in
             guard let self, self.turn == mine else { return }
-            self.report?.heardLate(ok)
+            self.visit.heardLate(ok)
             self.ask()
         })
     }
 
     private func end(_ report: LockCode.Report) {
-        self.report = report
+        visit.ended(report)
         onRunning(false)
         keepTime()
-        onEnd(report, isPageOpen)
+        onEnd(report, visit.isOpen)
         endTask()
     }
 

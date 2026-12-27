@@ -152,6 +152,9 @@ private struct ParkLockPage: View {
     @EnvironmentObject private var model: AppModel
     let onBack: () -> Void
 
+    /// Which visit this is, so that an old page cannot close a new one.
+    @State private var visit: Int?
+
     /// While a code runs, the page has the name of what was asked for.
     private var running: String? { model.isSendingCode ? model.lock.progress?.goal.name : nil }
 
@@ -166,7 +169,7 @@ private struct ParkLockPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageView(title: running ?? "Lock and speed cap", onBack: { model.lock.leavePage(); onBack() }) {
+            PageView(title: running ?? "Lock and speed cap", onBack: { leave(); onBack() }) {
                 LockControls(lock: model.lock, level: model.currentAssist)
                 // While a code runs there is only that. The page is short then, so all of it is in sight.
                 if !model.isSendingCode {
@@ -179,8 +182,16 @@ private struct ParkLockPage: View {
             LockCancel(lock: model.lock)
         }
         // Not on the buttons themselves: a list takes away what is scrolled out of sight.
-        .onAppear { model.lock.openPage() }
-        .onDisappear { model.lock.leavePage() }
+        .onAppear {
+            let mine = visit ?? model.lock.newPage()
+            visit = mine
+            model.lock.openPage(mine)
+        }
+        .onDisappear(perform: leave)
+    }
+
+    private func leave() {
+        if let visit { model.lock.leavePage(visit) }
     }
 }
 

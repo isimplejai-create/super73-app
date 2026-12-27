@@ -39,8 +39,9 @@ Controller > Lock and cap, and at Bike > Connected > Lock or unlock. It also exp
 
 A level comes every 0.5 s, and never before the last one is confirmed for 0.2 s. A code starts only while the display is
 build 221122, the controller version is accepted, the wheelie assist is off, the bike has stood still for 3 s, and the
-battery shows "under 0.3 A". It stops when one of these ends, when the bike does not confirm a level, when the level is
-changed on the display, on Cancel, and when the app leaves the front. Then it goes down to 0 and says what was sent.
+battery gives 1 A or less (the headlight may be on). It stops when one of these ends, when the battery gives 0.4 A more than
+at the start, when the bike does not confirm a level or reports another one, on Cancel, and when the app leaves the front.
+Then it goes down to 0 and says what was sent. On the way down it takes three refusals before it gives up.
 After a level without an answer it sends nothing more. The bike does not report the lock or the cap, so the app never says
 that the bike is locked or unlocked. If a code is stopped at +2 after +1, the way down is the code of the 20 mph cap: the
 app says so. The rules are in `Sources/Core/LockCode.swift`. **None of this has been tried on the bike.**

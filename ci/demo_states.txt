@@ -56,3 +56,4 @@ lockStopped  60  -demo lockStopped
 lockRefused  60  -demo lockRefused
 largeLockReady  60  -demo lockReady -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
 largeLockRunning  60  -demo lockRunning -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+lockLost  60  -demo lockLost

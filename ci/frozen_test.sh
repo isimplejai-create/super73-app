@@ -32,11 +32,16 @@ data = open(sys.argv[1], "rb").read()
 open(sys.argv[1], "wb").write(b"\n" + data)
 P
 check "a line put in front of it" 1
-fresh; git show ad892d7:$link > $link; check "build 8's file alone" 0
+fresh; git show ad892d7:$link > $link; check "build 8's file alone" 1
 fresh; head -c 20000 $link > x && mv x $link; check "the end of the old part cut off" 1
 fresh; { git show ad892d7:$link; echo; echo "extension BikeLink { func other() {} }"; } > $link; check "an addition without its mark" 1
-fresh; printf '\nextension BikeLink {\n    func other() {}\n}\n' >> $link; check "a second method" 1
+fresh; printf '\nextension BikeLink {\n    func other() {}\n}\n' >> $link; check "a second extension" 1
 fresh; printf '\nvar other = 1\n' >> $link; check "a second thing after the addition" 1
+fresh; sed -i '$d' $link; printf '        func other() {}\n}\n' >> $link; check "a second method, further in than the first" 1
+fresh; sed -i '$d' $link; printf '    /**/ func other() {}\n}\n' >> $link; check "a second method behind a comment" 1
+fresh; sed -i '$d' $link; sed -i '$ s/$/ func other() {}/' $link; echo "}" >> $link; check "a second method behind the closing brace" 1
+fresh; sed -i '$d' $link; echo "}; extension AssistStepper { mutating func other() {} }" >> $link; check "another type on the last line" 1
+fresh; sed -i '/Added after build 8/,$ s/!wheelieActive/true/' $link; check "the guard for the wheelie assist gone" 1
 fresh; rm $link; check "the file is gone" 1
 fresh; echo "// more" >> Sources/BLE/Other.swift; check "a new file beside it" 1
 fresh; echo "// more" >> Sources/Protocol/BikeProtocol.swift; check "another file of build 8" 1

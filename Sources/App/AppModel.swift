@@ -69,6 +69,8 @@ final class AppModel: NSObject, ObservableObject {
     var clock: () -> Double = { RideClock.now }
     /// Sends the codes for the park lock and the 20 mph cap, when a button for them was held.
     let lock = LockRunner()
+    /// The display's build, said on this connection.
+    private var liveBuild: String?
     /// While it runs, nothing else changes the level or the lights, and the wheelie screen stays shut.
     @Published private(set) var isSendingCode = false
     private var watch = RideWatch()
@@ -260,12 +262,15 @@ final class AppModel: NSObject, ObservableObject {
         }
         lock.onRunning = { [weak self] in self?.isSendingCode = $0 }
         lock.onEnd = { [weak self] report, isPageOpen in
-            if !isPageOpen { self?.notices.tell(report.short) }
+            guard let self else { return }
+            // Now the hint "It starts locked" is right again.
+            if report.mayBeLocked { self.hasRidden = false }
+            if !isPageOpen { self.notices.tell(report.short, lasts: report.stop != nil) }
         }
     }
 
     private var bikeForLock: LockCode.Bike {
-        var bike = LockCode.Bike(isReady: phase.isReady, build: firmwareRevision, isAssistActive: wheelieSnap.mode.isActive,
+        var bike = LockCode.Bike(isReady: phase.isReady, build: liveBuild, isAssistActive: wheelieSnap.mode.isActive,
                                  isWheelieOpen: isWheelieOpen)
         switch versionStatus {
         case .some(.accepted): bike.version = .accepted
@@ -418,7 +423,10 @@ final class AppModel: NSObject, ObservableObject {
                 hasRidden = false
                 displayRangeKm = nil
                 control = nil
-                notices.heard(nil)
+                notices.linkEnded()
+                // The display says its build while the services are read, before the sign-in. What an earlier connection said
+                // must not let a code start, but it stays in `firmwareRevision` for Diagnostics, as in build 8.
+                if p != .signingIn { liveBuild = nil }
                 controllerVariant = nil
                 allowUnreadableVersion = false
                 if controllerVersionRaw != nil || versionStatus != nil {
@@ -446,6 +454,7 @@ final class AppModel: NSObject, ObservableObject {
             lock.heard(level: c.assist)
         case let .firmwareRevision(s):
             firmwareRevision = s
+            liveBuild = s
         case let .connectedDevice(id, name):
             rememberedID = id
             if rememberedName == nil { rememberedName = name }

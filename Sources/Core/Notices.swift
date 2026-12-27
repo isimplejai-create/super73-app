@@ -6,6 +6,8 @@ struct Notices: Equatable {
     private(set) var count = 0
     private(set) var words: String?
     private var isAway = false
+    /// The words outlast the connection.
+    private var lasts = false
 
     /// Nil when it was put away.
     var shown: String? { isAway ? nil : words }
@@ -14,14 +16,19 @@ struct Notices: Equatable {
     mutating func heard(_ text: String?) {
         words = text
         isAway = false
+        lasts = false
         if text != nil { count += 1 }
     }
 
     /// News that no step asked for.
-    mutating func tell(_ text: String) {
+    mutating func tell(_ text: String, lasts: Bool = false) {
         words = text
         isAway = false
+        self.lasts = lasts
     }
+
+    /// What was said about a step of the last connection is over. A warning that lasts stays until it is put away or answered.
+    mutating func linkEnded() { if !lasts { words = nil } }
 
     mutating func putAway() { isAway = true }
 

@@ -81,6 +81,7 @@ struct LockControls: View {
         VStack(alignment: .leading, spacing: 8) {
             Words(report.title, Blade.Size.value, .medium, Blade.ink)
             ForEach(report.lines, id: \.self) { Words($0, Blade.Size.place, .regular, Blade.ink) }
+            if let now = report.now(level: level) { Words(now, Blade.Size.place, .semiBold, Blade.ink) }
         }
         .accessibilityElement(children: .combine)
     }

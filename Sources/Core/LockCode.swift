@@ -67,12 +67,20 @@ struct LockCode {
     static let slow = 1.0  // mph
     /// The report from before a step can come after its answer. One that is still there after this is the display's button.
     static let doubt = 0.5
+    /// A start is allowed up to here, because the headlight and the electronics take some. Milliamps.
+    static let mostAtStart = 1000
+    /// More than at the start by this much, and somebody opened the throttle.
+    static let rise = 400
+    /// So often is a level tried that the link had no turn for, and so many refusals or old levels are taken on the way down.
+    static let tries = 3
 
     private enum Step: Equatable { case level(Int), clear, stay, climb(Int) }
 
     private struct Run {
         let goal: Goal
         var steps: ArraySlice<Step>
+        /// The one that was sent last.
+        var last: Step?
         /// Sent, and not answered.
         var open: Int?
         /// Where the bike is and where it was before that, as far as this run brought it there.
@@ -88,12 +96,21 @@ struct LockCode {
         var codes: Set<LevelCode> = []
         var mayBeCapped = false
         var unanswered: Int?
+        /// The last write ended with an error. If the link was on its way out, the level can have arrived all the same.
+        var unsure: Int?
+        /// The bike says that it is where the app just left, so its word and its answer do not agree.
+        var isDisputed = false
+        /// Milliamps that the battery gave at the start.
+        let given: Int
         /// No level can have reached the bike.
         var isUntouched = true
         var stop: Stop?
         /// Not even the way down is sent any more.
         var isSilent = false
+        /// On the way down: errors, and levels that came back.
         var misses = 0
+        /// How often in a row the link had no turn for a level of the code.
+        var waits = 0
 
         /// All of the code is sent, and only the way down is left.
         var isCodeDone: Bool {
@@ -185,15 +202,29 @@ struct LockCode {
         } else if new == r.was {
             r.doubtSince = r.doubtSince ?? now
         } else {
+            // The level that was in doubt was real, or this one could not be next to it.
+            if r.doubtSince != nil, let was = r.was { r.arrived(at: was) }
             change(&r, to: new)
         }
     }
 
-    /// Somebody uses the display's buttons. The app takes the level down once. If that goes on, it leaves it to the person.
+    /// Somebody uses the display's buttons, or an old report came late and stays. The app takes the level down from there. If
+    /// a new level comes on the way down, it leaves it to the person. If it is only the one that the app just left, it goes on,
+    /// but not for ever: the bike must not stay at +4 because of one old report.
     private func change(_ r: inout Run, to level: Int) {
-        if r.stop == nil { r.stop = .changed } else { r.isSilent = true }
+        let isBack = level == r.was
+        if r.stop != nil || r.isCodeDone {
+            if isBack { miss(&r) } else if r.stop != nil { r.isSilent = true }
+        }
+        if r.stop == nil { r.stop = .changed }
+        r.isDisputed = isBack
         r.doubtSince = nil
         r.arrived(at: level)
+    }
+
+    private func miss(_ r: inout Run) {
+        r.misses += 1
+        if r.misses >= Self.tries { r.isSilent = true }
     }
 
     // MARK: - May it start
@@ -221,9 +252,14 @@ struct LockCode {
             all.append(.settling)
         }
         if let amps, isFresh(amps.t, now) {
-            // Exactly 0 is what the bike sends under 0.3 A.
-            if amps.mA < 0 { all.append(.power) }
-            if amps.mA > 0 { all.append(.charging) }
+            // Exactly 0 is what the bike sends under 0.3 A. Giving is negative.
+            if amps.mA > 0 {
+                all.append(.charging)
+            } else if let run {
+                if -amps.mA - run.given >= Self.rise { all.append(.rise) }
+            } else if -amps.mA > Self.mostAtStart {
+                all.append(.power)
+            }
         } else {
             all.append(.batteryUnknown)
         }
@@ -234,8 +270,9 @@ struct LockCode {
 
     /// False when it may not, or when one runs already.
     mutating func start(_ goal: Goal, now: Double) -> Bool {
-        guard run == nil, blocks(now).isEmpty, let level else { return false }
-        run = Run(goal: goal, steps: Self.steps(goal, from: level)[...], at: level, started: now, sentAt: changedAt, watch: watch)
+        guard run == nil, blocks(now).isEmpty, let level, let amps else { return false }
+        run = Run(goal: goal, steps: Self.steps(goal, from: level)[...], at: level, started: now, sentAt: changedAt, watch: watch,
+                  given: -amps.mA)
         return true
     }
 
@@ -258,14 +295,20 @@ struct LockCode {
         run?.stop = why
     }
 
-    mutating func written(_ answer: Answer, now: Double) {
+    /// `took` is how long the write itself took. The link can have waited for its turn before it, and the next level keeps its
+    /// distance from the real write.
+    mutating func written(_ answer: Answer, now: Double, took: Double) {
         guard var r = run, let target = r.open else { return }
         r.open = nil
         r.overAt = now
+        r.sentAt = max(r.sentAt, now - max(0, took))
+        if answer != .notSent { r.waits = 0 }
         switch answer {
         case .confirmed:
             if target == 0 || r.at == 0 { zeroAt = now }
             r.isUntouched = false
+            r.unsure = nil
+            r.isDisputed = false
             r.arrived(at: target)
             r.levels.append(target)
             if level != nil { level = target }
@@ -275,7 +318,9 @@ struct LockCode {
             }
         case .failed:
             r.isUntouched = false
-            if r.stop != nil { r.isSilent = true } else { r.stop = .failed(target) }
+            r.unsure = target
+            if r.stop != nil || r.isCodeDone { miss(&r) }
+            if r.stop == nil { r.stop = .failed(target) }
         case .noAnswer:
             // It can still arrive, and nobody knows where the bike is then.
             r.stop = .noAnswer(target)
@@ -283,9 +328,13 @@ struct LockCode {
             r.unanswered = target
             r.isSilent = true
         case .notSent:
-            r.misses += 1
-            if r.stop == nil { r.stop = .busy }
-            if r.misses >= 3 { r.isSilent = true }
+            // Nothing was written, so the same level can be asked for again.
+            if r.stop != nil {
+                miss(&r)
+            } else {
+                r.waits += 1
+                if r.waits < Self.tries, let last = r.last { r.steps = [last] + r.steps } else { r.stop = .busy }
+            }
         }
         run = r
     }
@@ -326,7 +375,7 @@ struct LockCode {
         }
         if r.stop == nil {
             if r.steps.first == .climb(1) { r.climbBegan = now }
-            r.steps.removeFirst()
+            r.last = r.steps.removeFirst()
         }
         r.open = next
         r.sentAt = now
@@ -359,7 +408,7 @@ struct LockCode {
     private mutating func end(_ r: Run) -> Order {
         var mayBeCapped = r.mayBeCapped
         // What had no answer can have arrived.
-        let lost = r.unanswered ?? r.open
+        let lost = r.unanswered ?? r.open ?? r.unsure
         if let lost {
             var last = r.watch
             last.note(lost)
@@ -367,7 +416,7 @@ struct LockCode {
         }
         run = nil
         return .over(Report(goal: r.goal, stop: r.stop, levels: r.levels, codes: r.codes, mayBeCapped: mayBeCapped,
-                            isAtZero: r.at == 0 && lost == nil, isUntouched: r.isUntouched && lost == nil))
+                            isAtZero: r.at == 0 && lost == nil && !r.isDisputed, isUntouched: r.isUntouched && lost == nil))
     }
 
     // MARK: - For the page
@@ -408,10 +457,11 @@ extension LockCode {
     /// Why a code cannot start, or why it stopped.
     enum Block: Equatable {
         case notConnected, displayUnread, display(String), versionUnread, version, level, assist, wheelieOpen, levelOpen
-        case speedUnknown, moving, settling, batteryUnknown, power, charging
+        case speedUnknown, moving, settling, batteryUnknown, power, rise, charging
 
         static let examples: [Block] = [.notConnected, .displayUnread, .display("250426"), .versionUnread, .version, .level, .assist,
-                                        .wheelieOpen, .levelOpen, .speedUnknown, .moving, .settling, .batteryUnknown, .power, .charging]
+                                        .wheelieOpen, .levelOpen, .speedUnknown, .moving, .settling, .batteryUnknown, .power, .rise,
+                                        .charging]
 
         var words: String {
             switch self {
@@ -428,7 +478,9 @@ extension LockCode {
             case .moving: return "The bike moves, or did less than 3 s ago."
             case .settling: return "The bike has to stand still for 3 s."
             case .batteryUnknown: return "No battery amps in the last 3 s."
-            case .power: return "The battery gives power. It has to show under 0.3 A."
+            case .power: return "The battery gives too much power for a standing bike. It has to be 1 A or less. "
+                + "Switch the lights off if they are on."
+            case .rise: return "The battery began to give more power than at the start."
             case .charging: return "The battery is charging."
             }
         }
@@ -443,8 +495,8 @@ extension LockCode {
             case let .block(why): return why.words
             case .cancelled: return "You cancelled."
             case .left: return "The app was not in front any more."
-            case .changed: return "The level was changed on the display."
-            case .busy: return "Another change of the level was not over."
+            case .changed: return "The bike reported another level than the one sent."
+            case .busy: return "The connection had no room for the next level."
             case .tooSlow: return "The bike answered too slowly for the lock code."
             case let .failed(level): return "The bike has not confirmed \(name(level))."
             case let .noAnswer(level): return "No answer for \(name(level)), so nothing more was sent."
@@ -481,7 +533,7 @@ extension LockCode {
             levels.append(level)
         }
 
-        private static let check = "Check at level 0: open the throttle slowly."
+        private static let check = "Check at level 0, on level ground: open the throttle slowly."
 
         var title: String {
             guard stop == nil else { return "Stopped." }
@@ -496,8 +548,21 @@ extension LockCode {
         var short: String {
             let first = "\(title) \(lines[0])"
             if stop == nil { return first }
+            if case let .noAnswer(level) = stop, !isAnsweredLate {
+                return "\(title) No answer for \(name(level)). The level control stays off until the bike answers. "
+                    + "Sooner: tap Disconnect, then Reconnect."
+            }
             return first + (isUntouched ? " \(lines[1])" : " The bike may or may not be locked. The page \"Lock and speed cap\" says more.")
         }
+
+        /// The bike's own word on where it is, when that is not what everybody expects or was in doubt.
+        func now(level: Int?) -> String? {
+            guard let level, level != 0 || !(isAtZero || isUntouched) else { return nil }
+            return "The bike says that it is at \(name(level)) now."
+        }
+
+        /// It went from 0 to +4, or may have, so the bike can be locked now.
+        var mayBeLocked: Bool { goal == .lock && (levels.contains(4) || stop == .noAnswer(4)) }
 
         var lines: [String] {
             var lines: [String] = []
@@ -512,7 +577,7 @@ extension LockCode {
                 if codes.contains(.lock) {
                     lines.append("The whole lock code was entered.")
                 } else if codes.contains(.unlock) {
-                    lines.append("The whole unlock code was entered." + (goal == .unlockCapped ? " The cap code was not." : ""))
+                    lines.append("The whole unlock code was entered." + (goal == .unlockCapped && !mayBeCapped ? " The cap code was not." : ""))
                 }
                 if stop == .tooSlow && !levels.contains(4) {
                     lines.append("+4 was not sent, so this did not lock the bike.")
@@ -524,6 +589,9 @@ extension LockCode {
                 if goal == .unlockCapped { lines.append("The bike does not report the cap. Check your speed on GPS.") }
             }
             if mayBeCapped { lines.append("The way down can also have set the 20 mph cap. The unlock code lifts it.") }
+            if case .noAnswer = stop, !isAnsweredLate {
+                lines.append("The level control stays off until the bike answers. To get it back sooner, tap Disconnect, then Reconnect.")
+            }
             if !isAtZero { lines.append("The bike may not be at level 0. Look at its display and go down to 0 first.") }
             return lines
         }

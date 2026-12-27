@@ -280,6 +280,23 @@ final class ScreenRuleTests: XCTestCase {
         XCTAssertNil(n.shown)
     }
 
+    /// The bike connects again by itself in a second, and a warning about its level must outlast that.
+    func testAConnectionThatComesAndGoesKeepsAWarning() {
+        var n = Notices()
+        n.heard("Wait a few seconds before +4.")
+        n.linkEnded()
+        XCTAssertNil(n.shown, "it was about a step of the last connection")
+        n.tell("The bike may not be at level 0.", lasts: true)
+        for _ in 0..<4 { n.linkEnded() }
+        XCTAssertEqual(n.shown, "The bike may not be at level 0.")
+        n.heard(nil)
+        n.linkEnded()
+        XCTAssertNil(n.shown)
+        n.tell("Unlock code sent.")
+        n.linkEnded()
+        XCTAssertNil(n.shown, "a bike that was switched off is locked again")
+    }
+
     func testNewsThatIsNoAnswerIsNoRefusal() {
         var n = Notices()
         n.tell("Unlock code sent.")

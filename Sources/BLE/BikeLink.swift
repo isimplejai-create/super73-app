@@ -783,33 +783,42 @@ extension BikeLink {
     /// Writes one level, exactly one step from the one the bike reports. LockCode decides which and when; this only does
     /// what stepAssist does, without its 5 s before +4. Everything build 8 asks of a level step is asked here too, and the
     /// stepper hears of it, so the level control's own rules are true during the write and after it.
-    /// Both answers come on the main queue, after the level itself was reported there. `done` comes once. After .noAnswer,
-    /// `late` comes once as well: true if the bike took the level after all, false when the connection ended without a word.
-    func writeCodeLevel(_ level: Int, done: @escaping (LockCode.Answer) -> Void, late: @escaping (Bool) -> Void) {
-        queue.async {
-            func tell(_ answer: LockCode.Answer) { DispatchQueue.main.async { done(answer) } }
-            guard self.isReady, self.haveBikeState, self.telemetryOn, !self.wheelieActive,
-                  self.stepper.open(level: level, from: self.control.assist, now: self.now()) else {
-                tell(.notSent)
+    ///
+    /// It waits until nothing else is under way, for 0.4 s at most, as measureStep does. In the middle of a history read the
+    /// level would be written between the choice of the record and its answer, and the answer would be the old level.
+    ///
+    /// Both answers come on the main queue, after the level itself was reported there. `done` comes once, with the seconds
+    /// that the write took by itself, without the waiting. After .noAnswer, `late` comes once as well: true if the bike took
+    /// the level after all, false when the connection ended without a word.
+    func writeCodeLevel(_ level: Int, done: @escaping (LockCode.Answer, Double) -> Void, late: @escaping (Bool) -> Void) {
+        func tell(_ answer: LockCode.Answer, _ ms: Double = 0) { DispatchQueue.main.async { done(answer, ms / 1000) } }
+        func attempt(_ turns: Int) {
+            // Asked again after each wait: the wheelie assist, the link or the level can have changed.
+            guard isReady, haveBikeState, telemetryOn, !wheelieActive else { return tell(.notSent) }
+            guard isIdle else {
+                guard turns > 0 else { return tell(.notSent) }
+                queue.asyncAfter(deadline: .now() + 0.02) { attempt(turns - 1) }
                 return
             }
-            self.writeControl(light: nil, assist: level, mode: nil, done: { [weak self] end, _ in
+            guard stepper.open(level: level, from: control.assist, now: now()) else { return tell(.notSent) }
+            writeControl(light: nil, assist: level, mode: nil, done: { [weak self] end, ms in
                 switch end {
                 case .confirmed:
                     self?.levelWriteOver(true)
-                    tell(.confirmed)
+                    tell(.confirmed, ms)
                 case .failed:
                     self?.levelWriteOver(false)
-                    tell(.failed)
+                    tell(.failed, ms)
                 case .noAnswer:
                     // As in writeLevel: it can still arrive, so the stepper is not told that it is over.
                     self?.emit(.notice(BikeLink.levelNotConfirmed + " The assist buttons stay off until it answers. To get them back sooner, tap Disconnect, then Reconnect."))
-                    tell(.noAnswer)
+                    tell(.noAnswer, ms)
                 }
             }, late: { [weak self] ok in
                 self?.levelWriteOver(ok)
                 DispatchQueue.main.async { late(ok) }
             })
         }
+        queue.async { attempt(20) }
     }
 }
