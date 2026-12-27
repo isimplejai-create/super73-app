@@ -6,8 +6,6 @@ import SwiftUI
 struct RidingView: View {
     @EnvironmentObject private var model: AppModel
 
-    @State private var isTouched = false
-
     private var unit: SpeedUnit { model.settings.unit }
     private var level: Int? { model.currentAssist }
 
@@ -24,11 +22,10 @@ struct RidingView: View {
         .overlay {
             TouchPad { touch in
                 switch touch {
-                case .down: isTouched = true
-                case .moved: return
-                case .up, .taken: isTouched = false
+                case .down: model.touchRiding(isDown: true)
+                case .moved: break
+                case .up, .taken: model.touchRiding(isDown: false)
                 }
-                model.touchRiding(isDown: isTouched)
             }
             .ignoresSafeArea()
         }
@@ -60,7 +57,7 @@ struct RidingView: View {
                 .pinned(layout.width - edge, g.pairCaption, .trailing)
             Text(amps).font(Blade.font(Blade.Size.ridingAmps, .semiBold)).foregroundStyle(Blade.white)
                 .pinned(layout.width / 2, g.amps, .center)
-            if isTouched {
+            if model.isRidingTouched {
                 Text(RideWatch.holdWords).font(Blade.font(Blade.Size.ridingNote, .medium)).foregroundStyle(Blade.sun)
                     .pinned(layout.width / 2, g.hold, .center)
             }

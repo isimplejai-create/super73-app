@@ -6,7 +6,7 @@ import SwiftUI
 /// still, and nothing is sent, read or looked for.
 enum Demo: String {
     case bike, plus4, power, battery, apart, opening
-    case disconnected, connecting, noReading, lowBattery, charging, riding, under
+    case disconnected, connecting, noReading, lowBattery, charging, riding, ridingTouched, under
     case link, locationOff
     /// A long answer from the bike.
     case notice
@@ -84,11 +84,13 @@ enum Demo: String {
             model.handle(.record(.battery(percent: percent), raw: []))
             model.handle(.record(.range(km: self == .lowBattery ? 6 : 50), raw: []))
         }
-        let level = self == .plus4 || self == .riding ? 4 : self == .lowBattery ? 3 : self == .charging ? 0 : 2
+        let level = self == .plus4 || self == .riding || self == .ridingTouched ? 4 : self == .lowBattery ? 3 : self == .charging ? 0 : 2
         model.handle(.control(ControlState(light: self == .lowBattery, assist: level, mode: 1)))
-        let mps = self == .riding ? 12.4 : self == .bike || self == .plus4 ? 1.2 : 0
+        let mps = self == .riding || self == .ridingTouched ? 12.4 : self == .bike || self == .plus4 ? 1.2 : 0
         model.handle(.record(.speed(kmh: mps * 3.6 + 0.2), raw: []))
         model.heardGPS(mps: mps)
+        // The clock stands still, so the second of the hold is never over.
+        if self == .ridingTouched { model.touchRiding(isDown: true) }
         if self != .under && self != .noReading {
             model.energy.wh = [0, 40, 60, 60, 80]
             model.energy.mi = [0, 2.6, 2.7, 2.2, 2.1]

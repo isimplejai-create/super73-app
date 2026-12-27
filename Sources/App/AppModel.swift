@@ -59,6 +59,8 @@ final class AppModel: NSObject, ObservableObject {
     @Published private(set) var speed: RideWatch.Speed? = nil
     /// The riding screen shows.
     @Published private(set) var isRiding = false
+    /// A finger is down on it.
+    @Published private(set) var isRidingTouched = false
     /// The bike has moved since it connected, so it is not locked.
     @Published private(set) var hasRidden = false
     /// The wheelie screen is open: nothing may cover it.
@@ -388,6 +390,7 @@ final class AppModel: NSObject, ObservableObject {
         set(\.displaySpeedKmh, phase.isReady ? watch.displayKmh(at: now) : nil)
         set(\.speed, watch.speed(at: now))
         set(\.isRiding, watch.update(now: now, linked: phase.isReady, blocked: isWheelieOpen || wheelieSnap.mode.isActive))
+        set(\.isRidingTouched, watch.isTouched)
         if isRiding && phase.isReady { set(\.hasRidden, true) }
         lock.look()
         keepAwake()
@@ -407,6 +410,7 @@ final class AppModel: NSObject, ObservableObject {
     /// A finger on the riding screen. If it stays, the next look leaves the screen.
     func touchRiding(isDown: Bool) {
         watch.touch(isDown: isDown, at: clock())
+        look()
         guard isDown else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + RideWatch.hold + 0.02) { [weak self] in self?.look() }
     }
