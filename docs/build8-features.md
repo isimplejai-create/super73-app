@@ -61,7 +61,7 @@ are byte for byte the same (`ci/frozen.sh`).
 | The level between them | `RideView.swift:103` | The caliper | `LevelCaliper.swift:94` |
 | "Each tap moves one level." | `RideView.swift:108` | Said by VoiceOver. A slide cannot go further than one level | `LevelCaliper.swift:136` |
 | What the bike or the app answered to the last step | `RideView.swift:109-111` | Above the caliper until you put it away | `BladeRoot.swift:202` |
-| "No drive after switching on? The bike starts locked." | `RideView.swift:112-113` | After "Connected" until the bike has moved, and when you tap it. "Lock or unlock" opens the page for the lock and the cap | `BikePlace.swift:178`, `BikePlace.swift:185`, `BikePlace.swift:248` |
+| "No drive after switching on? The bike starts locked." | `RideView.swift:112-113` | After "Connected" until the bike has moved, under it with very large text, and when you tap it. "Lock or unlock" opens the page for the lock and the cap | `BikePlace.swift:178`, `BikePlace.swift:185`, `BikePlace.swift:248` |
 | Lights switch | `RideView.swift:114-116` | Tap "Lights" | `BikePlace.swift:299` |
 | Lights off limits without a connection or on another display | `RideView.swift:117` | The same, and also until the lights have been read once | `BikePlace.swift:298` |
 | Plus off at +4, minus off at 0 | `RideView.swift:123` | The caliper ends there | `LevelCaliper.swift:159` |
@@ -77,7 +77,7 @@ are byte for byte the same (`ci/frozen.sh`).
 | Distance and time so far | `RideView.swift:144-145` | Under "End ride", and in Rides | `BikePlace.swift:306`, `RidesPlace.swift:64` |
 | "End ride" | `RideView.swift:146-150` | Bike, and Rides while a ride is recorded | `BikePlace.swift:312`, `RidesPlace.swift:44` |
 | "Start ride" | `RideView.swift:151-154` | Bike, and Rides when there is no ride yet | `BikePlace.swift:312`, `RidesPlace.swift:35` |
-| Note: location is off | `RideView.swift:155-158` | Where the speed would be and in Settings, both with the way to iOS Settings, and in Rides | `BikePlace.swift:287`, `RidesPlace.swift:58`, `ControllerPlace.swift:105` |
+| Note: location is off | `RideView.swift:155-158` | Where the speed would be and in Settings, both with the way to iOS Settings, and in Rides as long as there is no ride | `BikePlace.swift:287`, `RidesPlace.swift:58`, `ControllerPlace.swift:105` |
 | Words for a length of time (`durationText`) | `RideView.swift:164-167` | Moved, unchanged | `RideWords.swift:5` |
 
 ## RideLogView
@@ -139,6 +139,7 @@ are byte for byte the same (`ci/frozen.sh`).
 
 | Build 8 | Old line | Now | New line |
 | --- | --- | --- | --- |
+| Heading "Link" | `SettingsView.swift:113` | Gone. The page begins with what was under it | gone on purpose |
 | State of the link | `SettingsView.swift:114` | Page "Diagnostics" | `SettingsPages.swift:194` |
 | Display build, or "not read" | `SettingsView.swift:115` | The same, and on Controller | `SettingsPages.swift:195`, `ControllerPlace.swift:50` |
 | Write ack, median | `SettingsView.swift:116` | The same | `SettingsPages.swift:196` |
@@ -173,6 +174,7 @@ are byte for byte the same (`ci/frozen.sh`).
 
 - The four tabs and the navigation titles: the ruler names the places, and each place names itself.
 - The coloured dot before the state of the connection. The words said the same, and Blade has one colour, the level's.
+- The heading "Link" in Diagnostics: its five lines are the first on the page, right under the title.
 - The plus and minus buttons: the caliper does what they did, one level at a time, through the same `stepAssist`.
 - The turning wheel beside "Searching...": the page says that it is searching, and after 20 s that it has stopped.
 - "Choose display" and "Reconnect" while Bluetooth is off, not allowed or not there: neither could do anything. The line says what to do.
