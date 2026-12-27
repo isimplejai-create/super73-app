@@ -160,8 +160,3 @@ struct RideView: View {
         }
     }
 }
-
-func durationText(_ s: TimeInterval) -> String {
-    let m = Int(s) / 60, h = m / 60
-    return h > 0 ? "\(h) h \(m % 60) min" : "\(m) min"
-}
