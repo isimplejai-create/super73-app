@@ -19,6 +19,11 @@ enum TextFit {
     /// fit in their places around the bike. Above it they go into one column that scrolls.
     static func needsColumn(scale: Double) -> Bool { scale > 1.15 }
 
+    /// The most that words around the bike grow.
+    static let mostPlaced = 1.12
+    /// Up to here a name and its value, or two actions, stand beside each other. Larger ones stand below each other.
+    static let mostBeside = 1.25
+
     /// Text is never made smaller than designed: 15 points of this narrow font is the least that reads well.
     static func scale(_ scale: Double, atMost most: Double) -> Double { scale.clamped(1, most) }
 }

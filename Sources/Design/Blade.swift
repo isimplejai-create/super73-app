@@ -253,7 +253,7 @@ struct Entry: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             // Very large text puts the value on a line of its own.
-            if scale > 1.4 {
+            if scale > TextFit.mostBeside {
                 name
                 number
             } else {

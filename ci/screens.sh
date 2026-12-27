@@ -26,13 +26,15 @@ for name in want:
         break
 ' "$sdk" "$@"; }
 # The first picture of each line must not look like the second. An armed screen that looks unarmed means that the demo did
-# not show what it says.
+# not show what it says; a larger text size that looks like the usual one, that the words did not grow.
 # In demo_states.txt the two are an even number of lines apart, so that one machine takes both.
 different='
 wheelieArmed wheelieMain
 wheelieFaulted wheelieMain
 largeArmed largeWheelie
 largeFaulted largeWheelie
+wideRides rides
+wideController controller
 '
 status=0
 [ "$only" = small ] || large=$(pick 'iPhone 16 Pro' 'iPhone 17 Pro' 'iPhone 17' 'iPhone 16')

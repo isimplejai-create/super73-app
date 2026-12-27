@@ -30,7 +30,7 @@ struct Acts<Content: View>: View {
     @ViewBuilder let content: Content
 
     var body: some View {
-        let layout = scale > 1.4 ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+        let layout = scale > TextFit.mostBeside ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: 20))
         layout { content }
     }

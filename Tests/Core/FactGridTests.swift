@@ -11,7 +11,7 @@ final class FactGridTests: XCTestCase {
 
     /// At the largest text size that still has its place around the bike.
     private func box(_ baseline: Double, _ size: Double) -> (top: Double, bottom: Double) {
-        (baseline - 0.69 * size * 1.12, baseline + 0.2 * size * 1.12)
+        (baseline - 0.69 * size * TextFit.mostPlaced, baseline + 0.2 * size * TextFit.mostPlaced)
     }
 
     func testTopToBottom() {
@@ -21,7 +21,7 @@ final class FactGridTests: XCTestCase {
             boxes += (0..<3).map { box(g.row($0), 20) } + [box(g.note, 15), box(g.last, 20), box(g.actions, 20)]
             for (a, b) in zip(boxes, boxes.dropFirst()) { XCTAssertLessThanOrEqual(a.1, b.0 + 1.5, "\(name): \(a) \(b)") }
             // What the level control says begins there.
-            XCTAssertLessThanOrEqual(boxes.last!.1 + 5, layout.levelY - 38 - 0.69 * 17 * 1.12, name)
+            XCTAssertLessThanOrEqual(boxes.last!.1 + 5, layout.levelY - 38 - 0.69 * 17 * TextFit.mostPlaced, name)
             // The drawing keeps the upper part of the stage.
             XCTAssertGreaterThan(g.caption, layout.stageTop + 0.39 * layout.stageHeight, name)
         }

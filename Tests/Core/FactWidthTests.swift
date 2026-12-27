@@ -10,7 +10,7 @@ final class FactWidthTests: XCTestCase {
 
     private func each(_ check: (_ what: String, _ layout: BladeLayout, _ room: Double, _ scale: Double) -> Void) {
         for (name, layout) in phones {
-            for scale in [1.0, 1.12] { check("\(name) at \(scale)", layout, layout.rulerX - 14 - ScreenGrid.margin, scale) }
+            for scale in [1.0, TextFit.mostPlaced] { check("\(name) at \(scale)", layout, layout.rulerX - 14 - ScreenGrid.margin, scale) }
         }
     }
 
@@ -107,6 +107,60 @@ final class FactWidthTests: XCTestCase {
                 let bottom = g.row(0) + Double(lines.count - 1) * LineBreaks.step * 17 * scale + 4
                 XCTAssertLessThanOrEqual(bottom, g.last - 14 * scale, "\(what), \(lines.count) lines")
             }
+        }
+    }
+
+    // MARK: Larger text, in one column and on the pages
+
+    /// The text sizes of iOS as they really arrive, from the second step above the usual one to where names and values stop
+    /// standing beside each other. (An environment value of 1 came in whole pixels, so few of these were ever seen.)
+    private let columnScales = [1.18, 1.24, TextFit.mostBeside]
+
+    private func eachColumn(_ check: (_ what: String, _ layout: BladeLayout, _ room: Double, _ scale: Double) -> Void) {
+        for (name, layout) in phones {
+            for scale in columnScales {
+                XCTAssertTrue(TextFit.needsColumn(scale: scale))
+                check("\(name) at \(scale)", layout, layout.rulerX - 14 - ScreenGrid.margin, scale)
+            }
+        }
+    }
+
+    /// The value may take more lines, but no word of it is cut.
+    private func least(_ label: String, _ value: String, _ scale: Double) -> Double {
+        width(label, 20 * scale) + 3 * 8 + value.split(separator: " ").map { width(String($0), 20 * scale, "Medium") }.max()!
+    }
+
+    func testEntriesOfTheColumnKeepTheirWordsWhole() {
+        eachColumn { what, layout, room, scale in
+            for (label, value) in [
+                ("Distance, GPS", "188.88 km"), ("Time", "10 h 59 min"), ("Battery used", "100 to 12 %"), ("Odometer", "no reading"),
+                ("Variant", "not read"), ("Display build", "221122"), ("For the wheelie assist", "not accepted"),
+                ("Location", "not asked yet"), ("Assist +4", "not enough data"), ("Remembered display", "none"),
+                ("Energy, estimate", "38.1 Wh/mi"), ("Range in +2, estimate", "137 km"), ("Range in +4, estimate", "no data yet"),
+                ("Battery amps", "charging 12.3 A"), ("Display range", "no reading"),
+            ] {
+                XCTAssertLessThanOrEqual(least(label, value, scale), room, "\(what): \(label) \(value)")
+            }
+            for (label, value) in [("Sign-in key", "not complete"), ("Wheelie settings", "34°, 100 %")] {
+                XCTAssertLessThanOrEqual(least(label, value, scale) + 8 + 7 * scale, room, "\(what): \(label)")
+            }
+            // On a page, the second one with its minus and plus.
+            let page = layout.width - 2 * ScreenGrid.margin
+            XCTAssertLessThanOrEqual(least("Controller version, raw", "0x0000015A", scale), page, what)
+            XCTAssertLessThanOrEqual(least("Limit angle", "34°", scale) + 2 * (44 + 4), page, what)
+        }
+    }
+
+    func testActionsOfTheColumnStandBesideEachOtherOnlyWhereTheyFit() {
+        eachColumn { what, layout, room, scale in
+            func beside(_ row: [String], _ weight: String = "Medium") -> Double {
+                row.reduce(0) { $0 + max(44, width($1, 20 * scale, weight)) } + 20 * Double(row.count - 1)
+            }
+            for row in [["Share amps, CSV", "Delete"], ["2 rides deleted", "Undo"], ["Reset", "Keep"], ["Units", "mph", "km/h"]] {
+                XCTAssertLessThanOrEqual(beside(row, "SemiBold"), room, "\(what): \(row)")
+            }
+            XCTAssertLessThanOrEqual(beside(["50 %", "62 %", "75 %", "88 %", "100 %"], "SemiBold"),
+                                     layout.width - 2 * ScreenGrid.margin, what)
         }
     }
 }

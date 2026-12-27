@@ -9,7 +9,7 @@ final class ScreenWidthTests: XCTestCase {
         ("16 Pro", BladeLayout(width: 402, height: 874, top: 62, bottom: 34)),
         ("Pro Max", BladeLayout(width: 440, height: 956, top: 62, bottom: 34)),
     ]
-    private let scales = [1.0, 1.12]
+    private let scales = [1.0, TextFit.mostPlaced]
     private let margin = ScreenGrid.margin
 
     private func each(_ check: (String, BladeLayout, Double) -> Void) {

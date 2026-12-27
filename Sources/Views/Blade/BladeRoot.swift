@@ -10,8 +10,9 @@ struct BladeRoot: View {
     var isFrozen = false
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    /// The person's text size, for a size of 1.
-    @ScaledMetric(relativeTo: .body) private var wordScale = 1.0
+    /// The person's text size, for a size of 100. It comes in whole pixels, so for a size of 1 it would stay 1.
+    @ScaledMetric(relativeTo: .body) private var hundred = 100.0
+    private var wordScale: Double { hundred / 100 }
     @State private var hint: String?
 
     /// The riding screen never covers the wheelie screen. The model says no by itself; this is the second lock.
@@ -115,7 +116,7 @@ struct BladeRoot: View {
                                  levelNow: { model.currentAssist }, onStep: { if !pit.here.sceneRests { model.stepAssist(up: $0) } }, hint: $hint)
                     if !column { LevelLine(hint: hint, notice: model.notices.shown, offReason: levelOff, layout: layout) { model.putNoticeAway() } }
                 }
-                .environment(\.wordScale, TextFit.scale(wordScale, atMost: column ? 2.4 : 1.12))
+                .environment(\.wordScale, TextFit.scale(wordScale, atMost: column ? 2.4 : TextFit.mostPlaced))
                 .transition(.opacity)
             }
         }

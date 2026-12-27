@@ -9,15 +9,16 @@ final class ScreenGridTests: XCTestCase {
         ("Pro Max", BladeLayout(width: 440, height: 956, top: 62, bottom: 34)),
     ]
 
-    /// Top and bottom of text on a baseline: figures and capitals are 0.69 high, tails 0.2 deep.
+    /// Top and bottom of text on a baseline: figures and capitals are 0.69 high, tails 0.2 deep. At the largest text size
+    /// that still has its place around the bike.
     private func box(_ baseline: Double, _ size: Double) -> (top: Double, bottom: Double) {
-        (baseline - 0.69 * size, baseline + 0.2 * size)
+        (baseline - 0.69 * size * TextFit.mostPlaced, baseline + 0.2 * size * TextFit.mostPlaced)
     }
 
     func testBikePlaceTopToBottom() {
         for (name, layout) in phones {
             for asks in [false, true] {
-                let g = ScreenGrid(layout, asksForLink: asks)
+                let g = ScreenGrid(layout, asksForLink: asks, scale: TextFit.mostPlaced)
                 var boxes = [box(g.topLine, 20)]
                 if asks { boxes += [box(g.advice, 17), box(g.actions, 20)] }
                 boxes += [box(g.speedCaption, 17), (g.speed - 0.688 * g.speedSize, g.speed)]

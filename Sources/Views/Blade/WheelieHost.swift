@@ -4,14 +4,15 @@ import SwiftUI
 /// comes and goes at once: no fade and no movement, so STOP is there from the first moment to the last.
 struct WheelieHost: View {
     let onBack: () -> Void
-    @ScaledMetric(relativeTo: .body) private var wordScale = 1.0
+    /// As in BladeRoot.
+    @ScaledMetric(relativeTo: .body) private var hundred = 100.0
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Button(action: onBack) { Words("Back to the bike", Blade.Size.action, .medium, Blade.ink) }
                 .buttonStyle(EngravedStyle())
                 .padding(.horizontal, Blade.margin)
-                .environment(\.wordScale, TextFit.scale(wordScale, atMost: 1.4))
+                .environment(\.wordScale, TextFit.scale(hundred / 100, atMost: 1.4))
             WheelieView()
         }
         // The way back and the title leave 559 points on a 375 x 667 phone. The bar with STOP is tallest after a fault: 459 at
