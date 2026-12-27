@@ -164,6 +164,19 @@ final class ScreenWidthTests: XCTestCase {
         }
     }
 
+    // MARK: The buttons for the lock and the cap
+
+    func testEachLockButtonIsTwoLines() {
+        each { what, layout, scale in
+            // Beside the jaws.
+            let room = layout.width - 2 * margin - 44 - 12
+            for goal in LockCode.Goal.allCases {
+                XCTAssertLessThanOrEqual(width(goal.name, 25 * scale, "Medium"), room, "\(what): \(goal.name)")
+                XCTAssertLessThanOrEqual(width(goal.path, 17 * scale), room, "\(what): \(goal.path)")
+            }
+        }
+    }
+
     // MARK: The line above the caliper, the riding screen
 
     func testWhyTheLevelIsOffIsOneLine() {

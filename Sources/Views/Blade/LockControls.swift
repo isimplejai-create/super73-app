@@ -68,26 +68,11 @@ struct LockControls: View {
             Words(progress.goal.name, Blade.Size.row)
             // The bike's own report. It does not run ahead of it.
             Text(level.map(assistLabel) ?? "no reading")
-                .font(Blade.font(Blade.Size.columnNumber, .medium).monospacedDigit()).foregroundStyle(Blade.ink)
+                .font(Blade.font(Blade.Size.columnNumber, .medium).monospacedDigit()).foregroundStyle(Blade.accent(level ?? 0))
                 .frame(height: 104, alignment: .center)
                 .accessibilityLabel("Level the bike reports")
             Words("Level the bike reports", Blade.Size.note)
-            // As much room as the longest words need, so that Cancel never moves under a finger.
-            Words(progress.words, Blade.Size.row, .medium, Blade.ink)
-                .frame(minHeight: Double(scale > 1.4 ? 5 : 2) * LineBreaks.step * Blade.Size.row * scale, alignment: .top)
-                .padding(.top, 14)
-            Button { lock.stop(.cancelled) } label: {
-                Words("Cancel", Blade.Size.value, .medium, Blade.ink)
-                    .overlay(alignment: .leadingFirstTextBaseline) {
-                        Blade.line.frame(height: 1).alignmentGuide(.firstTextBaseline) { $0[.top] - 6 }
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 60, alignment: .leading)
-            }
-            .buttonStyle(EngravedStyle())
-            // On the way down there is nothing left to cancel.
-            .opacity(progress.canCancel ? 1 : 0)
-            .disabled(!progress.canCancel)
-            .accessibilityHidden(!progress.canCancel)
+            Words(progress.words, Blade.Size.row, .medium, Blade.ink).padding(.top, 14)
         }
     }
 
@@ -99,6 +84,29 @@ struct LockControls: View {
             ForEach(report.lines, id: \.self) { Words($0, Blade.Size.place, .regular, Blade.ink) }
         }
         .accessibilityElement(children: .combine)
+    }
+}
+
+/// Stands under the page while a code runs. It does not scroll, so it is always there and never moves, at any size of text.
+struct LockCancel: View {
+    @ObservedObject var lock: LockRunner
+
+    var body: some View {
+        if let progress = lock.progress {
+            Button { lock.stop(.cancelled) } label: {
+                VStack(spacing: 0) {
+                    Blade.line.frame(height: 1)
+                    // On the way down there is nothing left to cancel.
+                    Words("Cancel", Blade.Size.title, .medium, Blade.ink).opacity(progress.canCancel ? 1 : 0)
+                        .frame(maxWidth: .infinity, minHeight: 88)
+                }
+            }
+            .buttonStyle(EngravedStyle(alignment: .center))
+            .disabled(!progress.canCancel)
+            .accessibilityHidden(!progress.canCancel)
+            .padding(.horizontal, Blade.margin)
+            .background(Color.black.ignoresSafeArea())
+        }
     }
 }
 

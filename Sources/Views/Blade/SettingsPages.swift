@@ -160,16 +160,22 @@ private struct ParkLockPage: View {
     private static let warning = "The app sends these codes only when you hold one of the buttons above. The lock is not a brake and will not hold the bike on a slope. If drive stops in the middle of a ride, the controller may have restarted: stop, then unlock it again. If you did not switch the bike off yourself, the restart is a fault: write down what you were doing. If it happens a second time, stop riding and go back to r339."
 
     var body: some View {
-        PageView(title: "Lock and speed cap", onBack: { model.lock.leavePage(); onBack() }) {
-            LockControls(lock: model.lock, level: model.currentAssist)
-            Blade.rule.frame(height: 1)
-            ForEach(Self.steps, id: \.self) { Words($0, Blade.Size.place, .regular, Blade.ink) }
-            Blade.rule.frame(height: 1)
-            Words(Self.warning)
-        } side: {}
-            // Not on the buttons themselves: a list takes away what is scrolled out of sight.
-            .onAppear { model.lock.openPage() }
-            .onDisappear { model.lock.leavePage() }
+        VStack(spacing: 0) {
+            PageView(title: "Lock and speed cap", onBack: { model.lock.leavePage(); onBack() }) {
+                LockControls(lock: model.lock, level: model.currentAssist)
+                // While a code runs there is only that. The page is short then, so all of it is in sight.
+                if !model.isSendingCode {
+                    Blade.rule.frame(height: 1)
+                    ForEach(Self.steps, id: \.self) { Words($0, Blade.Size.place, .regular, Blade.ink) }
+                    Blade.rule.frame(height: 1)
+                    Words(Self.warning)
+                }
+            } side: {}
+            LockCancel(lock: model.lock)
+        }
+        // Not on the buttons themselves: a list takes away what is scrolled out of sight.
+        .onAppear { model.lock.openPage() }
+        .onDisappear { model.lock.leavePage() }
     }
 }
 

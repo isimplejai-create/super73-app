@@ -67,6 +67,8 @@ targets:
       - path: Sources/Protocol
       # Everything in Core is plain Swift, so these tests also run on Linux (ci/linux_tests.sh).
       - path: Sources/Core
+      # Build 8's level rules together with the codes. It needs nothing else of the app.
+      - path: Sources/App/LockStep.swift
       - path: Tests/Core/vectors
         buildPhase: resources
       - path: reference/vectors.json
