@@ -61,13 +61,14 @@ struct LevelCaliper: View {
         .onChange(of: level) { _, new in
             if let new {
                 rule.sync(level: new)
-                if wait.reported(new) { Feel.lock() }
+                // Nothing shakes on the riding screen, not even the answer to a step from just before.
+                if wait.reported(new) && !isCovered { Feel.lock() }
             } else { rule.cancel(); wait.refused() }
             letGoIfOver()
         }
         .onChange(of: refusals) { _, _ in
             wait.refused()
-            Feel.refused()
+            if !isCovered { Feel.refused() }
         }
         .onChange(of: isOn) { _, on in if !on { rule.cancel(); letGoIfOver() } }
         .onChange(of: isCovered) { _, covered in if covered { rule.cancel(); letGoIfOver() } }

@@ -225,7 +225,7 @@ class AppTexts(unittest.TestCase):
 
     def test_park_lock_texts_keep_the_throttle_closed_at_4(self):
         """The lock gesture and the unlock code both end at +4. Opening the throttle there is full power, on the ground."""
-        with open(os.path.join(HERE, "..", "Sources", "Views", "SettingsView.swift"), encoding="utf-8") as f:
+        with open(os.path.join(HERE, "..", "Sources", "Views", "Blade", "SettingsPages.swift"), encoding="utf-8") as f:
             unlock = [line for line in f if '"To unlock,' in line]
         self.assertEqual(len(unlock), 1)
         self.assertIn("The code ends at +4, where the throttle has full power, so go down to the level you want to ride before you open it.", unlock[0])

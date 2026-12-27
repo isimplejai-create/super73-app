@@ -26,11 +26,11 @@ are byte for byte the same (`ci/frozen.sh`).
 | Colour of the state | `RideView.swift:37` | Gone. The words say it | gone on purpose |
 | Name of the remembered display | `RideView.swift:39` | After the state while there is no connection, and in Settings | `BikePlace.swift:176`, `ControllerPlace.swift:93` |
 | Note: display build is not 221122, controls are off | `RideView.swift:41-44` | Short after the state, in full above the level control, under the state when tapped, and in Controller | `BikePlace.swift:177`, `BladeRoot.swift:153`, `BikePlace.swift:186`, `ControllerPlace.swift:53` |
-| "Choose display" / "Change display" | `RideView.swift:46` | Under the state of the connection. Connected: tap the state first | `BikePlace.swift:261`, `BikePlace.swift:247` |
-| Off while the wheelie assist is active | `RideView.swift:48` | The same, with the reason above the level control | `BikePlace.swift:242`, `BladeRoot.swift:152` |
-| "Disconnect", when connected | `RideView.swift:50-52` | Tap "Connected" | `BikePlace.swift:248` |
-| Off while the wheelie assist is active | `RideView.swift:53` | The same | `BikePlace.swift:242` |
-| "Reconnect", when not connected and a display is remembered | `RideView.swift:54-56` | The same, and on the key page after a refused sign-in | `BikePlace.swift:258`, `SettingsPages.swift:86` |
+| "Choose display" / "Change display" | `RideView.swift:46` | Under the state of the connection. Connected: tap the state first | `BikePlace.swift:263`, `BikePlace.swift:249` |
+| Off while the wheelie assist is active | `RideView.swift:48` | The same, with the reason above the level control | `BikePlace.swift:244`, `BladeRoot.swift:152` |
+| "Disconnect", when connected | `RideView.swift:50-52` | Tap "Connected" | `BikePlace.swift:250` |
+| Off while the wheelie assist is active | `RideView.swift:53` | The same | `BikePlace.swift:244` |
+| "Reconnect", when not connected and a display is remembered | `RideView.swift:54-56` | The same, and on the key page after a refused sign-in | `BikePlace.swift:260`, `SettingsPages.swift:86` |
 
 ## RideView: readings
 
@@ -39,12 +39,12 @@ are byte for byte the same (`ci/frozen.sh`).
 | GPS speed | `RideView.swift:64` | Beside the front wheel, and on the riding screen | `BikePlace.swift:80` |
 | Unit of the speed | `RideView.swift:66` | In the caption | `BikePlace.swift:79` |
 | Label "GPS speed" | `RideView.swift:69` | The same | `BikePlace.swift:79` |
-| Speed from the display, "decode not yet verified on this bike" | `RideView.swift:70-73` | "Display 2.8 mph", with "unverified" under it | `BikePlace.swift:288`, `BikePlace.swift:95` |
+| Speed from the display, "decode not yet verified on this bike" | `RideView.swift:70-73` | "Display 2.8 mph", with "unverified" under it | `BikePlace.swift:283`, `BikePlace.swift:95` |
 | Battery %, "from display (unverified decode)" | `RideView.swift:81-82` | Bike, Battery and the riding screen, each time with "unverified" | `BikePlace.swift:57`, `BatteryPlace.swift:26` |
-| "not reported yet" | `RideView.swift:82` | "no reading" | `BikePlace.swift:297` |
-| Assist level | `RideView.swift:83` | The caliper | `LevelCaliper.swift:93` |
+| "not reported yet" | `RideView.swift:82` | "no reading" | `BikePlace.swift:292` |
+| Assist level | `RideView.swift:83` | The caliper | `LevelCaliper.swift:94` |
 | Lights on or off | `RideView.swift:84` | Under the bike | `BikePlace.swift:62` |
-| Ride distance, "GPS" | `RideView.swift:85-86` | Under "End ride", and in Rides while a ride is recorded | `BikePlace.swift:311`, `RidesPlace.swift:63` |
+| Ride distance, "GPS" | `RideView.swift:85-86` | Under "End ride", and in Rides while a ride is recorded | `BikePlace.swift:306`, `RidesPlace.swift:63` |
 | Energy (estimate), Wh/mi or Wh/km | `RideView.swift:87` | Power | `PowerPlace.swift:45` |
 | "needs 2 % drop and 0.5 mi" / "1 % = about 8.5 Wh" | `RideView.swift:88` | Under it | `PowerPlace.swift:141` |
 | Range, this mode (estimate) | `RideView.swift:89` | Power | `PowerPlace.swift:133` |
@@ -56,28 +56,28 @@ are byte for byte the same (`ci/frozen.sh`).
 
 | Build 8 | Old line | Now | New line |
 | --- | --- | --- | --- |
-| Heading "Assist" | `RideView.swift:100` | The caliper. VoiceOver reads "Assist level" | `LevelCaliper.swift:132` |
-| Minus and plus, one level per tap | `RideView.swift:102-106` | One slide, one level, sent on release. +4 has to be held | `LevelCaliper.swift:183`, `BladeRoot.swift:109` |
-| The level between them | `RideView.swift:103` | The caliper | `LevelCaliper.swift:93` |
-| "Each tap moves one level." | `RideView.swift:108` | Said by VoiceOver. A slide cannot go further than one level | `LevelCaliper.swift:135` |
+| Heading "Assist" | `RideView.swift:100` | The caliper. VoiceOver reads "Assist level" | `LevelCaliper.swift:133` |
+| Minus and plus, one level per tap | `RideView.swift:102-106` | One slide, one level, sent on release. +4 has to be held | `LevelCaliper.swift:184`, `BladeRoot.swift:109` |
+| The level between them | `RideView.swift:103` | The caliper | `LevelCaliper.swift:94` |
+| "Each tap moves one level." | `RideView.swift:108` | Said by VoiceOver. A slide cannot go further than one level | `LevelCaliper.swift:136` |
 | What the bike or the app answered to the last step | `RideView.swift:109-111` | Above the caliper until you put it away | `BladeRoot.swift:195` |
-| "No drive after switching on? The bike starts locked." | `RideView.swift:112-113` | After "Connected" until the bike has moved, and when you tap it. "How to unlock" opens the park lock page | `BikePlace.swift:178`, `BikePlace.swift:185`, `BikePlace.swift:246` |
-| Lights switch | `RideView.swift:114-116` | Tap "Lights" | `BikePlace.swift:304` |
-| Lights off limits without a connection or on another display | `RideView.swift:117` | The same, and also until the lights have been read once | `BikePlace.swift:303` |
-| Plus off at +4, minus off at 0 | `RideView.swift:123` | The caliper ends there | `LevelCaliper.swift:158` |
+| "No drive after switching on? The bike starts locked." | `RideView.swift:112-113` | After "Connected" until the bike has moved, and when you tap it. "How to unlock" opens the park lock page | `BikePlace.swift:178`, `BikePlace.swift:185`, `BikePlace.swift:248` |
+| Lights switch | `RideView.swift:114-116` | Tap "Lights" | `BikePlace.swift:299` |
+| Lights off limits without a connection or on another display | `RideView.swift:117` | The same, and also until the lights have been read once | `BikePlace.swift:298` |
+| Plus off at +4, minus off at 0 | `RideView.swift:123` | The caliper ends there | `LevelCaliper.swift:159` |
 | Both off while the wheelie assist is active, or on another display | `RideView.swift:124` | The same, with the reason in words | `BladeRoot.swift:151` |
 | Dimmed while off | `RideView.swift:136` | The caliper loses its colour | `LevelCaliper.swift:35` |
-| Spoken names of the buttons | `RideView.swift:137` | VoiceOver steps the caliper up and down | `LevelCaliper.swift:141` |
+| Spoken names of the buttons | `RideView.swift:137` | VoiceOver steps the caliper up and down | `LevelCaliper.swift:142` |
 
 ## RideView: ride
 
 | Build 8 | Old line | Now | New line |
 | --- | --- | --- | --- |
-| "Recording a ride" | `RideView.swift:143` | "End ride" on Bike, "Top speed, this ride" in Rides | `BikePlace.swift:310`, `RidesPlace.swift:61` |
-| Distance and time so far | `RideView.swift:144-145` | Under "End ride", and in Rides | `BikePlace.swift:311`, `RidesPlace.swift:64` |
-| "End ride" | `RideView.swift:146-150` | Bike, and Rides while a ride is recorded | `BikePlace.swift:317`, `RidesPlace.swift:44` |
-| "Start ride" | `RideView.swift:151-154` | Bike, and Rides when there is no ride yet | `BikePlace.swift:317`, `RidesPlace.swift:35` |
-| Note: location is off | `RideView.swift:155-158` | Where the speed would be and in Settings, both with the way to iOS Settings, and in Rides | `BikePlace.swift:292`, `RidesPlace.swift:58`, `ControllerPlace.swift:105` |
+| "Recording a ride" | `RideView.swift:143` | "End ride" on Bike, "Top speed, this ride" in Rides | `BikePlace.swift:305`, `RidesPlace.swift:61` |
+| Distance and time so far | `RideView.swift:144-145` | Under "End ride", and in Rides | `BikePlace.swift:306`, `RidesPlace.swift:64` |
+| "End ride" | `RideView.swift:146-150` | Bike, and Rides while a ride is recorded | `BikePlace.swift:312`, `RidesPlace.swift:44` |
+| "Start ride" | `RideView.swift:151-154` | Bike, and Rides when there is no ride yet | `BikePlace.swift:312`, `RidesPlace.swift:35` |
+| Note: location is off | `RideView.swift:155-158` | Where the speed would be and in Settings, both with the way to iOS Settings, and in Rides | `BikePlace.swift:287`, `RidesPlace.swift:58`, `ControllerPlace.swift:105` |
 | Words for a length of time (`durationText`) | `RideView.swift:164-167` | Moved, unchanged | `RideWords.swift:5` |
 
 ## RideLogView

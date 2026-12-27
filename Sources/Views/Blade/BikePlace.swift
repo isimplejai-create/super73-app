@@ -34,8 +34,8 @@ struct BikePlace: View {
                     .pinned(Blade.margin, g.advice, width: edge - Blade.margin)
                     .allowsHitTesting(false)
                 VStack(alignment: .leading, spacing: 0) {
-                    ForEach(actionRows, id: \.first) { row in
-                        HStack(alignment: .firstTextBaseline, spacing: Self.between) { ForEach(row, id: \.self) { button(actions[$0]) } }
+                    ForEach(actionRows, id: \.first?.title) { row in
+                        HStack(alignment: .firstTextBaseline, spacing: Self.between) { ForEach(row, id: \.title) { button($0) } }
                             .padding(.horizontal, 8).background(Blade.veil).padding(.horizontal, -8)
                     }
                 }
@@ -119,7 +119,7 @@ struct BikePlace: View {
             linkLine
             if asksForLink {
                 Words(advice)
-                ForEach(actions.indices, id: \.self) { button(actions[$0]) }
+                ForEach(actions, id: \.title) { button($0) }
             }
             VStack(alignment: .leading, spacing: 2) {
                 Words("GPS speed, \(unit.label)")
@@ -233,9 +233,11 @@ struct BikePlace: View {
     private static let between = 20.0
 
     /// Which buttons stand together, so that none reaches the ruler.
-    private var actionRows: [[Int]] {
-        LineBreaks.lines(actions.map { Blade.width($0.title, Blade.Size.action * scale, .medium) }, space: Self.between,
-                         width: ScreenGrid.actionRoom(layout)).map { $0.map(\.index) }
+    private var actionRows: [[Action]] {
+        // The list follows the connection, so it is asked for once and its members go on from here.
+        let all = actions
+        return LineBreaks.lines(all.map { Blade.width($0.title, Blade.Size.action * scale, .medium) }, space: Self.between,
+                                width: ScreenGrid.actionRoom(layout)).map { row in row.map { all[$0.index] } }
     }
 
     private var actions: [Action] {
@@ -265,14 +267,7 @@ struct BikePlace: View {
     }
 
     private func button(_ action: Action) -> some View {
-        Button(action: action.run) {
-            Words(action.title, Blade.Size.action, .medium, Blade.ink)
-                .overlay(alignment: .leadingFirstTextBaseline) {
-                    Blade.line.frame(height: 1).alignmentGuide(.firstTextBaseline) { $0[.top] - 5 }
-                }
-        }
-        .buttonStyle(EngravedStyle())
-        .disabled(action.isOff)
+        Act(action.title, action: action.run).disabled(action.isOff)
     }
 
     private func openSettings() {

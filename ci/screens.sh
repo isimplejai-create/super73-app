@@ -1,10 +1,11 @@
 #!/bin/bash
 # Takes one screenshot per line of ci/demo_states.txt on a large and a small iPhone simulator.
-# Usage: ci/screens.sh <path to Super73.app> <output folder> [large|small]
+# Usage: ci/screens.sh <path to Super73.app> <output folder> [large|small] [1|2]
+# With 1 or 2 it takes every second line, so that two machines can share the work.
 # A line is: <file name> <seconds to wait after launch> <launch arguments...>
 # A demo says itself when its picture is finished, by writing a file. Then the seconds are the longest wait: how long
 # an app takes to start on these machines varies from 3 seconds to 30.
-app="$1"; out="$2"; only="$3"
+app="$1"; out="$2"; only="$3"; part="$4"; n=0
 mkdir -p "$out"
 here=$(cd "$(dirname "$0")" && pwd)
 sdk=$(xcrun --sdk iphonesimulator --show-sdk-version)
@@ -30,13 +31,15 @@ status=0
 for phone in "$large" "$small"; do
   [ -n "$phone" ] || continue
   name=${phone% *}; udid=${phone##* }
-  echo "== $name"
+  echo "== $name"; n=0
   xcrun simctl boot "$udid" && xcrun simctl bootstatus "$udid" > /dev/null
   xcrun simctl status_bar "$udid" override --time 9:41 --batteryState charged --batteryLevel 100
   xcrun simctl install "$udid" "$app" || status=1
   for service in location bluetooth-peripheral; do xcrun simctl privacy "$udid" grant "$service" local.super73.rx 2>/dev/null; done
   while read -r file wait args <&3; do   # on its own channel: simctl reads the usual one
     case "$file" in ''|'#'*) continue ;; esac
+    n=$((n + 1))
+    [ -z "$part" ] || [ $((n % 2)) = $((part % 2)) ] || continue
     ready="${TMPDIR:-/tmp}/ready-$file"; rm -f "$ready"
     xcrun simctl terminate "$udid" local.super73.rx 2>/dev/null
     # shellcheck disable=SC2086

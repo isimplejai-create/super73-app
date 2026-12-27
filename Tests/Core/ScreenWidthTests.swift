@@ -87,6 +87,7 @@ final class ScreenWidthTests: XCTestCase {
     func testLinkButtonsStayLeftOfTheRuler() {
         each { what, layout, scale in
             for actions in [["How to unlock", "Change display", "Disconnect"], ["Reconnect", "Change display"],
+                            ["Reconnect", "Sign-in key", "Change display"],
                             ["Choose display"], ["Open Settings"]] {
                 let rows = LineBreaks.lines(actions.map { width($0, 20 * scale, "Medium") }, space: 20,
                                             width: ScreenGrid.actionRoom(layout))
