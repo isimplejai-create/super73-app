@@ -60,25 +60,33 @@ struct TripFile {
     }
 }
 
-/// Rides that have ended and are not in the list on disk, because the disk was full. They are kept where the running
-/// ride is kept, until the list is saved.
+/// What is not in the list on disk yet, because the disk was full: rides that have ended, and rides that were deleted.
 struct UnsavedRides {
     static let retryEvery = 10.0
+    fileprivate static let currentKey = "trip.current", waitingKey = "trips.unsaved"
 
-    /// Newest first.
+    /// Rides that have ended, newest first.
     private(set) var rides: [Trip] = []
+    /// Rides that the list on disk may still have. Until it is saved without them, their readings stay too.
+    private var deleted: [UUID] = []
     /// When the list could not be saved. Nil when it was.
     private var failedAt: Double?
 
     init(_ rides: [Trip] = []) { self.rides = rides }
 
     mutating func add(_ ride: Trip) { rides.insert(ride, at: 0) }
-    mutating func forget(_ gone: [UUID]) { rides.removeAll { gone.contains($0.id) } }
+    mutating func forget(_ gone: [UUID]) {
+        rides.removeAll { gone.contains($0.id) }
+        deleted += gone
+    }
 
-    /// The list, with all of them in it, was saved or not.
-    mutating func tried(isSaved: Bool, now: Double) {
+    /// The list as it is in hand was saved or not. Gives back the rides whose readings nobody needs from now on.
+    mutating func tried(isSaved: Bool, now: Double) -> [UUID] {
         failedAt = isSaved ? nil : now
-        if isSaved { rides = [] }
+        guard isSaved else { return [] }
+        defer { deleted = [] }
+        rides = []
+        return deleted
     }
 
     func isDue(at now: Double) -> Bool {
@@ -86,9 +94,12 @@ struct UnsavedRides {
         return now - failedAt >= Self.retryEvery || now < failedAt
     }
 
-    /// `current` goes into `trip.current`, which build 8 reads too. It has room for one, and a running ride goes first.
-    func kept(running: Trip?) -> (current: Trip?, others: [Trip]) {
-        running == nil ? (rides.first, Array(rides.dropFirst())) : (running, rides)
+    /// `trip.current` has room for one ride, and build 8 reads it too. The running one goes first, or else the newest that
+    /// waits. All that wait are in the other key as well, and that is written first: wherever the app is closed, none is
+    /// only in the place that another ride takes. `set` gets nil for a key that has to go.
+    func write(running: Trip?, set: (_ key: String, _ value: Data?) -> Void) {
+        set(Self.waitingKey, rides.isEmpty ? nil : try? JSONEncoder().encode(rides))
+        set(Self.currentKey, (running ?? rides.first).flatMap { try? JSONEncoder().encode($0) })
     }
 }
 
@@ -98,11 +109,20 @@ struct RidesAtStart {
     let running: Trip?
     let unsaved: [Trip]
 
+    init(saved: [Trip], read: (_ key: String) -> Data?) {
+        self.init(saved: saved,
+                  current: read(UnsavedRides.currentKey).flatMap { try? JSONDecoder().decode(Trip.self, from: $0) },
+                  others: read(UnsavedRides.waitingKey).flatMap { try? JSONDecoder().decode([Trip].self, from: $0) } ?? [])
+    }
+
+    /// The app can have been closed between any two writes, so a ride can be in all three. It counts once: as saved, or
+    /// else as ended, or else as running.
     init(saved: [Trip], current: Trip?, others: [Trip]) {
-        // The app can have been closed between saving a ride and forgetting that it was kept.
-        let kept = ([current].compactMap { $0 } + others).filter { ride in !saved.contains { $0.id == ride.id } }
-        running = kept.first { $0.end == nil }
-        unsaved = kept.filter { $0.end != nil }
-        trips = unsaved + saved
+        var seen: Set<UUID> = []
+        let list = saved.filter { seen.insert($0.id).inserted }
+        let kept = [current].compactMap { $0 } + others
+        unsaved = kept.filter { $0.end != nil && seen.insert($0.id).inserted }
+        running = kept.first { $0.end == nil && !seen.contains($0.id) }
+        trips = unsaved + list
     }
 }

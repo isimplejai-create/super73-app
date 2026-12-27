@@ -102,32 +102,73 @@ final class TripFileTests: XCTestCase {
 
     // MARK: Rides that are not on disk yet
 
+    /// UserDefaults, for an app that can be closed after any of its writes.
+    private final class Kept {
+        var values: [String: Data] = [:]
+        var writesLeft = Int.max
+
+        func write(_ unsaved: UnsavedRides, running: Trip?) {
+            unsaved.write(running: running) { key, value in
+                guard self.writesLeft > 0 else { return }
+                self.writesLeft -= 1
+                self.values[key] = value
+            }
+        }
+
+        func start(saved: [Trip] = []) -> RidesAtStart { RidesAtStart(saved: saved) { self.values[$0] } }
+    }
+
     func testARideThatEndedIsKeptUntilTheListIsSaved() {
-        let ended = ride(1000)
+        let ended = ride(1000), kept = Kept()
         var unsaved = UnsavedRides()
-        XCTAssertNil(unsaved.kept(running: nil).current)
         unsaved.add(ended)
-        unsaved.tried(isSaved: false, now: 50)
-        XCTAssertEqual(unsaved.kept(running: nil).current, ended)
-        XCTAssertEqual(unsaved.kept(running: nil).others, [])
-        unsaved.tried(isSaved: true, now: 60)
-        XCTAssertNil(unsaved.kept(running: nil).current)
+        XCTAssertEqual(unsaved.tried(isSaved: false, now: 50), [])
+        kept.write(unsaved, running: nil)
+        XCTAssertEqual(try? JSONDecoder().decode(Trip.self, from: kept.values["trip.current"] ?? Data()), ended, "build 8 finds it")
+        XCTAssertEqual(kept.start().trips, [ended])
+        XCTAssertEqual(unsaved.tried(isSaved: true, now: 60), [])
+        kept.write(unsaved, running: nil)
+        XCTAssertEqual(kept.values, [:])
         XCTAssertFalse(unsaved.isDue(at: 1000))
     }
 
-    func testANewRideTakesThePlaceAndTheOthersStay() {
-        let first = ride(1000), second = ride(2000), running = ride(3000, ended: false)
-        var unsaved = UnsavedRides()
-        for r in [first, second] {
-            unsaved.add(r)
-            unsaved.tried(isSaved: false, now: 0)
+    /// Whatever ride takes the one place of `trip.current`, and wherever the app is closed: nothing is lost or doubled.
+    func testAClosedAppLosesNoRideBetweenTwoWrites() {
+        let a = ride(1000), b = ride(2000), running = ride(3000, ended: false)
+        for writes in 0...2 {
+            // A waits, B starts.
+            let kept = Kept()
+            var unsaved = UnsavedRides()
+            unsaved.add(a)
+            kept.write(unsaved, running: nil)
+            kept.writesLeft = writes
+            kept.write(unsaved, running: running)
+            XCTAssertEqual(kept.start().trips, [a], "closed after \(writes) writes")
+            XCTAssertEqual(kept.start().unsaved, [a])
+            XCTAssertEqual(kept.start().running, writes == 2 ? running : nil)
+
+            // B has ended too, and is deleted while A still waits.
+            unsaved.add(b)
+            kept.writesLeft = .max
+            kept.write(unsaved, running: nil)
+            XCTAssertEqual(kept.start().trips, [b, a])
+            unsaved.forget([b.id])
+            kept.writesLeft = writes
+            kept.write(unsaved, running: nil)
+            XCTAssertEqual(kept.start().trips.filter { $0.id == a.id }, [a], "closed after \(writes) writes")
         }
-        XCTAssertEqual(unsaved.kept(running: running).current, running)
-        XCTAssertEqual(unsaved.kept(running: running).others, [second, first])
-        XCTAssertEqual(unsaved.kept(running: nil).current, second)
-        XCTAssertEqual(unsaved.kept(running: nil).others, [first])
-        unsaved.forget([second.id])
-        XCTAssertEqual(unsaved.rides, [first], "a deleted ride does not come back")
+    }
+
+    func testReadingsOfADeletedRideGoWhenTheListIsSaved() {
+        let one = UUID(), other = UUID()
+        var unsaved = UnsavedRides()
+        unsaved.forget([one])
+        XCTAssertEqual(unsaved.tried(isSaved: false, now: 0), [], "the list on disk still has it")
+        unsaved.forget([other])
+        XCTAssertEqual(unsaved.tried(isSaved: false, now: 5), [])
+        XCTAssertTrue(unsaved.isDue(at: 15))
+        XCTAssertEqual(unsaved.tried(isSaved: true, now: 15), [one, other])
+        XCTAssertEqual(unsaved.tried(isSaved: true, now: 20), [], "once")
     }
 
     func testTriesAgainEvery10Seconds() {
@@ -135,14 +176,14 @@ final class TripFileTests: XCTestCase {
         XCTAssertFalse(unsaved.isDue(at: 0))
         unsaved.add(ride(1))
         XCTAssertTrue(unsaved.isDue(at: 0), "nobody has tried yet")
-        unsaved.tried(isSaved: false, now: 100)
+        _ = unsaved.tried(isSaved: false, now: 100)
         XCTAssertFalse(unsaved.isDue(at: 109.9))
         XCTAssertTrue(unsaved.isDue(at: 110))
         XCTAssertTrue(unsaved.isDue(at: 20), "a clock that began again")
         // The rest of the list can be behind as well, after a deletion.
         unsaved.forget(unsaved.rides.map(\.id))
         XCTAssertTrue(unsaved.isDue(at: 110))
-        unsaved.tried(isSaved: true, now: 110)
+        _ = unsaved.tried(isSaved: true, now: 110)
         XCTAssertFalse(unsaved.isDue(at: 200))
     }
 
@@ -178,5 +219,15 @@ final class TripFileTests: XCTestCase {
             XCTAssertEqual(start.trips, [ended])
             XCTAssertEqual(start.unsaved, [])
         }
+    }
+
+    func testNoRideIsThereTwice() {
+        let a = ride(1000), b = ride(2000), c = ride(3000, ended: false)
+        var start = RidesAtStart(saved: [a, a], current: b, others: [b, a, b])
+        XCTAssertEqual(start.trips, [b, a])
+        XCTAssertEqual(start.unsaved, [b])
+        start = RidesAtStart(saved: [], current: c, others: [{ var t = c; t.end = t.start + 60; return t }(), b])
+        XCTAssertNil(start.running, "it has ended")
+        XCTAssertEqual(start.trips.map(\.id), [c.id, b.id])
     }
 }

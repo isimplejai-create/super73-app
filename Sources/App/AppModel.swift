@@ -97,9 +97,6 @@ final class AppModel: NSObject, ObservableObject {
         static let deviceID = "device.id"
         static let deviceName = "device.name"
         static let energy = "energy.estimator"
-        static let currentTrip = "trip.current"
-        /// Rides that ended on a full disk and have no room in `trip.current`. Hardly ever there.
-        static let unsavedTrips = "trips.unsaved"
     }
 
     override init() {
@@ -119,9 +116,7 @@ final class AppModel: NSObject, ObservableObject {
         if let data = d.data(forKey: Keys.energy), let e = try? JSONDecoder().decode(EnergyEstimator.self, from: data) {
             energy = e
         }
-        let atStart = RidesAtStart(saved: tripFile.load(),
-                                   current: d.data(forKey: Keys.currentTrip).flatMap { try? JSONDecoder().decode(Trip.self, from: $0) },
-                                   others: d.data(forKey: Keys.unsavedTrips).flatMap { try? JSONDecoder().decode([Trip].self, from: $0) } ?? [])
+        let atStart = RidesAtStart(saved: tripFile.load()) { d.data(forKey: $0) }
         trips = atStart.trips
         currentTrip = atStart.running
         unsaved = UnsavedRides(atStart.unsaved)
@@ -201,16 +196,8 @@ final class AppModel: NSObject, ObservableObject {
     private func persist() {
         let d = UserDefaults.standard
         if let data = try? JSONEncoder().encode(energy) { d.set(data, forKey: Keys.energy) }
-        let kept = unsaved.kept(running: currentTrip)
-        if let t = kept.current, let data = try? JSONEncoder().encode(t) {
-            d.set(data, forKey: Keys.currentTrip)
-        } else {
-            d.removeObject(forKey: Keys.currentTrip)
-        }
-        if !kept.others.isEmpty, let data = try? JSONEncoder().encode(kept.others) {
-            d.set(data, forKey: Keys.unsavedTrips)
-        } else {
-            d.removeObject(forKey: Keys.unsavedTrips)
+        unsaved.write(running: currentTrip) { key, value in
+            if let value { d.set(value, forKey: key) } else { d.removeObject(forKey: key) }
         }
         recorder.save()
     }
@@ -325,12 +312,14 @@ final class AppModel: NSObject, ObservableObject {
         persist()
     }
 
-    /// If it fails, the ride that just ended stays in `trip.current`, and `look` tries again.
+    /// If it fails, the ride that just ended stays in `trip.current`, and `look` tries again. First the list, then the readings
+    /// of deleted rides, so a crash in between leaves a file that nobody needs and never a ride without its file.
     @discardableResult
     private func saveTrips() -> Bool {
         let saved = tripFile.save(trips)
         if let saved, saved.count != trips.count { trips = saved }
-        unsaved.tried(isSaved: saved != nil, now: clock())
+        let gone = unsaved.tried(isSaved: saved != nil, now: clock())
+        if !gone.isEmpty { recorder.delete(gone) }
         return saved != nil
     }
 
@@ -340,14 +329,13 @@ final class AppModel: NSObject, ObservableObject {
     func deleteTrip(_ ride: UUID) { bin.put(ride, now: clock()) }
     func undoDelete() { bin.undo() }
 
-    /// Deletes for good: 5 s after the last one, or when "Undo" is out of sight. First the list, then the readings, so a
-    /// crash in between leaves a file that nobody needs and never a ride without its file.
+    /// Deletes for good: 5 s after the last one, or when "Undo" is out of sight.
     func emptyBin() {
         guard !bin.rides.isEmpty else { return }
         let gone = bin.empty()
         trips.removeAll { gone.contains($0.id) }
         unsaved.forget(gone)
-        if saveTrips() { recorder.delete(gone) }
+        saveTrips()
         persist()
     }
 
