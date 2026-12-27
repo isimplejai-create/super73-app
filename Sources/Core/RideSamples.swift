@@ -2,6 +2,9 @@ import Foundation
 
 /// The battery readings kept with one ride.
 struct RideSamples: Codable, Equatable {
+    /// What a person reads when the file for sharing could not be made.
+    static let notWritten = "The CSV could not be written. The iPhone's storage may be full."
+
     var tripID: UUID
     var samples: [PowerSample]
 

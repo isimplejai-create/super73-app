@@ -110,6 +110,17 @@ final class FactWidthTests: XCTestCase {
         }
     }
 
+    /// Two lines, on the chart just above "Share CSV", or under a ride.
+    func testWhyThereIsNoCSV() {
+        each { what, layout, room, scale in
+            let lines = LineBreaks.lines(RideSamples.notWritten.split(separator: " ").map { width(String($0), 17 * scale, "Medium") },
+                                         space: LineBreaks.space * 17 * scale, width: room)
+            XCTAssertLessThanOrEqual(lines.count, 2, what)
+            let chart = ScreenGrid(layout, asksForLink: false).chart
+            XCTAssertGreaterThan(ScreenGrid.notWritten(chart, scale: scale) - 17 * scale, chart.y0, what)
+        }
+    }
+
     // MARK: Larger text, in one column and on the pages
 
     /// The text sizes of iOS as they really arrive, from the second step above the usual one to where names and values stop

@@ -141,7 +141,7 @@ private struct RideList: View {
                 UIAccessibility.post(notification: .announcement, argument: "Ride deleted. Undo is below the list.")
             }
         }
-        if unwritten == ride.id { Words(Self.noFile, Blade.Size.caption, .medium, Blade.ink) }
+        if unwritten == ride.id { Words(RideSamples.notWritten, Blade.Size.caption, .medium, Blade.ink) }
     }
 
     private var undo: some View {
@@ -165,11 +165,9 @@ private struct RideList: View {
             }
             shared = SharedFile(csv: samples.csv(), name: ride.csvName())
             unwritten = shared == nil ? ride.id : nil
-            if shared == nil { UIAccessibility.post(notification: .announcement, argument: Self.noFile) }
+            if shared == nil { UIAccessibility.post(notification: .announcement, argument: RideSamples.notWritten) }
         }
     }
-
-    private static let noFile = "The CSV could not be written. The iPhone's storage may be full."
 
     private func facts(_ trip: Trip) -> String {
         ["\(fmt(unit.distance(meters: trip.meters), 2)) \(unit.distanceLabel)", durationText(trip.duration),

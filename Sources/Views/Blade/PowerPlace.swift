@@ -13,6 +13,8 @@ struct PowerPlace: View {
     @State private var series = PowerSeries.amps
     @State private var scrubbed: PowerSample?
     @State private var shared: SharedFile?
+    /// The last CSV could not be written. The words stay for a moment.
+    @State private var isUnwritten = false
 
     private var unit: SpeedUnit { model.settings.unit }
     /// The finger's reading, or else the bike's latest. Both are real ones.
@@ -24,6 +26,11 @@ struct PowerPlace: View {
         }
         .sheet(item: $shared) { ShareSheet(url: $0.url).presentationDetents([.medium, .large]) }
         .onChange(of: model.isRiding) { _, riding in if riding { shared = nil; scrubbed = nil } }
+        .task(id: isUnwritten) {
+            guard isUnwritten else { return }
+            try? await Task.sleep(for: .seconds(6))
+            if !Task.isCancelled { isUnwritten = false }
+        }
     }
 
     // MARK: - Around the motor
@@ -41,6 +48,11 @@ struct PowerPlace: View {
             }
             AmpsChart(log: model.power, series: series, frame: g.chart, accent: accent,
                       isLive: model.hasRecentPower && !model.isRiding, clock: model.clock, scrubbed: $scrubbed)
+            if isUnwritten {
+                notWritten.environment(\.wordsWrap, true).background(Blade.veil)
+                    .pinned(Blade.margin, ScreenGrid.notWritten(g.chart, scale: scale), width: right - Blade.margin)
+                    .allowsHitTesting(false)
+            }
             share.pinned((g.chart.x0 + right) / 2, g.chart.y1 + 19, .center)
             Entry(label: "Energy, estimate", value: energy).pinned(Blade.margin, g.energy, width: right - Blade.margin)
                 .allowsHitTesting(false)
@@ -112,6 +124,7 @@ struct PowerPlace: View {
             }
             .frame(height: 150 + 42 * scale)
             share
+            if isUnwritten { notWritten }
             Entry(label: "Energy, estimate", value: energy)
             Entry(label: rangeLabel, value: range)
             Words(note, Blade.Size.note)
@@ -143,11 +156,15 @@ struct PowerPlace: View {
 
     // MARK: - CSV
 
+    private var notWritten: some View { Words(RideSamples.notWritten, Blade.Size.caption, .medium, Blade.ink) }
+
     private var share: some View {
         Button {
             let now = model.clock()
             let samples = model.power.runs(from: now - PowerLog.keep, to: now).flatMap { $0 }
             shared = SharedFile(csv: RideSamples(tripID: UUID(), samples: samples).csv(), name: "RX-battery-readings.csv")
+            isUnwritten = shared == nil
+            if isUnwritten { UIAccessibility.post(notification: .announcement, argument: RideSamples.notWritten) }
         } label: {
             Words("Share CSV", Blade.Size.caption, .medium, Blade.ink)
         }

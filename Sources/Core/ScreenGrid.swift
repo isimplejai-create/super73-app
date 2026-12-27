@@ -84,6 +84,9 @@ struct ScreenGrid {
         entryStep = isTall ? 32 : 26
     }
 
+    /// Why there is no CSV: two lines at the foot of the chart, right above the button.
+    static func notWritten(_ chart: ChartFrame, scale: Double) -> Double { chart.y1 - 10 - LineBreaks.step * 17 * scale }
+
     /// From the baseline of a value up to that of its label.
     var cellStep: Double { row - rowCaption }
 
