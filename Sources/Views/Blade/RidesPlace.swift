@@ -84,6 +84,8 @@ private struct RideList: View {
     /// Rides whose file turned out to be damaged.
     @State private var unreadable: Set<UUID> = []
     @State private var shared: SharedFile?
+    /// The ride whose CSV could not be written.
+    @State private var unwritten: UUID?
 
     private var unit: SpeedUnit { model.settings.unit }
 
@@ -139,6 +141,7 @@ private struct RideList: View {
                 UIAccessibility.post(notification: .announcement, argument: "Ride deleted. Undo is below the list.")
             }
         }
+        if unwritten == ride.id { Words(Self.noFile, Blade.Size.caption, .medium, Blade.ink) }
     }
 
     private var undo: some View {
@@ -161,8 +164,12 @@ private struct RideList: View {
                 return
             }
             shared = SharedFile(csv: samples.csv(), name: ride.csvName())
+            unwritten = shared == nil ? ride.id : nil
+            if shared == nil { UIAccessibility.post(notification: .announcement, argument: Self.noFile) }
         }
     }
+
+    private static let noFile = "The CSV could not be written. The iPhone's storage may be full."
 
     private func facts(_ trip: Trip) -> String {
         ["\(fmt(unit.distance(meters: trip.meters), 2)) \(unit.distanceLabel)", durationText(trip.duration),

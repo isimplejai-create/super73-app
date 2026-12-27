@@ -300,7 +300,7 @@ struct Settle: View {
     let from: Double
 
     var body: some View {
-        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.7), location: 0.16)],
+        LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black.opacity(0.7), location: FactGrid.sinks)],
                        startPoint: .top, endPoint: .bottom)
             .frame(width: layout.rulerX - 12, height: layout.levelY - 38 - from)
             .padding(.top, from)

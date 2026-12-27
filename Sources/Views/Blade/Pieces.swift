@@ -166,7 +166,8 @@ struct BackButton: View {
             }
         }
         .buttonStyle(EngravedStyle())
-        .accessibilityLabel("Back")
+        // Above a list the words name the place.
+        .accessibilityLabel(text == "Back" ? text : "Back, \(text)")
     }
 }
 
@@ -203,8 +204,9 @@ struct FactView<Last: View, Actions: View>: View {
         let caption = fact.number == nil ? g.phraseCaption : g.caption
         let width = layout.rulerX - Blade.gutter - Blade.margin
         return ZStack {
-            Settle(layout: layout, from: caption - 34)
-            Words(fact.caption, Blade.Size.row).pinned(Blade.margin, caption).allowsHitTesting(false)
+            Settle(layout: layout, from: g.sinking(to: caption))
+            // On a small phone the tyre's outline goes through here.
+            Words(fact.caption, Blade.Size.row).background(Blade.veil).pinned(Blade.margin, caption).allowsHitTesting(false)
             big(g.size(of: fact.number ?? "", room: width, unit: fact.unit.isEmpty ? 0 : Blade.width(fact.unit, Blade.Size.unit)))
                 .pinned(Blade.margin - 1, g.big).allowsHitTesting(false)
             if let message = fact.message {

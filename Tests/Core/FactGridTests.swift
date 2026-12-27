@@ -35,6 +35,19 @@ final class FactGridTests: XCTestCase {
         }
     }
 
+    /// The tyre comes down to the caption on the small phone. By then it has sunk into the dark.
+    func testTheDarkIsWholeWhereTheCaptionBegins() {
+        for (name, layout) in phones {
+            let g = FactGrid(layout), end = layout.levelY - 38
+            for caption in [g.caption, g.phraseCaption] {
+                let from = g.sinking(to: caption)
+                XCTAssertLessThanOrEqual(from + FactGrid.sinks * (end - from), box(caption, 20).top, name)
+                // The hub is what the camera looks at.
+                XCTAssertGreaterThan(from, layout.stageTop + 0.26 * layout.stageHeight, name)
+            }
+        }
+    }
+
     func testEachActionHasRoomForAFinger() {
         for (name, layout) in phones {
             let g = FactGrid(layout)

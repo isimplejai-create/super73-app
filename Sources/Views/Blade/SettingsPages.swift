@@ -108,6 +108,8 @@ private struct WheelieSettingsPage: View {
             Group {
                 StepEntry(label: "Limit angle", value: "\(limit)°", canGoDown: limit > WheelieSettings.limitRange.lowerBound,
                           canGoUp: limit < WheelieSettings.limitRange.upperBound) { up in
+                    // VoiceOver's swipe up and down does not ask whether the entry is off.
+                    guard !isBusy else { return }
                     let new = limit + (up ? WheelieSettings.limitStep : -WheelieSettings.limitStep)
                     if WheelieSettings.limitRange.contains(new) { model.settings.wheelie.limitDeg = new }
                 }

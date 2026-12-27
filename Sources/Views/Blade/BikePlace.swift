@@ -120,6 +120,8 @@ struct BikePlace: View {
             if asksForLink {
                 Words(advice)
                 ForEach(actions, id: \.title) { button($0) }
+            } else if let aside {
+                Words(aside)
             }
             VStack(alignment: .leading, spacing: 2) {
                 Words("GPS speed, \(unit.label)")
