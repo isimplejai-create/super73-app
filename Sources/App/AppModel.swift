@@ -20,9 +20,12 @@ final class AppModel: NSObject, ObservableObject {
     @Published var control: ControlState? = nil
     @Published var displaySpeedKmh: Double? = nil
     @Published var batteryPct: Int? = nil
-    @Published var odometerM: Int? = nil
+    /// Metres. It stays after a disconnect, like the display's build, and then it says so.
+    @Published private(set) var odometer = Kept<Int>()
     @Published var displayRangeKm: Int? = nil
-    @Published var firmwareRevision: String? = nil
+    /// The display's build. What an earlier connection said must not let a code start.
+    @Published private(set) var build = Kept<String>()
+    var firmwareRevision: String? { build.value }
     @Published var controllerVersionRaw: UInt32? = nil
     @Published var controllerVariant: Int? = nil
     @Published var versionStatus: ControllerVersionStatus? = nil
@@ -71,8 +74,6 @@ final class AppModel: NSObject, ObservableObject {
     var clock: () -> Double = { RideClock.now }
     /// Sends the codes for the park lock and the 20 mph cap, when a button for them was held.
     let lock = LockRunner()
-    /// The display's build, said on this connection.
-    private var liveBuild: String?
     /// While it runs, nothing else changes the level or the lights, and the wheelie screen stays shut.
     @Published private(set) var isSendingCode = false
     private var watch = RideWatch()
@@ -85,6 +86,9 @@ final class AppModel: NSObject, ObservableObject {
     @Published var settings: AppSettings {
         didSet { settingsChanged(from: oldValue) }
     }
+
+    /// Why the connection, the key and the display must stay as they are now.
+    var linkHold: String? { LinkHold.reason(isAssistActive: wheelieSnap.mode.isActive, isSendingCode: isSendingCode) }
 
     private(set) var rememberedID: UUID?
     private let location = CLLocationManager()
@@ -235,7 +239,9 @@ final class AppModel: NSObject, ObservableObject {
 
     // MARK: - Commands
 
+    // The buttons for these are off while something holds the link. This is the second lock.
     func choose(_ d: DiscoveredDisplay) {
+        guard linkHold == nil else { return }
         rememberedID = d.id
         rememberedName = d.name
         UserDefaults.standard.set(d.id.uuidString, forKey: Keys.deviceID)
@@ -244,11 +250,18 @@ final class AppModel: NSObject, ObservableObject {
     }
 
     func forgetDevice() {
+        guard linkHold == nil else { return }
         link.disconnect(forget: true)
         rememberedID = nil
         rememberedName = nil
         UserDefaults.standard.removeObject(forKey: Keys.deviceID)
         UserDefaults.standard.removeObject(forKey: Keys.deviceName)
+    }
+
+    /// Ends the connection and does not come back by itself.
+    func disconnect() {
+        guard linkHold == nil else { return }
+        link.disconnect(forget: false)
     }
 
     /// The runner asks here and never keeps its own idea of the bike.
@@ -272,7 +285,7 @@ final class AppModel: NSObject, ObservableObject {
     }
 
     private var bikeForLock: LockCode.Bike {
-        var bike = LockCode.Bike(isReady: phase.isReady, build: liveBuild, isAssistActive: wheelieSnap.mode.isActive,
+        var bike = LockCode.Bike(isReady: phase.isReady, build: build.live, isAssistActive: wheelieSnap.mode.isActive,
                                  isWheelieOpen: isWheelieOpen)
         switch versionStatus {
         case .some(.accepted): bike.version = .accepted
@@ -441,9 +454,9 @@ final class AppModel: NSObject, ObservableObject {
                 displayRangeKm = nil
                 control = nil
                 notices.linkEnded()
-                // The display says its build while the services are read, before the sign-in. What an earlier connection said
-                // must not let a code start, but it stays in `firmwareRevision` for Diagnostics, as in build 8.
-                if p != .signingIn { liveBuild = nil }
+                odometer.linkEnded()
+                // The display says its build while the services are read, before the sign-in.
+                if p != .signingIn { build.linkEnded() }
                 controllerVariant = nil
                 allowUnreadableVersion = false
                 if controllerVersionRaw != nil || versionStatus != nil {
@@ -470,8 +483,7 @@ final class AppModel: NSObject, ObservableObject {
             control = c
             lock.heard(level: c.assist)
         case let .firmwareRevision(s):
-            firmwareRevision = s
-            liveBuild = s
+            build.heard(s)
         case let .connectedDevice(id, name):
             rememberedID = id
             if rememberedName == nil { rememberedName = name }
@@ -503,7 +515,7 @@ final class AppModel: NSObject, ObservableObject {
             lock.heard(mph: Units.kmhToMph(kmh), from: .display, at: clock())
             look()
         case let .odometer(m):
-            odometerM = m
+            odometer.heard(m)
         case let .range(km):
             displayRangeKm = km
         case let .display(_, variant):

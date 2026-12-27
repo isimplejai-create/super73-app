@@ -40,6 +40,9 @@ struct LockControls: View {
         }
     }
 
+    /// A press there ends the code, and could turn it into another one.
+    private static let handsOff = "Do not touch the display's buttons while it runs."
+
     // MARK: Before
 
     private var conditions: some View {
@@ -47,6 +50,7 @@ struct LockControls: View {
             Words("Throttle closed, pedals still, bike standing.", Blade.Size.row, .medium, Blade.ink)
             if lock.blocks.isEmpty {
                 Words("The app cannot see the throttle or the pedals, so check them. Then hold a button until it clicks, and let go.")
+                Words(Self.handsOff)
             } else {
                 Words("Not possible now:")
                 ForEach(lock.blocks, id: \.words) { block in
@@ -72,6 +76,7 @@ struct LockControls: View {
                 .accessibilityLabel("Level the bike reports")
             Words("Level the bike reports", Blade.Size.note)
             Words(progress.words, Blade.Size.row, .medium, Blade.ink).padding(.top, 14)
+            Words(Self.handsOff).padding(.top, 10)
         }
     }
 

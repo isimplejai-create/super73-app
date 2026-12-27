@@ -74,6 +74,8 @@ private struct KeyPage: View {
                 .overlay(alignment: .bottom) { (isTyping ? Blade.ink : Blade.line).frame(height: 1) }
                 .contentShape(Rectangle())
                 .onTapGesture { isTyping = true }
+                .disabled(model.linkHold != nil)
+            if let why = model.linkHold { Words(why, Blade.Size.caption, .medium, Blade.ink) }
             if !model.keyIsValid {
                 Words("Needs exactly 40 hex digits (spaces and colons are fine). The default key is used until then.",
                       Blade.Size.caption, .medium, Blade.ink)
@@ -206,9 +208,11 @@ private struct DiagnosticsPage: View {
         PageView(title: "Diagnostics", onBack: onBack) {
             VStack(alignment: .leading, spacing: 8) {
                 Entry(label: "State", value: model.phase.label)
-                Entry(label: "Display build", value: model.firmwareRevision ?? "not read")
-                Entry(label: "Write ack, median", value: model.ackMedianMs.map { String(format: "%.0f ms", $0) } ?? "--")
-                Entry(label: "Write ack, last", value: model.ackLastMs.map { String(format: "%.0f ms", $0) } ?? "--")
+                Entry(label: "Display build", value: model.build.value ?? "not read", note: model.build.isOld ? OldReading.words : nil)
+                Entry(label: "Write ack, median", value: model.ackMedianMs.map { String(format: "%.0f ms", $0) } ?? "--",
+                      note: old(model.ackMedianMs))
+                Entry(label: "Write ack, last", value: model.ackLastMs.map { String(format: "%.0f ms", $0) } ?? "--",
+                      note: old(model.ackLastMs))
                 Entry(label: "Controller version, raw", value: model.controllerVersionRaw.map { String(format: "0x%08X", $0) } ?? "not read")
                 Entry(label: "Drawing", value: limit.words)
             }
@@ -230,6 +234,9 @@ private struct DiagnosticsPage: View {
     }
 
     @Environment(\.wordScale) private var scale
+
+    /// They are measured anew right after every sign-in.
+    private func old(_ ms: Double?) -> String? { ms != nil && !model.phase.isReady ? OldReading.words : nil }
 
     private func heading(_ text: String) -> some View {
         VStack(alignment: .leading, spacing: 6) {

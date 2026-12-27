@@ -26,6 +26,7 @@ struct ConnectPage: View {
             Blade.rule.frame(height: 1)
             Words("Nearby", Blade.Size.row, .medium, Blade.ink).accessibilityAddTraits(.isHeader)
             if shown.isEmpty { Words(emptyWords) }
+            if let why = model.linkHold { Words(why, Blade.Size.caption, .medium, Blade.ink) }
             ForEach(shown) { d in
                 Button {
                     model.choose(d)
@@ -42,6 +43,7 @@ struct ConnectPage: View {
                     .accessibilityElement(children: .combine)
                 }
                 .buttonStyle(EngravedStyle())
+                .disabled(model.linkHold != nil)
                 Blade.rule.frame(height: 1)
             }
         } side: {

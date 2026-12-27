@@ -184,6 +184,8 @@ struct Fact {
     var note: String?
     /// In place of the rows.
     var message: String?
+    /// Under the fourth line.
+    var lastNote: String?
 }
 
 /// Under the drawing of a part: its number, three lines about it, a fourth one apart from them, and what to do there.
@@ -221,6 +223,7 @@ struct FactView<Last: View, Actions: View>: View {
                     .pinned(Blade.margin, g.note, width: width).allowsHitTesting(false)
             }
             last.pinned(Blade.margin, g.last, width: width)
+            if let note = fact.lastNote { Words(note, Blade.Size.note).pinned(Blade.margin, g.lastNote).allowsHitTesting(false) }
             HStack(alignment: .firstTextBaseline, spacing: FactGrid.between) { actions }.pinned(Blade.margin, g.actions)
         }
     }
@@ -249,6 +252,7 @@ struct FactView<Last: View, Actions: View>: View {
             ForEach(Array(fact.rows.enumerated()), id: \.offset) { i, row in Entry(label: row.label, value: row.value) }
             if let note = fact.note { Words(note, Blade.Size.note) }
             last
+            if let note = fact.lastNote { Words(note, Blade.Size.note) }
             actions
             apart
         }

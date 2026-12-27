@@ -6,7 +6,7 @@ struct FactGrid {
     /// Between actions that stand in a row.
     static let between = 14.0
 
-    let caption, phraseCaption, big, bigSize, note, last, actions: Double
+    let caption, phraseCaption, big, bigSize, note, last, lastNote, actions: Double
     private let first, step, end: Double
 
     init(_ layout: BladeLayout) {
@@ -20,6 +20,7 @@ struct FactGrid {
         step = isTall ? 31 : 25
         note = first + 2 * step + (isTall ? 20 : 18)
         last = note + (isTall ? 34 : 26)
+        lastNote = last + (isTall ? 20 : 17)
         actions = level - (isTall ? 80 : 65)
     }
 

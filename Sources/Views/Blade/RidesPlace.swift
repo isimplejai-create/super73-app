@@ -27,7 +27,7 @@ struct RidesPlace: View {
 
     private var front: some View {
         FactView(fact: fact, layout: layout, column: column, end: end, apart: apart) {
-            Entry(label: "Odometer", value: model.odometerM.map { "\(fmt(unit.distance(meters: Double($0)), 0)) \(unit.distanceLabel)" }
+            Entry(label: "Odometer", value: model.odometer.value.map { "\(fmt(unit.distance(meters: Double($0)), 0)) \(unit.distanceLabel)" }
                     ?? "no reading")
                 .allowsHitTesting(false)
         } actions: {
@@ -49,6 +49,8 @@ struct RidesPlace: View {
         }
     }
 
+    private var lastNote: String? { model.odometer.isOld ? OldReading.words : nil }
+
     /// The one that is being recorded, or else the last one.
     private var ride: Trip? { model.currentTrip ?? model.shownTrips.first }
 
@@ -56,14 +58,15 @@ struct RidesPlace: View {
         guard let ride else {
             return Fact(phrase: "No rides yet", message: isLocationOff
                 ? "Location is off, so a ride would have no distance and no speed. Turn it on in iOS Settings."
-                : "Start a ride before you set off. The app keeps its distance, time, top speed and battery amps.")
+                : "Start a ride before you set off. The app keeps its distance, time, top speed and battery amps.",
+                lastNote: lastNote)
         }
         return Fact(caption: model.currentTrip == nil ? "Top speed, last ride" : "Top speed, this ride",
                     number: ride.topSpeed(unit).map { fmt($0, 1) }, unit: unit.label, phrase: "not measured",
                     rows: [("Distance, GPS", "\(fmt(unit.distance(meters: ride.meters), 2)) \(unit.distanceLabel)"),
                            ("Time", durationText(ride.duration)),
                            ("Battery used", ride.batteryText ?? "no reading")],
-                    note: "battery from the display, unverified")
+                    note: "battery from the display, unverified", lastNote: lastNote)
     }
 }
 

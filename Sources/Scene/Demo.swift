@@ -11,6 +11,8 @@ enum Demo: String {
     /// A long answer from the bike.
     case notice
     case controller, rides, wheelie
+    /// After a disconnect: what stays says where it is from.
+    case oldRides, oldController
     /// The wheelie screen itself, with ARM and STOP, and a connection that failed with a long reason from iOS.
     case wheelieMain, failed
     /// As it looks while the assist runs, and after a fault. Nothing is armed: there is no bike and no sensor here.
@@ -114,6 +116,7 @@ enum Demo: String {
         if self == .lowBattery {
             model.currentTrip = Trip(start: Date(timeIntervalSinceNow: -768), meters: 5310, maxSpeedMps: 12, socStart: 99, socEnd: 96)
         }
+        if self == .oldRides || self == .oldController { model.handle(.phase(.idle)) }
         if self == .notice {
             model.handle(.notice("The bike has not confirmed the new assist level. The assist buttons stay off until it answers. "
                 + "To get them back sooner, tap Disconnect, then Reconnect."))
@@ -149,9 +152,9 @@ enum Demo: String {
         switch self {
         case .power, .noReading, .under: return .power
         case .battery, .charging: return .battery
-        case .controller, .key, .wheelieSettings, .parkLock, .diagnostics, .lockReady, .lockRunning, .lockSent, .lockStopped,
+        case .controller, .oldController, .key, .wheelieSettings, .parkLock, .diagnostics, .lockReady, .lockRunning, .lockSent, .lockStopped,
              .lockRefused, .lockLost: return .controller
-        case .rides, .noRides, .underway: return .rides
+        case .rides, .oldRides, .noRides, .underway: return .rides
         case .wheelie, .wheelieMain, .wheelieArmed, .wheelieFaulted, .timing: return .wheelie
         default: return .bike
         }

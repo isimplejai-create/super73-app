@@ -49,7 +49,9 @@ struct ControllerPlace: View {
         fact.rows = [("Variant", model.controllerVariant.map(String.init) ?? "not read"),
                      ("Display build", model.firmwareRevision ?? "not read"),
                      ("For the wheelie assist", assist)]
-        if let build = model.blockedBuild, build == model.firmwareRevision {
+        if model.build.isOld {
+            fact.note = OldReading.build(isBlocked: model.blockedBuild != nil)
+        } else if model.blockedBuild != nil {
             fact.note = "Not 221122: this app sends nothing to it."
         }
         return fact
@@ -74,7 +76,6 @@ private struct SettingsList: View {
     let end: ColumnEnd
 
     private var wheelie: WheelieSettings { model.settings.wheelie }
-    private var isBusy: Bool { model.wheelieSnap.mode.isActive }
     private var isLocationOff: Bool { model.locationStatus == .denied || model.locationStatus == .restricted }
 
     var body: some View {
@@ -92,8 +93,8 @@ private struct SettingsList: View {
                 if let name = model.rememberedName {
                     Words("Remembered display", Blade.Size.row)
                     Name(text: name)
-                    Act("Forget this display") { model.forgetDevice() }.disabled(isBusy)
-                    if isBusy { Words("Not while the wheelie assist is active.", Blade.Size.note) }
+                    Act("Forget this display") { model.forgetDevice() }.disabled(model.linkHold != nil)
+                    if let why = model.linkHold { Words(why, Blade.Size.note, .medium, Blade.ink) }
                 } else {
                     Entry(label: "Remembered display", value: "none")
                 }

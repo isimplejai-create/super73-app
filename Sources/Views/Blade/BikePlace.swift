@@ -243,7 +243,7 @@ struct BikePlace: View {
     }
 
     private var actions: [Action] {
-        let isBusy = model.wheelieSnap.mode.isActive || model.isSendingCode
+        let isBusy = model.linkHold != nil
         switch model.phase {
         case .ready:
             return [
@@ -251,7 +251,7 @@ struct BikePlace: View {
                 Action(title: "Change display", isOff: isBusy, run: onChoose),
                 Action(title: "Disconnect", isOff: isBusy) {
                     pit.showsLink = false
-                    model.link.disconnect(forget: false)
+                    model.disconnect()
                 },
             ]
         case .unauthorized:

@@ -58,3 +58,5 @@ lockReady  60  -demo lockReady
 lockRunning  60  -demo lockRunning
 wideController  60  -demo controller -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
 ridingTouched  60  -demo ridingTouched
+oldRides  60  -demo oldRides
+oldController  60  -demo oldController

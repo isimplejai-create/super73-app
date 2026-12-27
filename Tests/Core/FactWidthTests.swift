@@ -97,6 +97,21 @@ final class FactWidthTests: XCTestCase {
         }
     }
 
+    /// After a disconnect the odometer and the display's build say where they are from: a line under the odometer, above the
+    /// actions, and the note of Controller.
+    func testWhereAnOldReadingIsFrom() {
+        each { what, layout, room, scale in
+            let g = FactGrid(layout)
+            XCTAssertLessThanOrEqual(width(OldReading.words, 15 * scale), room, what)
+            XCTAssertGreaterThanOrEqual(g.lastNote - 0.69 * 15 * scale, g.last + 0.2 * 20 * scale - 1.5, what)
+            XCTAssertLessThanOrEqual(g.lastNote + 0.2 * 15 * scale, g.actions - 0.69 * 20 * scale, what)
+            for note in [OldReading.build(isBlocked: false), OldReading.build(isBlocked: true)] {
+                XCTAssertTrue(note.contains(OldReading.words))
+                XCTAssertLessThanOrEqual(width(note, 15 * scale), room, "\(what): \(note)")
+            }
+        }
+    }
+
     func testMessageInPlaceOfTheLinesStaysAboveTheLast() {
         each { what, layout, room, scale in
             let g = FactGrid(layout)
