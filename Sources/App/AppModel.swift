@@ -24,6 +24,7 @@ final class AppModel: NSObject, ObservableObject {
     @Published var displayRangeKm: Int? = nil
     @Published var firmwareRevision: String? = nil
     @Published var controllerVersionRaw: UInt32? = nil
+    @Published var controllerVariant: Int? = nil
     @Published var versionStatus: ControllerVersionStatus? = nil
     @Published var records: [UInt16: RecordSeen] = [:]
     @Published var gpsSpeedMps: Double? = nil
@@ -38,6 +39,11 @@ final class AppModel: NSObject, ObservableObject {
     @Published var logLines: [String] = []
     /// Why the last tap on an assist button did nothing.
     @Published var assistNotice: String? = nil
+
+    /// Deleted rides that can still come back. They are in `trips` and on disk until then.
+    @Published private(set) var bin = RideBin()
+    /// The rides whose battery readings were kept.
+    @Published var ridesWithPower: Set<UUID> = []
 
     // What the Blade screens show. Each is nil as soon as it is too old to speak for now.
     /// The last minute and a half of battery readings.
@@ -74,6 +80,7 @@ final class AppModel: NSObject, ObservableObject {
     private var distance = DistanceAccumulator()
     private var tripTimer: Timer?
     private var active = true
+    let recorder = RideRecorder(folder: TripStore.folder.appendingPathComponent("power", isDirectory: true))
 
     private enum Keys {
         static let settings = "app.settings"
@@ -103,7 +110,10 @@ final class AppModel: NSObject, ObservableObject {
         if let data = d.data(forKey: Keys.currentTrip), let t = try? JSONDecoder().decode(Trip.self, from: data) {
             currentTrip = t
         }
-        trips = TripStore.load()
+        let saved = TripStore.load()
+        trips = saved ?? []
+        // An app that was closed between saving a ride and forgetting that it runs.
+        if let t = currentTrip, trips.contains(where: { $0.id == t.id }) { currentTrip = nil }
 
         link.onEvent = { [weak self] e in self?.handle(e) }
         let w = wheelie
@@ -126,6 +136,10 @@ final class AppModel: NSObject, ObservableObject {
             return
         }
         #endif
+
+        recorder.onRides = { [weak self] in self?.ridesWithPower = $0 }
+        if let t = currentTrip { recorder.begin(t, clock: clock()) }
+        recorder.look(known: saved.map { Set($0.map(\.id)).union([currentTrip?.id].compactMap { $0 }) })
 
         NotificationCenter.default.addObserver(self, selector: #selector(willResignActive),
                                                name: UIApplication.willResignActiveNotification, object: nil)
@@ -159,6 +173,7 @@ final class AppModel: NSObject, ObservableObject {
             wheelie.setForeground(false)
         case .background:
             active = false
+            emptyBin()
             wheelie.setForeground(false)
             if currentTrip == nil { location.stopUpdatingLocation() }
             persist()
@@ -175,6 +190,7 @@ final class AppModel: NSObject, ObservableObject {
         } else {
             d.removeObject(forKey: Keys.currentTrip)
         }
+        recorder.save()
     }
 
     // MARK: - Settings
@@ -227,7 +243,9 @@ final class AppModel: NSObject, ObservableObject {
 
     func startTrip() {
         guard currentTrip == nil else { return }
-        currentTrip = Trip(start: Date(), socStart: batteryPct)
+        let ride = Trip(start: Date(), socStart: batteryPct)
+        currentTrip = ride
+        recorder.begin(ride, clock: clock())
         distance.reset()
         startTripTimer()
         startLocationIfAllowed()
@@ -241,14 +259,25 @@ final class AppModel: NSObject, ObservableObject {
         trips.insert(t, at: 0)
         TripStore.save(trips)
         currentTrip = nil
+        recorder.end()
         tripTimer?.invalidate()
         tripTimer = nil
         persist()
     }
 
-    func deleteTrips(at offsets: IndexSet) {
-        trips.remove(atOffsets: offsets)
-        TripStore.save(trips)
+    /// The rides without those that were just deleted.
+    var shownTrips: [Trip] { trips.filter { !bin.rides.contains($0.id) } }
+
+    func deleteTrip(_ ride: UUID) { bin.put(ride, now: clock()) }
+    func undoDelete() { bin.undo() }
+
+    /// Deletes for good: 5 s after the last one, or when "Undo" is out of sight. First the list, then the readings, so a
+    /// crash in between leaves a file that nobody needs and never a ride without its file.
+    func emptyBin() {
+        guard !bin.rides.isEmpty else { return }
+        let gone = bin.empty()
+        trips.removeAll { gone.contains($0.id) }
+        if TripStore.save(trips) { recorder.delete(gone) }
     }
 
     func resetEnergy() {
@@ -283,6 +312,8 @@ final class AppModel: NSObject, ObservableObject {
     /// Publishes only what is different, because every screen listens.
     func look() {
         let now = clock()
+        // VoiceOver needs longer to get to "Undo".
+        if bin.isOver(at: now, after: UIAccessibility.isVoiceOverRunning ? 20 : RideBin.seconds) { emptyBin() }
         func set<T: Equatable>(_ path: ReferenceWritableKeyPath<AppModel, T>, _ value: T) {
             if self[keyPath: path] != value { self[keyPath: path] = value }
         }
@@ -313,6 +344,7 @@ final class AppModel: NSObject, ObservableObject {
                 displayRangeKm = nil
                 control = nil
                 assistNotice = nil
+                controllerVariant = nil
                 allowUnreadableVersion = false
                 if controllerVersionRaw != nil || versionStatus != nil {
                     controllerVersionRaw = nil
@@ -329,7 +361,7 @@ final class AppModel: NSObject, ObservableObject {
             }
             // Record 0401 is newer than build 8's decoder, which calls it unknown.
             if let sample = PowerLog.decode(raw, t: clock()) {
-                _ = power.add(sample)
+                if power.add(sample) && currentTrip != nil { recorder.add(sample) }
                 look()
             }
             apply(r)
@@ -370,6 +402,8 @@ final class AppModel: NSObject, ObservableObject {
             odometerM = m
         case let .range(km):
             displayRangeKm = km
+        case let .display(_, variant):
+            if controllerVariant != variant { controllerVariant = variant }
         case let .versions(controller, _):
             if controller != 0 || controllerVersionRaw == nil {
                 controllerVersionRaw = controller
@@ -443,17 +477,18 @@ extension AppModel: CLLocationManagerDelegate {
 }
 
 enum TripStore {
-    private static var url: URL {
-        let dir = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
-        return dir.appendingPathComponent("trips.json")
+    static let folder = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    private static var url: URL { folder.appendingPathComponent("trips.json") }
+
+    /// Nil when there is no list, or none that can be read.
+    static func load() -> [Trip]? {
+        guard let data = try? Data(contentsOf: url) else { return nil }
+        return try? JSONDecoder().decode([Trip].self, from: data)
     }
 
-    static func load() -> [Trip] {
-        guard let data = try? Data(contentsOf: url), let t = try? JSONDecoder().decode([Trip].self, from: data) else { return [] }
-        return t
-    }
-
-    static func save(_ trips: [Trip]) {
-        if let data = try? JSONEncoder().encode(trips) { try? data.write(to: url, options: .atomic) }
+    @discardableResult
+    static func save(_ trips: [Trip]) -> Bool {
+        guard let data = try? JSONEncoder().encode(trips) else { return false }
+        return (try? data.write(to: url, options: .atomic)) != nil
     }
 }
