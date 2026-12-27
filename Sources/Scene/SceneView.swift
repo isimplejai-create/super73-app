@@ -12,6 +12,7 @@ struct SceneView: UIViewRepresentable {
     var battery: () -> Int? = { nil }
     let onEvent: (SceneEvent) -> Void
     var paused = false
+    var limit = DrawLimit()
 
     func makeUIView(context: Context) -> SceneSurface {
         SceneSurface(engine)
@@ -22,12 +23,15 @@ struct SceneView: UIViewRepresentable {
         view.inputs = inputs
         view.battery = battery
         view.onEvent = onEvent
+        view.limit = limit
         view.paused = paused
+        // SwiftUI comes here for every reading, every change of place and every setting. One of them may move something.
+        view.wake()
     }
 }
 
-/// Steps the engine and draws it, as often as something moves. Everything here is on the main thread. Bluetooth and the
-/// wheelie assist have their own queue and never wait for a frame.
+/// Steps the engine and draws it, as often as something moves and the phone allows. Everything here is on the main thread.
+/// Bluetooth and the wheelie assist have their own queue and never wait for a frame.
 final class SceneSurface: UIView {
     var engine: SceneEngine {
         didSet { if engine !== oldValue { setNeedsLayout() } }
@@ -44,10 +48,18 @@ final class SceneSurface: UIView {
             setPace()
         }
     }
+    /// What the phone can give now.
+    var limit = DrawLimit() {
+        didSet { if limit != oldValue { setPace() } }
+    }
 
     private let renderer = Renderer()
     private var link: CADisplayLink?
     private var pacer = FramePacer()
+    /// Looks after a drawing in which nothing moves. The display link stands then.
+    private var lookout: Timer?
+    /// What the display link was told last. Nil when it stands.
+    private var rates: FramePace.Rates?
     /// When the last frame was shown. Nil after a pause, which is not time that the bike should catch up on.
     private var lastFrame: CFTimeInterval?
     private var figure = FigureMotion()
@@ -93,6 +105,7 @@ final class SceneSurface: UIView {
         }
         // The display link is not going to draw this size.
         if pacer.pace == .stopped && window != nil && !inBackground { missedPicture = !show(0, inputs()) }
+        wake()
     }
 
     override func safeAreaInsetsDidChange() {
@@ -110,6 +123,7 @@ final class SceneSurface: UIView {
         lastFrame = nil
         // The new link starts from standing, whatever the old one did.
         pacer = FramePacer()
+        rates = nil
         if window == nil {
             engine.releaseTouches()
         } else {
@@ -144,25 +158,47 @@ final class SceneSurface: UIView {
 
     /// `dt` is 0 when it is not a frame that asks.
     private func setPace(after dt: Double = 0) {
-        let changed = pacer.update(visible: window != nil && !inBackground, paused: paused,
-                                   still: engine.isStill && figure.isStill, dt: dt)
-        guard changed, let link else { return }
+        _ = pacer.update(visible: window != nil && !inBackground, paused: paused, still: engine.isStill && figure.isStill,
+                         flows: engine.lightFlows || figure.hasWaves, dt: dt)
         let pace = pacer.pace
-        if pace == .stopped {
-            lastFrame = nil
+        lookOut(pace == .idle)
+        if pace != .stopped { missedPicture = false }
+        let new = pace.rates(limit, isTouched: engine.isTouched)
+        guard new != rates, let link else { return }
+        rates = new
+        if let new {
+            link.preferredFrameRateRange = CAFrameRateRange(minimum: new.lowest, maximum: new.highest, preferred: new.highest)
         } else {
-            missedPicture = false
-            link.preferredFrameRateRange = CAFrameRateRange(minimum: pace.lowest, maximum: pace.highest,
-                                                            preferred: pace.preferred)
+            lastFrame = nil
         }
-        link.isPaused = pace == .stopped
+        link.isPaused = new == nil
     }
+
+    private func lookOut(_ on: Bool) {
+        guard on != (lookout != nil) else { return }
+        lookout?.invalidate()
+        lookout = nil
+        guard on else { return }
+        let timer = Timer(timeInterval: FramePace.idleStep, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.advance(FramePace.idleStep) }
+        }
+        RunLoop.main.add(timer, forMode: .common)
+        lookout = timer
+    }
+
+    /// Looks at once instead of within a quarter of a second. Not here and now, because SwiftUI may be in the middle of its
+    /// own work. While the display link runs there is nothing to do: its next frame is near.
+    func wake() { lookout?.fireDate = Date() }
 
     @objc private func frame(_ link: CADisplayLink) {
         // When this frame will be seen, not when the work on it began.
         let now = link.targetTimestamp
         let dt = lastFrame.map { now - $0 } ?? 1.0 / 60
         lastFrame = now
+        advance(dt)
+    }
+
+    private func advance(_ dt: Double) {
         let given = inputs()
         engine.step(dt, given)
         for event in engine.takeEvents() { onEvent(event) }
@@ -176,7 +212,7 @@ final class SceneSurface: UIView {
         let percent = battery()
         // The same longest step as the engine's.
         figure.step(min(max(dt, 0), 0.05), visible: engine.showsFigure && percent != nil, tilt: given.tiltX,
-                    reduceMotion: given.reduceMotion)
+                    reduceMotion: given.reduceMotion, flows: given.flows)
         guard let renderer, let layer = layer as? CAMetalLayer else { return true }
         return renderer.draw(engine, BatteryFigure(percent: percent, color: given.levelColor, motion: figure), on: layer)
     }
@@ -197,7 +233,7 @@ final class SceneSurface: UIView {
                                                  x: at.x, y: at.y))
             for event in events { onEvent(event) }
         }
-        // Do not wait for the next slow frame to become fast.
+        // Do not wait for the next slow frame, or the next look, to become fast.
         setPace()
     }
 }

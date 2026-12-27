@@ -20,6 +20,8 @@ final class Cockpit: ObservableObject {
     @Published private(set) var handLevel: Int?
     /// The connection's own buttons are out, although it is connected.
     @Published var showsLink = false
+    /// What the drawing may do while the phone is warm or saves power.
+    @Published private(set) var limit = DrawLimit()
 
     /// Decorative ticks in the hand. Off while the assist runs.
     var feels = true
@@ -28,8 +30,11 @@ final class Cockpit: ObservableObject {
     private var jaws: Double?
     private var lastMoved = 0.0
     private var tilt = Tilt()
+    private let phone = PhoneWatch()
 
     init() {
+        limit = phone.limit
+        phone.onChange = { [weak self] in self?.limit = $0 }
         engine.open()
     }
 
@@ -138,7 +143,7 @@ final class Cockpit: ObservableObject {
 
     /// `isCovered`: the drawing is about to stop. The display may ask once more after that, and must not wake the sensor.
     func inputs(watts: Double?, level: Int, reduceMotion: Bool, isCovered: Bool) -> SceneInputs {
-        let lean = tilt.read(on: !reduceMotion && !isCovered && !here.sceneRests && isAwake)
+        let lean = tilt.read(on: limit.tilts && !reduceMotion && !isCovered && !here.sceneRests && isAwake)
         let now = RideClock.now
         if !engine.isStill { lastMoved = now }
         // A trembling hand would otherwise start and stop everything that follows the drawing.
@@ -148,7 +153,7 @@ final class Cockpit: ObservableObject {
             DispatchQueue.main.async { [weak self] in self?.isMoving = moving }
         }
         return SceneInputs(watts: watts, level: level, previewLevel: jaws, tiltX: lean.x, tiltY: lean.y,
-                           reduceMotion: reduceMotion)
+                           reduceMotion: reduceMotion, flows: limit.flows)
     }
 
     func stopTilt() { tilt.stop() }

@@ -70,6 +70,8 @@ final class SceneEngine {
     private var rings = SceneRings()
     private var watts: Double?
     private var flow = 0.0
+    /// The light on the wire moves. Not on a phone that is too hot.
+    private var flows = true
 
     init(model: BikeModel = .shared) {
         lines = SceneLines(model)
@@ -176,7 +178,8 @@ final class SceneEngine {
         }
         rings.step(dt)
         // A charger's current does not come from the motor, so it does not make the light run backwards.
-        flow = (flow + dt * (0.12 + (watts ?? 0) / 2400 * 1.7)).truncatingRemainder(dividingBy: 1)
+        flows = inputs.flows
+        if flows { flow = (flow + dt * (0.12 + (watts ?? 0) / 2400 * 1.7)).truncatingRemainder(dividingBy: 1) }
         if let t = openingT { sweep(t + dt) }
 
         camera.step(dt)
@@ -207,13 +210,18 @@ final class SceneEngine {
                     turn: spin.turn + tiltX.v * 0.16, lean: spin.lean + tiltY.v * 0.12)
         lines.outline(eye: camera.eye, parts: parts.matrices)
         let color = Self.levelColors[rings.shown]
-        if let watts = watts, openingT == nil, place != .rides {
+        if let watts = watts, hasLight {
             lines.light(watts: watts, flow: flow, color: color)
         }
         if place == .power {
             lines.rings(rings.angles, around: partPoint(BikeModel.rearAxle, .hub), color: color, alpha: 0.55)
         }
     }
+
+    /// There is light on the wire. At the front wheel it is out of the picture.
+    private var hasLight: Bool { watts != nil && openingT == nil && place != .rides }
+    /// It moves, also while everything else is still.
+    var lightFlows: Bool { hasLight && flows }
 
     /// Where a point of a part is now that the part may have come off. For labels that point at parts.
     func partPoint(_ p: V3, _ part: Part) -> V3 {
@@ -239,6 +247,9 @@ final class SceneEngine {
         place == .bike && !isApart && openingT == nil && apartness == 0 && camera.isStill
             && abs(spin.turn) < 0.05 && abs(spin.lean) < 0.05
     }
+
+    /// At least one finger is on the drawing.
+    var isTouched: Bool { !fingers.isEmpty }
 
     /// Nothing moves except perhaps the light on the wire: the display link may slow down.
     var isStill: Bool {

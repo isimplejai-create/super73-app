@@ -199,6 +199,7 @@ private struct ParkLockPage: View {
 
 private struct DiagnosticsPage: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.drawLimit) private var limit
     let onBack: () -> Void
 
     var body: some View {
@@ -209,6 +210,7 @@ private struct DiagnosticsPage: View {
                 Entry(label: "Write ack, median", value: model.ackMedianMs.map { String(format: "%.0f ms", $0) } ?? "--")
                 Entry(label: "Write ack, last", value: model.ackLastMs.map { String(format: "%.0f ms", $0) } ?? "--")
                 Entry(label: "Controller version, raw", value: model.controllerVersionRaw.map { String(format: "0x%08X", $0) } ?? "not read")
+                Entry(label: "Drawing", value: limit.words)
             }
             heading("Records seen")
             ForEach(model.records.values.sorted { $0.id < $1.id }) { r in

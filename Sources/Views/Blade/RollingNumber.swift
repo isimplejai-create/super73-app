@@ -4,6 +4,7 @@ import UIKit
 /// A number on wheels, like a machined counter: each digit lands a little after the one to its right. It rolls only when
 /// the text changes, and the text is always a real reading. With Reduce Motion it is simply the new number.
 struct RollingNumber: View {
+    @Environment(\.drawLimit) private var limit
     let text: String
     let size: Double
     var weight = Blade.Weight.medium
@@ -18,7 +19,7 @@ struct RollingNumber: View {
             ForEach(Array(text.enumerated()).map { Slot(place: count - $0.offset, character: $0.element) }) { slot in
                 if let digit = slot.character.wholeNumberValue {
                     Wheel(digit: digit, place: slot.place, size: size, font: Blade.font(size, weight), color: color,
-                          rolls: rolls)
+                          rolls: rolls && limit.rolls)
                 } else {
                     Text(String(slot.character)).font(Blade.font(size, weight)).foregroundStyle(color)
                         .frame(height: size * Self.window).fixedSize(horizontal: true, vertical: false)

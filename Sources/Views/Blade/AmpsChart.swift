@@ -4,6 +4,7 @@ import SwiftUI
 /// and where nothing came for 3 seconds there is no line.
 struct AmpsChart: View {
     @Environment(\.wordScale) private var wordScale
+    @Environment(\.drawLimit) private var limit
     let log: PowerLog
     let series: PowerSeries
     let frame: ChartFrame
@@ -17,8 +18,8 @@ struct AmpsChart: View {
 
     var body: some View {
         ZStack {
-            // 5 points a second: 30 pictures are plenty.
-            TimelineView(.animation(minimumInterval: 1.0 / 30, paused: !isLive)) { time in
+            // 5 points a second: 30 pictures are plenty. A finger does not wait for the next one: a new point draws it again.
+            TimelineView(.animation(minimumInterval: limit.chartStep, paused: !isLive)) { time in
                 let _ = time.date
                 let now = clock()
                 Canvas { canvas, _ in draw(&canvas, now: now) }

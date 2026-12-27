@@ -3,6 +3,7 @@ import SwiftUI
 /// The road the bike would ride on, stood on end: a ruler in inches, and the way around the app. Its marks carry the last
 /// minute of battery amps, newest at the top by the front wheel.
 struct Ruler: View {
+    @Environment(\.drawLimit) private var limit
     let layout: BladeLayout
     let place: Place
     let accent: Color
@@ -62,9 +63,9 @@ struct Ruler: View {
         .accessibilityHidden(true)
     }
 
-    /// The light moves 8 points a second, so 20 pictures a second are as smooth as more.
+    /// The light moves 8 points a second, so 20 pictures a second are as smooth as more. A warm phone gets fewer.
     private var light: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 20, paused: !isLive || power == nil)) { time in
+        TimelineView(.animation(minimumInterval: limit.rulerStep, paused: !isLive || power == nil)) { time in
             let _ = time.date
             let marks = power.map { RulerLight.marks($0, now: clock()) } ?? []
             Canvas { canvas, _ in

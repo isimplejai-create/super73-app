@@ -49,24 +49,29 @@ final class DrawingTests: XCTestCase {
 
     // MARK: Frame rate
 
+    private func update(_ pacer: inout FramePacer, visible: Bool = true, paused: Bool = false, still: Bool, flows: Bool = true,
+                        dt: Double = 0.01) -> Bool {
+        pacer.update(visible: visible, paused: paused, still: still, flows: flows, dt: dt)
+    }
+
     func testDisplayLinkRate() {
         var pacer = FramePacer()
         XCTAssertEqual(pacer.pace, .stopped)
         // Whatever starts, starts fast.
-        XCTAssertTrue(pacer.update(visible: true, paused: false, still: true, dt: 0))
+        XCTAssertTrue(update(&pacer, still: true, dt: 0))
         XCTAssertEqual(pacer.pace, .full)
-        XCTAssertTrue(pacer.update(visible: true, paused: true, still: false, dt: 0.01))
+        XCTAssertTrue(update(&pacer, paused: true, still: false))
         XCTAssertEqual(pacer.pace, .stopped)
-        XCTAssertFalse(pacer.update(visible: false, paused: false, still: false, dt: 0.01))
-        XCTAssertEqual(FramePace.full.preferred, 120)
-        XCTAssertEqual(FramePace.slow.preferred, 30)
-        XCTAssertLessThanOrEqual(FramePace.slow.highest, 30)
+        XCTAssertFalse(update(&pacer, visible: false, still: false))
+        XCTAssertEqual(FramePace.full.rates(DrawLimit(), isTouched: false)?.highest, 120)
+        XCTAssertEqual(FramePace.slow.rates(DrawLimit(), isTouched: false)?.highest, 30)
+        for pace in [FramePace.idle, .stopped] { XCTAssertNil(pace.rates(DrawLimit(), isTouched: false), "no display link") }
     }
 
     func testItSlowsDownAfterHalfASecondOfStillnessAndSpeedsUpAtOnce() {
         var pacer = FramePacer()
         func seconds(_ s: Double, still: Bool) {
-            for _ in 0..<Int((s * 100).rounded()) { _ = pacer.update(visible: true, paused: false, still: still, dt: 0.01) }
+            for _ in 0..<Int((s * 100).rounded()) { _ = update(&pacer, still: still) }
         }
         seconds(0.45, still: true)
         XCTAssertEqual(pacer.pace, .full)
@@ -77,13 +82,13 @@ final class DrawingTests: XCTestCase {
         seconds(0.1, still: true)
         XCTAssertEqual(pacer.pace, .slow)
         // A touch is not a frame: no time goes by with it.
-        XCTAssertTrue(pacer.update(visible: true, paused: false, still: false, dt: 0))
+        XCTAssertTrue(update(&pacer, still: false, dt: 0))
         XCTAssertEqual(pacer.pace, .full)
         seconds(0.6, still: true)
-        _ = pacer.update(visible: true, paused: true, still: true, dt: 0.01)
-        _ = pacer.update(visible: true, paused: false, still: true, dt: 0.01)
+        _ = update(&pacer, paused: true, still: true)
+        _ = update(&pacer, still: true)
         XCTAssertEqual(pacer.pace, .full, "stillness from before a pause does not count")
-        _ = pacer.update(visible: true, paused: false, still: true, dt: 30)
+        _ = update(&pacer, still: true, dt: 30)
         XCTAssertEqual(pacer.pace, .full, "one late frame is not half a second of stillness")
     }
 
@@ -93,14 +98,15 @@ final class DrawingTests: XCTestCase {
         let engine = SceneEngine()
         var figure = FigureMotion(), pacer = FramePacer()
         var t = 0.0, changes = 0, frames = 0
-        _ = pacer.update(visible: true, paused: false, still: false, dt: 0)
+        _ = pacer.update(visible: true, paused: false, still: false, flows: true, dt: 0)
         while t < 15 {
-            let dt = pacer.pace == .slow ? 1.0 / 30 : 1.0 / 120
+            let dt = pacer.pace == .slow ? 1.0 / 30 : pacer.pace == .idle ? FramePace.idleStep : 1.0 / 120
             t += dt
             let tilt = 0.2 + tremble * sin(t * hertz * 2 * .pi)
             engine.step(dt, SceneInputs(watts: 500, level: 2, previewLevel: nil, tiltX: tilt, tiltY: tilt, reduceMotion: false))
             figure.step(dt, visible: shown, tilt: tilt, reduceMotion: false)
-            let changed = pacer.update(visible: true, paused: false, still: engine.isStill && figure.isStill, dt: dt)
+            let changed = pacer.update(visible: true, paused: false, still: engine.isStill && figure.isStill,
+                                       flows: engine.lightFlows || figure.hasWaves, dt: dt)
             if t > 5 {
                 frames += 1
                 if changed { changes += 1 }

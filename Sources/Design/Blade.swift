@@ -120,6 +120,7 @@ extension Color {
 
 private struct WordScaleKey: EnvironmentKey { static let defaultValue = 1.0 }
 private struct WordsWrapKey: EnvironmentKey { static let defaultValue = false }
+private struct DrawLimitKey: EnvironmentKey { static let defaultValue = DrawLimit() }
 
 extension EnvironmentValues {
     /// How much larger than designed words are, from the text size the person has set.
@@ -132,6 +133,12 @@ extension EnvironmentValues {
     var wordsWrap: Bool {
         get { self[WordsWrapKey.self] }
         set { self[WordsWrapKey.self] = newValue }
+    }
+
+    /// How much of its movement the app shows, from how warm the phone is.
+    var drawLimit: DrawLimit {
+        get { self[DrawLimitKey.self] }
+        set { self[DrawLimitKey.self] = newValue }
     }
 }
 

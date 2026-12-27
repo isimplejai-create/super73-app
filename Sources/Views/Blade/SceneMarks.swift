@@ -4,6 +4,7 @@ import SwiftUI
 /// grip, the measurement lines, and the names of the parts when the bike is apart. They follow the drawing frame by frame,
 /// and stand still when it does.
 struct SceneMarks: View {
+    @Environment(\.drawLimit) private var limit
     @ObservedObject var pit: Cockpit
     let layout: BladeLayout
     let accent: Color
@@ -18,7 +19,8 @@ struct SceneMarks: View {
     }
 
     var body: some View {
-        TimelineView(.animation(paused: !pit.isMoving || isCovered)) { time in
+        // As often as the drawing itself.
+        TimelineView(.animation(minimumInterval: limit.rate < 120 ? 1 / limit.touchRate : nil, paused: !pit.isMoving || isCovered)) { time in
             ZStack {
                 Canvas { canvas, _ in draw(&canvas, at: time.date) }
                     .allowsHitTesting(false)

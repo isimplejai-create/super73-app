@@ -57,6 +57,7 @@ struct FigureMotion {
     private var wave = Spring(0, 26, 2.2)
     private var isNew = true
     private var aim = 0.0
+    private var waves = true
 
     var lean: Double { wave.v.clamped(-1, 1) }
     /// Its waves never stop, but they are slow. The tilt has the engine's limits, which a hand holding the phone stays
@@ -66,8 +67,13 @@ struct FigureMotion {
         return aim == 0 || (abs(tilt.v - tilt.t) < 0.03 && abs(tilt.s) < 0.1 && abs(wave.v) < 0.03 && abs(wave.s) < 0.15)
     }
 
-    mutating func step(_ dt: Double, visible: Bool, tilt x: Double, reduceMotion: Bool) {
+    /// Its waves can be seen to move.
+    var hasWaves: Bool { waves && alpha > 0 }
+
+    /// `flows` is false on a phone that is too hot: then the waves stand still.
+    mutating func step(_ dt: Double, visible: Bool, tilt x: Double, reduceMotion: Bool, flows: Bool = true) {
         aim = visible ? 1 : 0
+        waves = flows && !reduceMotion
         if isNew || reduceMotion {
             alpha = aim
         } else {
@@ -86,6 +92,7 @@ struct FigureMotion {
         tilt.step(dt)
         wave.s += tilt.s * dt * 10
         wave.step(dt)
+        guard flows else { return }
         // Wrapped, because a shader's sine of a big number is coarse.
         phases = SIMD2((phases.x + dt * 1.7).truncatingRemainder(dividingBy: 2 * .pi),
                        (phases.y + dt * 2.3).truncatingRemainder(dividingBy: 2 * .pi))

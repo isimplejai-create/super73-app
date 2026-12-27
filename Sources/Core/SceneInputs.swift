@@ -13,6 +13,8 @@ struct SceneInputs {
     /// Tilt of the phone away from how it is usually held, about -1.4 to 1.4; 1 is 22 degrees.
     var tiltX, tiltY: Double
     var reduceMotion: Bool
+    /// False on a phone that is too hot: then the light on the wire stands still.
+    var flows = true
 }
 
 /// A finger on the drawing, in points from the top left.

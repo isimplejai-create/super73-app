@@ -28,6 +28,7 @@ struct BladeRoot: View {
             } else {
                 // The fades are in here, so they cannot reach the change to and from the wheelie screen.
                 ZStack { bike }
+                    .environment(\.drawLimit, pit.limit)
                     .animation(Blade.Motion.calm, value: isRiding)
                     .animation(Blade.Motion.swap, value: pit.here.page)
                     .transition(.identity)
@@ -96,7 +97,8 @@ struct BladeRoot: View {
                       battery: { model.liveBatteryPct },
                       onEvent: { pit.happened($0) },
                       // Only where nothing of it can be seen: a paused drawing keeps its last picture.
-                      paused: isRiding || pit.here.sceneRests || isFrozen)
+                      paused: isRiding || pit.here.sceneRests || isFrozen,
+                      limit: pit.limit)
                 .accessibilityHidden(true)
             SceneMarks(pit: pit, layout: layout, accent: accent, isCovered: isRiding || pit.here.sceneRests)
             if pit.isOpen {
