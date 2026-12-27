@@ -65,7 +65,6 @@ struct LockControls: View {
 
     private func running(_ progress: LockCode.Progress) -> some View {
         VStack(alignment: .leading, spacing: 0) {
-            Words(progress.goal.name, Blade.Size.row)
             // The bike's own report. It does not run ahead of it.
             Text(level.map(assistLabel) ?? "no reading")
                 .font(Blade.font(Blade.Size.columnNumber, .medium).monospacedDigit()).foregroundStyle(Blade.accent(level ?? 0))
@@ -97,7 +96,7 @@ struct LockCancel: View {
                 VStack(spacing: 0) {
                     Blade.line.frame(height: 1)
                     // On the way down there is nothing left to cancel.
-                    Words("Cancel", Blade.Size.title, .medium, Blade.ink).opacity(progress.canCancel ? 1 : 0)
+                    Words("Cancel", Blade.Size.value, .medium, Blade.ink).opacity(progress.canCancel ? 1 : 0)
                         .frame(maxWidth: .infinity, minHeight: 88)
                 }
             }

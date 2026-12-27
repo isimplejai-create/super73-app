@@ -22,7 +22,7 @@ are byte for byte the same (`ci/frozen.sh`).
 | --- | --- | --- | --- |
 | Controls blocked on a display that is not 221122 | `RideView.swift:10-13` | The same test | `BladeRoot.swift:169` |
 | Title "SUPER73 RX" | `RideView.swift:28` | Gone. The bike is the title | gone on purpose |
-| State of the connection | `RideView.swift:37` | Top line of Bike, and in Diagnostics | `BikePlace.swift:201`, `SettingsPages.swift:191` |
+| State of the connection | `RideView.swift:37` | Top line of Bike, and in Diagnostics | `BikePlace.swift:201`, `SettingsPages.swift:194` |
 | Colour of the state | `RideView.swift:37` | Gone. The words say it | gone on purpose |
 | Name of the remembered display | `RideView.swift:39` | After the state while there is no connection, and in Settings | `BikePlace.swift:176`, `ControllerPlace.swift:93` |
 | Note: display build is not 221122, controls are off | `RideView.swift:41-44` | Short after the state, in full above the level control, under the state when tapped, and in Controller | `BikePlace.swift:177`, `BladeRoot.swift:160`, `BikePlace.swift:186`, `ControllerPlace.swift:53` |
@@ -127,28 +127,28 @@ are byte for byte the same (`ci/frozen.sh`).
 | Heading "Wheelie assist" | `SettingsView.swift:85` | Title "Wheelie settings" | `SettingsPages.swift:106` |
 | Note about the last switch | `SettingsView.swift:87` | The same words | `SettingsPages.swift:141` |
 | All of it off while the wheelie assist is active | `SettingsView.swift:89` | The same, with the reason | `SettingsPages.swift:139` |
-| Park lock: starts locked | `SettingsView.swift:94` | Page "Lock and speed cap", under the buttons, the same words | `SettingsPages.swift:154` |
-| Park lock: unlock code | `SettingsView.swift:95` | The same words | `SettingsPages.swift:155` |
-| Park lock: how to lock | `SettingsView.swift:96` | The same words | `SettingsPages.swift:156` |
-| Park lock: how to check | `SettingsView.swift:97` | The same words | `SettingsPages.swift:157` |
-| Park lock: 20 mph cap | `SettingsView.swift:98` | The same words | `SettingsPages.swift:158` |
-| Heading "Park lock" | `SettingsView.swift:100` | Title of the page | `SettingsPages.swift:164` |
-| Park lock: the app never sends codes, not a brake, unexpected restart | `SettingsView.swift:102` | The same words, but for the first sentence: the app sends the codes only when a button is held | `SettingsPages.swift:160` |
+| Park lock: starts locked | `SettingsView.swift:94` | Page "Lock and speed cap", under the buttons, the same words | `SettingsPages.swift:157` |
+| Park lock: unlock code | `SettingsView.swift:95` | The same words | `SettingsPages.swift:158` |
+| Park lock: how to lock | `SettingsView.swift:96` | The same words | `SettingsPages.swift:159` |
+| Park lock: how to check | `SettingsView.swift:97` | The same words | `SettingsPages.swift:160` |
+| Park lock: 20 mph cap | `SettingsView.swift:98` | The same words | `SettingsPages.swift:161` |
+| Heading "Park lock" | `SettingsView.swift:100` | Title of the page | `SettingsPages.swift:167` |
+| Park lock: the app never sends codes, not a brake, unexpected restart | `SettingsView.swift:102` | The same words, but for the first sentence: the app sends the codes only when a button is held | `SettingsPages.swift:163` |
 
 ## SettingsView: DiagnosticsView
 
 | Build 8 | Old line | Now | New line |
 | --- | --- | --- | --- |
-| State of the link | `SettingsView.swift:114` | Page "Diagnostics" | `SettingsPages.swift:191` |
-| Display build, or "not read" | `SettingsView.swift:115` | The same, and on Controller | `SettingsPages.swift:192`, `ControllerPlace.swift:50` |
-| Write ack, median | `SettingsView.swift:116` | The same | `SettingsPages.swift:193` |
-| Write ack, last | `SettingsView.swift:117` | The same | `SettingsPages.swift:194` |
-| Controller version, raw | `SettingsView.swift:118` | The same. Controller shows it as a number | `SettingsPages.swift:195`, `ControllerPlace.swift:37` |
-| Records seen: number, kind, time and bytes | `SettingsView.swift:121-131` | The same | `SettingsPages.swift:198` |
-| Heading "Records seen" | `SettingsView.swift:133` | The same | `SettingsPages.swift:197` |
-| Note: which records are documented, which still need checking | `SettingsView.swift:135` | The same words | `SettingsPages.swift:204` |
-| Log, last 60 lines | `SettingsView.swift:137-141` | The same | `SettingsPages.swift:208` |
-| Title "Diagnostics" | `SettingsView.swift:143` | Title of the page | `SettingsPages.swift:189` |
+| State of the link | `SettingsView.swift:114` | Page "Diagnostics" | `SettingsPages.swift:194` |
+| Display build, or "not read" | `SettingsView.swift:115` | The same, and on Controller | `SettingsPages.swift:195`, `ControllerPlace.swift:50` |
+| Write ack, median | `SettingsView.swift:116` | The same | `SettingsPages.swift:196` |
+| Write ack, last | `SettingsView.swift:117` | The same | `SettingsPages.swift:197` |
+| Controller version, raw | `SettingsView.swift:118` | The same. Controller shows it as a number | `SettingsPages.swift:198`, `ControllerPlace.swift:37` |
+| Records seen: number, kind, time and bytes | `SettingsView.swift:121-131` | The same | `SettingsPages.swift:201` |
+| Heading "Records seen" | `SettingsView.swift:133` | The same | `SettingsPages.swift:200` |
+| Note: which records are documented, which still need checking | `SettingsView.swift:135` | The same words | `SettingsPages.swift:207` |
+| Log, last 60 lines | `SettingsView.swift:137-141` | The same | `SettingsPages.swift:211` |
+| Title "Diagnostics" | `SettingsView.swift:143` | Title of the page | `SettingsPages.swift:192` |
 
 ## DevicePickerView
 

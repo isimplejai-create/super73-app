@@ -150,6 +150,9 @@ private struct ParkLockPage: View {
     @EnvironmentObject private var model: AppModel
     let onBack: () -> Void
 
+    /// While a code runs, the page has the name of what was asked for.
+    private var running: String? { model.isSendingCode ? model.lock.progress?.goal.name : nil }
+
     private static let steps = [
         "The bike starts locked every time it is switched on. Locked means no drive from the throttle or the pedals at any level.",
         "To unlock, close the throttle, keep the pedals still, and set these levels on the bike's display: +3, +2, +3, +4. It unlocks about 0.2 s after the throttle has been closed. The code ends at +4, where the throttle has full power, so go down to the level you want to ride before you open it.",
@@ -161,7 +164,7 @@ private struct ParkLockPage: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            PageView(title: "Lock and speed cap", onBack: { model.lock.leavePage(); onBack() }) {
+            PageView(title: running ?? "Lock and speed cap", onBack: { model.lock.leavePage(); onBack() }) {
                 LockControls(lock: model.lock, level: model.currentAssist)
                 // While a code runs there is only that. The page is short then, so all of it is in sight.
                 if !model.isSendingCode {
