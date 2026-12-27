@@ -20,7 +20,12 @@ struct RideWatch {
 
     var isRiding: Bool { gate.isRiding }
 
-    mutating func gps(mps: Double, at t: Double) { gps = (mps * 3.6, t) }
+    /// `age` is how long ago the phone measured it. One that comes late does not replace a newer one.
+    mutating func gps(mps: Double, at now: Double, age: Double = 0) {
+        let t = now - max(0, age)
+        if let last = gps, t < last.t { return }
+        gps = (mps * 3.6, t)
+    }
     mutating func display(kmh: Double, at t: Double) { display = (kmh, t) }
 
     func gpsKmh(at now: Double) -> Double? { Self.value(gps, now) }
@@ -31,13 +36,14 @@ struct RideWatch {
         gpsKmh(at: now).map { Speed(kmh: $0, source: .gps) } ?? displayKmh(at: now).map { Speed(kmh: $0, source: .display) }
     }
 
-    /// Call on every reading and once a second. `blocked`: the wheelie screen is open.
+    /// Call on every reading and once a second. `blocked`: the wheelie screen is open. The riding screen comes only with a
+    /// bike, or every walk and every drive would be a ride. Once there, it outlasts a lost link.
     @discardableResult
     mutating func update(now: Double, linked: Bool, blocked: Bool) -> Bool {
         let speed = speed(at: now)
         let silence = now - max(gps?.t ?? -.infinity, display?.t ?? -.infinity)
         let isLost = speed == nil && (!linked || silence >= Self.longestSilence)
-        gate.update(mph: speed?.mph, now: now, blocked: blocked || isLost)
+        gate.update(mph: speed?.mph, now: now, blocked: blocked || isLost || (!linked && !gate.isRiding))
         return gate.isRiding
     }
 

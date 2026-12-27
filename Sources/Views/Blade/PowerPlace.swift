@@ -42,7 +42,7 @@ struct PowerPlace: View {
             AmpsChart(log: model.power, series: series, frame: g.chart, accent: accent,
                       isLive: model.hasRecentPower && !model.isRiding, clock: model.clock, scrubbed: $scrubbed)
             share.pinned((g.chart.x0 + right) / 2, g.chart.y1 + 19, .center)
-            Entry(label: "Energy per mile, estimate", value: energy).pinned(Blade.margin, g.energy, width: right - Blade.margin)
+            Entry(label: "Energy, estimate", value: energy).pinned(Blade.margin, g.energy, width: right - Blade.margin)
                 .allowsHitTesting(false)
             Entry(label: rangeLabel, value: range).pinned(Blade.margin, g.range, width: right - Blade.margin)
                 .allowsHitTesting(false)
@@ -86,7 +86,7 @@ struct PowerPlace: View {
             series = s
             Feel.click()
         } label: {
-            Text(s.unit).font(Blade.font(26, s == series ? .semiBold : .regular))
+            Text(s.unit).font(Blade.font(Blade.Size.series, s == series ? .semiBold : .regular))
                 .foregroundStyle(s == series ? accent : Blade.muted)
                 .overlay(alignment: .centerFirstTextBaseline) {
                     if s == series { accent.frame(width: 17, height: 2).alignmentGuide(.firstTextBaseline) { $0[.top] - 6 } }
@@ -102,7 +102,7 @@ struct PowerPlace: View {
     private var stacked: some View {
         Column(layout: layout, end: end) {
             Words(caption, Blade.Size.row)
-            big(116, width: layout.rulerX - Blade.margin - 12)
+            big(Blade.Size.columnNumber, width: layout.rulerX - Blade.margin - 12)
             HStack(spacing: 18) { ForEach(PowerSeries.allCases, id: \.self) { pick($0) } }
             GeometryReader { space in
                 AmpsChart(log: model.power, series: series,
@@ -112,7 +112,7 @@ struct PowerPlace: View {
             }
             .frame(height: 150 + 42 * scale)
             share
-            Entry(label: "Energy per mile, estimate", value: energy)
+            Entry(label: "Energy, estimate", value: energy)
             Entry(label: rangeLabel, value: range)
             Words(note, Blade.Size.note)
             apart
@@ -131,7 +131,7 @@ struct PowerPlace: View {
         model.whPerMileForCurrentMode.map { "\(fmt(unit.energy(whPerMile: $0), 1)) \(unit.energyLabel)" } ?? "no data yet"
     }
     private var rangeLabel: String {
-        "Range " + (model.currentAssist.map { "in \(assistLabel($0))" } ?? "in this mode") + ", estimate"
+        "Range" + (model.currentAssist.map { " in \(assistLabel($0))" } ?? "") + ", estimate"
     }
     private var range: String {
         model.estimatedRangeMiles.map { "\(fmt(unit.distance(miles: $0), 0)) \(unit.distanceLabel)" }

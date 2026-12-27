@@ -503,7 +503,7 @@ final class SceneRuleTests: XCTestCase {
 
     private let parts: [(Place, V3, Part)] = [
         (.battery, V3(0.67, 0.79, 0), .shell), (.controller, V3(0.57, 0.525, 0), .lid),
-        (.power, V3(0, 0.318, 0), .hub), (.rides, V3(1.168, 0.308, 0), .front), (.wheelie, V3(0.85, 1.06, 0), .bars),
+        (.power, V3(0, 0.318, 0), .hub), (.rides, V3(1.168, 0.308, 0), .front),
     ]
 
     func testATapOnAPartFliesThereAndASecondTapComesBack() {
@@ -520,6 +520,28 @@ final class SceneRuleTests: XCTestCase {
                 let there = engine.project(engine.partPoint(point, part))
                 XCTAssertEqual(tap(engine, there.x, there.y), [.went(.bike)], "\(place), apart \(apart)")
                 XCTAssertEqual(engine.place, .bike)
+            }
+        }
+    }
+
+    /// Opening the wheelie screen writes to the bike, and playing with the drawing never may.
+    func testNoTapOnTheDrawingOpensTheWheelieScreen() {
+        for apart in [false, true] {
+            for start in Place.allCases where start != .wheelie {
+                let engine = engine()
+                engine.setApart(apart)
+                if start != .bike { engine.go(start) }
+                run(engine, 1.5)
+                _ = engine.takeEvents()
+                let bars = engine.project(engine.partPoint(V3(0.85, 1.06, 0), .bars))
+                XCTAssertEqual(tap(engine, bars.x, bars.y), [], "from \(start), apart \(apart)")
+                XCTAssertEqual(engine.place, start)
+                // Nowhere else either.
+                for x in stride(from: 5.0, to: engine.layout.width, by: 24) {
+                    for y in stride(from: 5.0, to: engine.layout.height, by: 24) {
+                        XCTAssertFalse(tap(engine, x, y).contains(.went(.wheelie)), "\(x), \(y)")
+                    }
+                }
             }
         }
     }

@@ -106,21 +106,26 @@ struct Ruler: View {
     }
 
     private func name(_ p: Place, _ text: String) -> some View {
-        let isHere = p == place
+        // Battery and Controller are closer than two fingers on a small phone: each has the half that is nearer.
+        let isHere = p == place, band = layout.touchBand(p)
         // Names do not grow, like the words of a tab bar: hold one to see it large.
         return Button { onGo(p) } label: {
-            Text(text)
-                .font(Blade.font(Blade.Size.place, isHere ? .semiBold : .regular))
-                .foregroundStyle(isHere ? accent : Blade.ink)
-                .fixedSize()
-                .padding(.leading, x + 17 - layout.rulerX)
-                .frame(width: layout.width - layout.rulerX, height: Blade.touch, alignment: .leading)
+            Color.clear.overlay(alignment: .topLeading) {
+                Text(text)
+                    .font(Blade.font(Blade.Size.place, isHere ? .semiBold : .regular))
+                    .foregroundStyle(isHere ? accent : Blade.ink)
+                    .fixedSize()
+                    .padding(.leading, x + 17 - layout.rulerX)
+                    .frame(height: Blade.touch)
+                    .offset(y: layout.station(p) - Blade.touch / 2 - band.top)
+            }
+            .frame(width: layout.width - layout.rulerX, height: band.bottom - band.top)
         }
-        .buttonStyle(EngravedStyle())
+        .buttonStyle(EngravedStyle(height: band.bottom - band.top))
         .accessibilityLabel(text)
         .accessibilityAddTraits(isHere ? .isSelected : [])
         .accessibilityShowsLargeContentViewer { Text(text) }
-        .position(x: (layout.rulerX + layout.width) / 2, y: layout.station(p))
+        .position(x: (layout.rulerX + layout.width) / 2, y: (band.top + band.bottom) / 2)
     }
 }
 

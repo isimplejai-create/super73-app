@@ -56,7 +56,7 @@ final class Cockpit: ObservableObject {
 
     /// Back from a covering screen.
     func uncover() {
-        cover = nil
+        setCover(nil)
         if engine.place != .bike { engine.go(.bike) }
         arrive()
     }
@@ -66,8 +66,20 @@ final class Cockpit: ObservableObject {
         place = engine.place
         isMoving = true
         let covering: Place? = [.controller, .wheelie, .rides].contains(place) ? place : nil
-        if cover != covering { cover = covering }
+        if cover != covering { setCover(covering) }
         if covering != nil { tilt.stop() }
+    }
+
+    /// The wheelie screen comes and goes in one frame, whatever animation this happens in: STOP is never half there.
+    private func setCover(_ next: Place?) {
+        guard cover != next else { return }
+        guard cover == .wheelie || next == .wheelie else {
+            cover = next
+            return
+        }
+        var atOnce = Transaction()
+        atOnce.disablesAnimations = true
+        withTransaction(atOnce) { cover = next }
     }
 
     func skipOpening() {
@@ -153,10 +165,12 @@ enum Feel {
     private static let light = UIImpactFeedbackGenerator(style: .light)
     private static let rigid = UIImpactFeedbackGenerator(style: .rigid)
     private static let heavy = UIImpactFeedbackGenerator(style: .heavy)
+    private static let answer = UINotificationFeedbackGenerator()
 
     static func tick() { light.impactOccurred(intensity: 0.5) }
     static func point() { light.impactOccurred() }
     static func tap() { light.impactOccurred(intensity: 0.7) }
     static func click() { rigid.impactOccurred(intensity: 0.6) }
+    static func refused() { answer.notificationOccurred(.error) }
     static func lock() { heavy.impactOccurred(intensity: 0.8) }
 }

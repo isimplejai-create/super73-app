@@ -1,5 +1,4 @@
 import SwiftUI
-import UIKit
 
 /// Over 3 mph: speed, level, battery and a small amps number, white on black, for direct sun. No controls, no sound and
 /// nothing that moves. The bike underneath is paused.
@@ -24,8 +23,6 @@ struct RidingView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Riding")
         .accessibilityValue(spoken)
-        .onAppear { UIApplication.shared.isIdleTimerDisabled = true }
-        .onDisappear { UIApplication.shared.isIdleTimerDisabled = false }
     }
 
     private func screen(_ layout: BladeLayout) -> some View {
@@ -35,20 +32,20 @@ struct RidingView: View {
                 RollingNumber(text: speed, size: g.speedSize, weight: .semiBold, color: Blade.white, rolls: false)
                     .pinned(layout.width / 2, g.speed, .center)
             } else {
-                Text("no reading").font(Blade.font(84, .medium)).foregroundStyle(Blade.sun)
+                Text("no reading").font(Blade.font(Blade.Size.ridingSilence, .medium)).foregroundStyle(Blade.sun)
                     .pinned(layout.width / 2, g.speed - 90, .center)
             }
-            small(speedNote, 28).pinned(layout.width / 2, g.unit, .center)
+            small(speedNote, Blade.Size.ridingUnit).pinned(layout.width / 2, g.unit, .center)
             Text(level.map(assistLabel) ?? "--").font(Blade.font(g.pairSize, .semiBold))
                 .foregroundStyle(level.map(Blade.accent) ?? Blade.sun)
                 .pinned(edge, g.pair)
-            small(level == nil ? "Level, no reading" : "Level", 20).pinned(edge, g.pairCaption)
+            small(level == nil ? "Level, no reading" : "Level", Blade.Size.ridingNote).pinned(edge, g.pairCaption)
             Text(model.liveBatteryPct.map { "\($0)%" } ?? "--").font(Blade.font(g.pairSize, .semiBold))
                 .foregroundStyle(model.liveBatteryPct == nil ? Blade.sun : Blade.white)
                 .pinned(layout.width - edge, g.pair, .trailing)
-            small(model.liveBatteryPct == nil ? "Battery, no reading" : "Battery, unverified", 20)
+            small(model.liveBatteryPct == nil ? "Battery, no reading" : "Battery, unverified", Blade.Size.ridingNote)
                 .pinned(layout.width - edge, g.pairCaption, .trailing)
-            Text(amps).font(Blade.font(34, .semiBold)).foregroundStyle(Blade.white)
+            Text(amps).font(Blade.font(Blade.Size.ridingAmps, .semiBold)).foregroundStyle(Blade.white)
                 .pinned(layout.width / 2, g.amps, .center)
         }
     }

@@ -19,7 +19,7 @@ struct BikePlace: View {
     private var isLocationOff: Bool { model.locationStatus == .denied || model.locationStatus == .restricted }
 
     var body: some View {
-        if column { stacked } else { placed(ScreenGrid(layout, asksForLink: asksForLink)) }
+        if column { stacked } else { placed(grid) }
     }
 
     // MARK: - Around the bike
@@ -29,15 +29,21 @@ struct BikePlace: View {
         return ZStack {
             linkLine.pinned(Blade.margin, g.topLine)
             if asksForLink {
-                Words(advice).lineLimit(1).minimumScaleFactor(0.85).pinned(Blade.margin, g.advice, width: edge - Blade.margin)
+                Words(advice).environment(\.wordsWrap, true)
+                    .background(Blade.veil.opacity(adviceLines > 1 ? 1 : 0))
+                    .pinned(Blade.margin, g.advice, width: edge - Blade.margin)
                     .allowsHitTesting(false)
-                HStack(alignment: .firstTextBaseline, spacing: 20) { linkActions }
-                    .padding(.horizontal, 8).background(Blade.veil).padding(.horizontal, -8)
-                    .pinned(Blade.margin, g.actions)
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(actionRows, id: \.first) { row in
+                        HStack(alignment: .firstTextBaseline, spacing: Self.between) { ForEach(row, id: \.self) { button(actions[$0]) } }
+                            .padding(.horizontal, 8).background(Blade.veil).padding(.horizontal, -8)
+                    }
+                }
+                .pinned(Blade.margin, g.actions)
             }
             // With the bike apart, its parts need the room.
             if !pit.isApart {
-                speed(g)
+                if g.showsSpeed { speed(g) }
                 Button { pit.show(.power) } label: {
                     cellWords("Battery amps", amps, isMissing: model.reading == nil, size: Blade.Size.caption)
                 }
@@ -63,7 +69,7 @@ struct BikePlace: View {
                 .accessibilityLabel(rideAction).accessibilityValue(rideLabel)
                 .pinned(g.columns[2], g.row)
         }
-        .animation(Blade.Motion.swap, value: pit.showsLink)
+        .animation(Blade.Motion.shift, value: pit.showsLink)
         .animation(Blade.Motion.swap, value: pit.isApart)
     }
 
@@ -81,7 +87,7 @@ struct BikePlace: View {
                 .pinned(Blade.margin, g.speedCaption, width: layout.rulerX - 0.645 * layout.scale - 4 - Blade.margin)
         } else {
             Words("GPS speed").pinned(Blade.margin, g.speedCaption).allowsHitTesting(false)
-            Words("no reading", 28, .medium).pinned(Blade.margin, g.speedCaption + 32).allowsHitTesting(false)
+            Words("no reading", Blade.Size.silence, .medium).pinned(Blade.margin, g.speedCaption + 32).allowsHitTesting(false)
         }
         if !asksForLink, let shown = displaySpeed {
             Group {
@@ -97,7 +103,7 @@ struct BikePlace: View {
     }
 
     /// A value with its label above it. The baseline is the value's.
-    private func cellWords(_ label: String, _ text: String, isMissing: Bool, size: Double = 16) -> some View {
+    private func cellWords(_ label: String, _ text: String, isMissing: Bool, size: Double = Blade.Size.cell) -> some View {
         let up = ScreenGrid(layout, asksForLink: false).cellStep
         return value(text, isMissing: isMissing)
             .overlay(alignment: .leadingFirstTextBaseline) {
@@ -113,14 +119,14 @@ struct BikePlace: View {
             linkLine
             if asksForLink {
                 Words(advice)
-                linkActions
+                ForEach(actions.indices, id: \.self) { button(actions[$0]) }
             }
             VStack(alignment: .leading, spacing: 2) {
                 Words("GPS speed, \(unit.label)")
                 if let mps = model.gpsSpeedMps {
-                    RollingNumber(text: speedText(mps), size: 128)
+                    RollingNumber(text: speedText(mps), size: Blade.Size.columnNumber)
                 } else {
-                    Words("no reading", 28, .medium)
+                    Words("no reading", Blade.Size.silence, .medium)
                 }
                 if let shown = displaySpeed {
                     Words(shown, Blade.Size.caption, .medium, Blade.ink)
@@ -151,17 +157,17 @@ struct BikePlace: View {
 
     private var linkLine: some View {
         Button { if model.phase.isReady { pit.showsLink.toggle() } } label: {
-            HStack(alignment: .firstTextBaseline, spacing: 7) {
+            HStack(alignment: .firstTextBaseline, spacing: LinkWords.gap) {
                 Pointer().fill(accent)
                     .frame(width: 8 * scale, height: 10 * scale)
                     .rotationEffect(.degrees(asksForLink ? 90 : 0))
                     .alignmentGuide(.firstTextBaseline) { $0[.bottom] + 2 * scale }
-                Words(model.phase.label, Blade.Size.action, .medium, Blade.ink)
-                if !column, let aside { Words(aside).lineLimit(1).frame(maxWidth: 160, alignment: .leading) }
+                Words(linkLabel, Blade.Size.action, .medium, Blade.ink)
+                if showsAside, let aside { Words(aside) }
             }
         }
         .buttonStyle(EngravedStyle())
-        .accessibilityLabel(model.phase.label)
+        .accessibilityLabel(linkLabel)
         .accessibilityHint(model.phase.isReady ? "Shows what you can do with the connection" : "")
     }
 
@@ -185,40 +191,85 @@ struct BikePlace: View {
             : "Switch the bike on and close the SUPER73 app."
         case .starting, .scanning, .connecting, .discovering, .signingIn: return "Keep the bike on and near the phone."
         case .signInRefused: return "Check the sign-in key in Controller, then reconnect."
-        case .failed: return "Switch the bike on, close the SUPER73 app, reconnect."
+        case let .failed(reason):
+            // The reason can be a sentence from iOS, and all of it is here.
+            let end = reason.hasSuffix(".") ? "" : "."
+            return "\(reason)\(end) Switch the bike on, close the SUPER73 app, reconnect."
         }
     }
 
-    @ViewBuilder
-    private var linkActions: some View {
+    private var linkLabel: String {
+        if case .failed = model.phase { return "Connection failed" }
+        return model.phase.label
+    }
+
+    /// The name or the hint goes first when "Take apart" needs the room.
+    private var showsAside: Bool {
+        guard !column, let aside else { return false }
+        let apart = Blade.width(pit.isApart ? "Put together" : "Take apart", Blade.Size.action * scale, .medium)
+        return LinkWords(room: LinkWords.room(layout, apart: apart), scale: scale,
+                         label: Blade.width(linkLabel, Blade.Size.action * scale, .medium),
+                         aside: Blade.width(aside, Blade.Size.caption * scale)).showsAside
+    }
+
+    private var grid: ScreenGrid {
+        ScreenGrid(layout, asksForLink: asksForLink, adviceLines: asksForLink ? adviceLines : 1,
+                   actionRows: asksForLink ? actionRows.count : 1, scale: scale)
+    }
+
+    private var adviceLines: Int {
+        let size = Blade.Size.caption * scale
+        // A little less than there is, because SwiftUI rounds every word up to whole pixels.
+        return LineBreaks.lines(advice.split(separator: " ").map { Blade.width(String($0), size) }, space: LineBreaks.space * size,
+                                width: layout.width - 2 * Blade.margin - 8).count
+    }
+
+    private struct Action {
+        let title: String
+        var isOff = false
+        let run: () -> Void
+    }
+
+    private static let between = 20.0
+
+    /// Which buttons stand together, so that none reaches the ruler.
+    private var actionRows: [[Int]] {
+        LineBreaks.lines(actions.map { Blade.width($0.title, Blade.Size.action * scale, .medium) }, space: Self.between,
+                         width: ScreenGrid.actionRoom(layout)).map { $0.map(\.index) }
+    }
+
+    private var actions: [Action] {
         let isBusy = model.wheelieSnap.mode.isActive
         switch model.phase {
         case .ready:
-            act("How to unlock") { pit.show(.controller) }
-            act("Change display", onChoose).disabled(isBusy)
-            act("Disconnect") {
-                pit.showsLink = false
-                model.link.disconnect(forget: false)
-            }
-            .disabled(isBusy)
+            return [
+                Action(title: "How to unlock") { pit.show(.controller) },
+                Action(title: "Change display", isOff: isBusy, run: onChoose),
+                Action(title: "Disconnect", isOff: isBusy) {
+                    pit.showsLink = false
+                    model.link.disconnect(forget: false)
+                },
+            ]
         case .unauthorized:
-            act("Open Settings", openSettings)
+            return [Action(title: "Open Settings", run: openSettings)]
         case .unsupported, .poweredOff:
-            EmptyView()
+            return []
         default:
-            if model.rememberedName != nil { act("Reconnect") { model.link.reconnect() } }
-            act(model.rememberedName == nil ? "Choose display" : "Change display", onChoose).disabled(isBusy)
+            guard model.rememberedName != nil else { return [Action(title: "Choose display", isOff: isBusy, run: onChoose)] }
+            return [Action(title: "Reconnect") { model.link.reconnect() },
+                    Action(title: "Change display", isOff: isBusy, run: onChoose)]
         }
     }
 
-    private func act(_ text: String, _ action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Words(text, Blade.Size.action, .medium, Blade.ink)
+    private func button(_ action: Action) -> some View {
+        Button(action: action.run) {
+            Words(action.title, Blade.Size.action, .medium, Blade.ink)
                 .overlay(alignment: .leadingFirstTextBaseline) {
                     Blade.line.frame(height: 1).alignmentGuide(.firstTextBaseline) { $0[.top] - 5 }
                 }
         }
         .buttonStyle(EngravedStyle())
+        .disabled(action.isOff)
     }
 
     private func openSettings() {

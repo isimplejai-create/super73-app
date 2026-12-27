@@ -2,7 +2,8 @@ import Accessibility
 import SwiftUI
 
 /// The level control: a caliper whose jaws close on the level the bike reports. One slide moves one level, and it is sent
-/// when the finger lifts. The step into +4 has to be held. It never shows a level the bike has not confirmed as the number.
+/// when the finger lifts. The step into +4 has to be held. While a finger holds the jaws, the lit number is the one they are at.
+/// At all other times it is the level the bike reports, also while the jaws wait for its answer.
 struct LevelCaliper: View {
     @ObservedObject var pit: Cockpit
     let layout: BladeLayout
@@ -10,8 +11,8 @@ struct LevelCaliper: View {
     let level: Int?
     /// Why the control does nothing. Nil when it works.
     let offReason: String?
-    /// What the bike or the app answered to the last step.
-    let notice: String?
+    /// How many steps were refused so far. A number, because two refusals can have the same words.
+    let refusals: Int
     /// The riding screen is over it: a slide that is under way ends, and sends nothing.
     let isCovered: Bool
     let clock: () -> Double
@@ -58,10 +59,16 @@ struct LevelCaliper: View {
             if isHeld { ticker }
         }
         .onChange(of: level) { _, new in
-            if let new { rule.sync(level: new); wait.reported(new) } else { rule.cancel(); wait.refused() }
+            if let new {
+                rule.sync(level: new)
+                if wait.reported(new) { Feel.lock() }
+            } else { rule.cancel(); wait.refused() }
             letGoIfOver()
         }
-        .onChange(of: notice) { _, new in if new != nil { wait.refused() } }
+        .onChange(of: refusals) { _, _ in
+            wait.refused()
+            Feel.refused()
+        }
         .onChange(of: isOn) { _, on in if !on { rule.cancel(); letGoIfOver() } }
         .onChange(of: isCovered) { _, covered in if covered { rule.cancel(); letGoIfOver() } }
         .onDisappear { rule.cancel(); letGoIfOver() }
@@ -126,6 +133,11 @@ struct LevelCaliper: View {
         .accessibilityValue(level.map { offReason == nil ? assistLabel($0) : "\(assistLabel($0)). \(offReason ?? "")" }
                             ?? offReason ?? "No reading")
         .accessibilityHint("Slide one level at a time. +4 needs a press and hold.")
+        // A double tap must not send anything: it says how the control works.
+        .accessibilityAction {
+            AccessibilityNotification.Announcement(offReason ?? "Swipe up or down with one finger to change the level by one. "
+                + "+4 needs a press and hold.").post()
+        }
         .accessibilityAdjustableAction { direction in step(up: direction == .increment) }
         // From above the jaws to the safe area: the strip below belongs to the system.
         .frame(height: 100)
@@ -188,7 +200,7 @@ struct LevelCaliper: View {
     private func send(up: Bool, from level: Int) {
         wait.ask(level + (up ? 1 : -1), from: level, now: clock())
         asked += 1
-        Feel.lock()
+        Feel.click()
         onStep(up)
     }
 

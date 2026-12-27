@@ -116,7 +116,7 @@ struct AmpsChart: View {
 
     private func resolved(_ text: String, _ canvas: GraphicsContext, _ weight: Blade.Weight,
                           _ color: Color) -> (GraphicsContext.ResolvedText, CGSize) {
-        let words = canvas.resolve(Text(text).font(Blade.font(16 * wordScale, weight)).foregroundStyle(color))
+        let words = canvas.resolve(Text(text).font(Blade.font(Blade.Size.chart * wordScale, weight)).foregroundStyle(color))
         return (words, words.measure(in: CGSize(width: 1000, height: 1000)))
     }
 

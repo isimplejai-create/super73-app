@@ -37,15 +37,18 @@ final class AppModel: NSObject, ObservableObject {
     @Published var ackMedianMs: Double? = nil
     @Published var ackLastMs: Double? = nil
     @Published var logLines: [String] = []
-    /// Why the last tap on an assist button did nothing.
-    @Published var assistNotice: String? = nil
+    /// What came back from the last steps of the level.
+    @Published private(set) var notices = Notices()
+    /// Why the last step did nothing.
+    var assistNotice: String? { notices.words }
 
     /// Deleted rides that can still come back. They are in `trips` and on disk until then.
     @Published private(set) var bin = RideBin()
     /// The rides whose battery readings were kept.
     @Published var ridesWithPower: Set<UUID> = []
 
-    // What the Blade screens show. Each is nil as soon as it is too old to speak for now.
+    // What the Blade screens show. The battery reading is nil after 3 s and a speed after 5 s. Battery, level, lights and
+    // the display's range have no age limit: they are what the bike said last on this connection, and go with it.
     /// The last minute and a half of battery readings.
     @Published private(set) var power = PowerLog()
     @Published private(set) var reading: PowerSample? = nil
@@ -238,7 +241,11 @@ final class AppModel: NSObject, ObservableObject {
         UserDefaults.standard.removeObject(forKey: Keys.deviceName)
     }
 
-    func stepAssist(up: Bool) { link.stepAssist(up: up) }
+    func stepAssist(up: Bool) {
+        notices.stepped()
+        link.stepAssist(up: up)
+    }
+    func putNoticeAway() { notices.putAway() }
     func setLight(_ on: Bool) { link.setLight(on) }
 
     func startTrip() {
@@ -324,10 +331,23 @@ final class AppModel: NSObject, ObservableObject {
         set(\.speed, watch.speed(at: now))
         set(\.isRiding, watch.update(now: now, linked: phase.isReady, blocked: isWheelieOpen || wheelieSnap.mode.isActive))
         if isRiding && phase.isReady { set(\.hasRidden, true) }
+        keepAwake()
     }
 
-    func heardGPS(mps: Double) {
-        watch.gps(mps: mps, at: clock())
+    /// The only owner of the idle timer, except for build 8's wheelie screen, which sets it when it comes and goes. That
+    /// can be after the riding screen came, so this is asked again with every look, once a second at least.
+    private func keepAwake() {
+        MainActor.assumeIsolated {
+            let phone = UIApplication.shared
+            if let change = StayAwake.change(from: phone.isIdleTimerDisabled, isRiding: isRiding, isWheelieOpen: isWheelieOpen) {
+                phone.isIdleTimerDisabled = change
+            }
+        }
+    }
+
+    /// `age` is how many seconds ago the phone measured it.
+    func heardGPS(mps: Double, age: Double = 0) {
+        watch.gps(mps: mps, at: clock(), age: age)
         look()
     }
 
@@ -343,7 +363,7 @@ final class AppModel: NSObject, ObservableObject {
                 hasRidden = false
                 displayRangeKm = nil
                 control = nil
-                assistNotice = nil
+                notices.heard(nil)
                 controllerVariant = nil
                 allowUnreadableVersion = false
                 if controllerVersionRaw != nil || versionStatus != nil {
@@ -377,7 +397,7 @@ final class AppModel: NSObject, ObservableObject {
             ackMedianMs = median
             ackLastMs = last
         case let .notice(text):
-            assistNotice = text
+            notices.heard(text)
         case let .log(m):
             let f = DateFormatter()
             f.dateFormat = "HH:mm:ss"
@@ -456,7 +476,8 @@ extension AppModel: CLLocationManagerDelegate {
     func locationManager(_ manager: CLLocationManager, didUpdateLocations locations: [CLLocation]) {
         for loc in locations {
             // Negative is "not known". The first location after a start can be an old one that the phone kept.
-            if loc.speed >= 0 && abs(loc.timestamp.timeIntervalSinceNow) < RideWatch.fresh { heardGPS(mps: loc.speed) }
+            let age = -loc.timestamp.timeIntervalSinceNow
+            if loc.speed >= 0 && abs(age) < RideWatch.fresh { heardGPS(mps: loc.speed, age: age) }
             let d = distance.add(lat: loc.coordinate.latitude, lon: loc.coordinate.longitude,
                                  accuracy: loc.horizontalAccuracy)
             if var t = currentTrip {

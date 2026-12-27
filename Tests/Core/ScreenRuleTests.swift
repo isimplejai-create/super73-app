@@ -196,6 +196,103 @@ final class ScreenRuleTests: XCTestCase {
         XCTAssertTrue(w.update(now: 8, linked: true, blocked: false))
     }
 
+    func testRidingScreenOnlyComesWithABike() {
+        // A walk or a drive with the phone in the pocket is not a ride.
+        var w = RideWatch()
+        for t in 0...20 {
+            w.gps(mps: 15, at: Double(t))
+            XCTAssertFalse(w.update(now: Double(t), linked: false, blocked: false))
+        }
+        XCTAssertTrue(w.update(now: 20, linked: true, blocked: false))
+        // Once on, a lost link does not take it away while the bike rolls.
+        for t in 21...40 {
+            w.gps(mps: 5, at: Double(t))
+            XCTAssertTrue(w.update(now: Double(t), linked: false, blocked: false))
+        }
+        for t in 41...45 {
+            w.gps(mps: 0, at: Double(t))
+            _ = w.update(now: Double(t), linked: false, blocked: false)
+        }
+        XCTAssertFalse(w.isRiding)
+        w.gps(mps: 5, at: 46)
+        XCTAssertFalse(w.update(now: 46, linked: false, blocked: false))
+    }
+
+    func testSpeedIsAsOldAsItsMeasurement() {
+        var w = RideWatch()
+        w.gps(mps: 5, at: 10, age: 4)
+        XCTAssertNotNil(w.gpsKmh(at: 10.9))
+        XCTAssertNil(w.gpsKmh(at: 11))
+        w.gps(mps: 6, at: 12, age: 0)
+        w.gps(mps: 1, at: 12.5, age: 3)
+        XCTAssertEqual(w.gpsKmh(at: 13)!, 21.6, accuracy: 1e-9, "a late older one changes nothing")
+        w.gps(mps: 7, at: 13, age: -2)
+        XCTAssertNotNil(w.gpsKmh(at: 13), "a phone clock that is ahead does not put it in the future")
+    }
+
+    // MARK: Awake
+
+    func testPhoneStaysAwakeForRidingAndForTheWheelieScreen() {
+        XCTAssertTrue(StayAwake.wanted(isRiding: true, isWheelieOpen: false))
+        XCTAssertTrue(StayAwake.wanted(isRiding: false, isWheelieOpen: true))
+        XCTAssertTrue(StayAwake.wanted(isRiding: true, isWheelieOpen: true))
+        XCTAssertFalse(StayAwake.wanted(isRiding: false, isWheelieOpen: false))
+    }
+
+    func testWhateverOrderTheScreensComeAndGoTheNextLookIsRight() {
+        // Build 8's wheelie screen sets it by itself when it comes and goes, before or after the riding screen.
+        for before in [false, true] {
+            for riding in [false, true] {
+                for wheelie in [false, true] {
+                    var phone = before
+                    if let fix = StayAwake.change(from: phone, isRiding: riding, isWheelieOpen: wheelie) { phone = fix }
+                    XCTAssertEqual(phone, riding || wheelie)
+                    XCTAssertNil(StayAwake.change(from: phone, isRiding: riding, isWheelieOpen: wheelie))
+                }
+            }
+        }
+    }
+
+    // MARK: Answers to a step
+
+    func testTheSameAnswerTwiceIsTwoAnswers() {
+        var n = Notices()
+        n.heard("Wait a few seconds before +4.")
+        XCTAssertEqual(n.count, 1)
+        XCTAssertEqual(n.shown, "Wait a few seconds before +4.")
+        n.putAway()
+        XCTAssertNil(n.shown)
+        n.heard("Wait a few seconds before +4.")
+        XCTAssertEqual(n.count, 2, "the level control waits for this number, not for other words")
+        XCTAssertEqual(n.shown, "Wait a few seconds before +4.")
+    }
+
+    func testANoticeThatStillStandsShowsAgainAtTheNextStep() {
+        var n = Notices()
+        n.heard("The assist buttons stay off until it answers.")
+        n.putAway()
+        n.stepped()
+        XCTAssertEqual(n.shown, "The assist buttons stay off until it answers.")
+        n.heard(nil)
+        XCTAssertNil(n.shown)
+        XCTAssertEqual(n.count, 1, "good news is not a refusal")
+        n.stepped()
+        XCTAssertNil(n.shown)
+    }
+
+    func testAStepIsConfirmedOnlyByItsOwnLevel() {
+        var w = LevelWait()
+        w.ask(3, from: 2, now: 0)
+        XCTAssertFalse(w.reported(2))
+        XCTAssertTrue(w.reported(3))
+        XCTAssertFalse(w.reported(4), "nobody asked here for that")
+        w.ask(3, from: 2, now: 0)
+        XCTAssertFalse(w.reported(1))
+        w.ask(3, from: 2, now: 0)
+        w.refused()
+        XCTAssertFalse(w.reported(3))
+    }
+
     func testLostLinkEndsRiding() {
         var w = RideWatch()
         w.gps(mps: 5, at: 0)

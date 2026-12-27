@@ -66,6 +66,17 @@ struct BladeLayout: Equatable {
         }
     }
 
+    /// The part of the ruler that takes a touch for a place: 44 points, or up to halfway to the next name.
+    func touchBand(_ p: Place) -> (top: Double, bottom: Double) {
+        let at = station(p)
+        var top = at - 22, bottom = at + 22
+        for other in Place.allCases where other != p {
+            let middle = (at + station(other)) / 2
+            if middle < at { top = max(top, middle) } else { bottom = min(bottom, middle) }
+        }
+        return (top, bottom)
+    }
+
     /// Where the camera stands for a place. With the bike apart it follows the place's part to where that has gone.
     func view(_ p: Place, apart: Bool) -> CameraTarget {
         var view = wholeView(p, apart: apart)

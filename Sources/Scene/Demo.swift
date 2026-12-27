@@ -12,6 +12,8 @@ enum Demo: String {
     case notice
     /// Build 8's screens, over the bike.
     case controller, rides, wheelie
+    /// The wheelie screen itself, with ARM and STOP, and a connection that failed with a long reason from iOS.
+    case wheelieMain, failed
 
     static let asked = UserDefaults.standard.string(forKey: "demo").flatMap(Demo.init)
 
@@ -22,10 +24,12 @@ enum Demo: String {
         let silence = self == .noReading ? 5.0 : 0
         var time = 0.0
         model.clock = { time }
-        guard self != .disconnected && self != .connecting && self != .locationOff else {
+        model.settings.acknowledgedR341 = self == .wheelieMain
+        guard self != .disconnected && self != .connecting && self != .locationOff && self != .failed else {
             time = Self.now
             model.rememberedName = "RX display"
-            model.handle(.phase(self == .disconnected ? .idle : .connecting))
+            model.handle(.phase(self == .disconnected ? .idle : self != .failed ? .connecting
+                : .failed("Service discovery failed: The connection has timed out unexpectedly.")))
             if self != .locationOff { model.heardGPS(mps: 0) }
             if self == .locationOff { model.locationStatus = .denied }
             return
@@ -33,6 +37,7 @@ enum Demo: String {
         model.rememberedName = "RX display"
         model.handle(.phase(.ready))
         model.handle(.firmwareRevision("221122"))
+        model.handle(.record(.versions(controller: 346, bms: 0), raw: []))
         for (t, mV, mA) in Self.recording {
             time = t
             // A hole of 6 s, to see the line end and begin again.
@@ -75,7 +80,7 @@ enum Demo: String {
         case .battery, .charging: return .battery
         case .controller: return .controller
         case .rides: return .rides
-        case .wheelie: return .wheelie
+        case .wheelie, .wheelieMain: return .wheelie
         default: return .bike
         }
     }

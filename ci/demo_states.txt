@@ -20,3 +20,6 @@ largePower  60  -demo power -UIPreferredContentSizeCategoryName UICTContentSizeC
 controller  60  -demo controller
 rides  60  -demo rides
 wheelie  60  -demo wheelie
+wheelieMain  60  -demo wheelieMain
+largeWheelie  60  -demo wheelieMain -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+failed  60  -demo failed

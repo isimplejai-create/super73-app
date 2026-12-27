@@ -61,7 +61,7 @@ struct SceneMarks: View {
         let dt = measured.last.map { min(0.05, max(0, date.timeIntervalSince($0))) } ?? 0
         measured.last = date
         // The clock stops with the drawing, so on the last frame they are simply there.
-        measured.shown = isThere ? (pit.isMoving ? min(1, measured.shown + dt / 0.35) : 1) : 0
+        measured.shown = isThere ? (pit.isMoving && !Blade.Motion.isReduced ? min(1, measured.shown + dt / 0.35) : 1) : 0
         let q = measured.shown * measured.shown * (3 - 2 * measured.shown)
         guard q > 0 else { return }
 

@@ -9,9 +9,13 @@ struct LevelWait {
 
     mutating func ask(_ level: Int, from: Int, now: Double) { asked = (level, from, now) }
 
-    /// The bike reported a level. The one it had before may simply be the last report from before the change.
-    mutating func reported(_ level: Int) {
-        if level != asked?.from { asked = nil }
+    /// The bike reported a level: true if it is the one that was asked for. The one it had before may simply be the last
+    /// report from before the change.
+    @discardableResult
+    mutating func reported(_ level: Int) -> Bool {
+        guard let a = asked, level != a.from else { return false }
+        asked = nil
+        return level == a.to
     }
 
     mutating func refused() { asked = nil }

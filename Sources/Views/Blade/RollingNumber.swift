@@ -44,7 +44,6 @@ struct RollingNumber: View {
 }
 
 private struct Wheel: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let digit: Int
     let place: Int
     let size: Double
@@ -67,9 +66,7 @@ private struct Wheel: View {
         WheelFace(at: turned, size: size, font: font, color: color)
             .onChange(of: digit) { _, new in
                 let target = DigitRoll.target(from: turned, to: new)
-                if reduceMotion || !rolls { turned = target } else {
-                    withAnimation(Blade.Motion.wheel(fromRight: place)) { turned = target }
-                }
+                withAnimation(rolls ? Blade.Motion.wheel(fromRight: place) : nil) { turned = target }
             }
     }
 }

@@ -381,6 +381,9 @@ final class SceneEngine {
             let d = hypot(q.x - x, q.y - y)
             if d < reach { (nearest, reach) = (p, d) }
         }
+        // Opening the wheelie screen writes to the bike, and playing with the drawing never may: only its name on the
+        // ruler leads there.
+        if nearest == .wheelie { return }
         if let p = nearest, p != place {
             go(p)
         } else if place != .bike {

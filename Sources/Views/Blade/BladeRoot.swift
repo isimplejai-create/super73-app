@@ -24,28 +24,20 @@ struct BladeRoot: View {
         ZStack {
             Color.black.ignoresSafeArea()
             if pit.cover == .wheelie {
-                Covering(title: "Back to the bike", onBack: leaveCover) { WheelieView() }
+                Covering(title: "Back to the bike", onBack: leaveCover) { WheelieView() }.transition(.identity)
             } else {
-                GeometryReader { space in
-                    let safe = space.safeAreaInsets
-                    stage(BladeLayout(width: space.size.width, height: space.size.height + safe.top + safe.bottom,
-                                      top: safe.top, bottom: safe.bottom))
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
-                        .ignoresSafeArea()
-                }
-                // A keyboard in a covering screen must not squeeze the bike.
-                .ignoresSafeArea(.keyboard)
-                if let cover = pit.cover {
-                    Covering(title: "Back to the bike", onBack: leaveCover) {
-                        if cover == .rides { RideLogView() } else { SettingsView() }
-                    }
-                    .transition(.opacity)
-                }
-                if isRiding { RidingView().transition(.opacity) }
+                // The fades are in here, so they cannot reach the change to and from the wheelie screen.
+                ZStack { bike }
+                    .animation(Blade.Motion.calm, value: isRiding)
+                    .animation(Blade.Motion.swap, value: pit.cover)
+                    .transition(.identity)
             }
         }
-        .animation(Blade.Motion.calm, value: isRiding)
-        .animation(Blade.Motion.swap, value: pit.cover)
+        // In one frame, also inside somebody else's animation: STOP is there at once, and the drawing gone.
+        .transaction(value: pit.cover == .wheelie) {
+            $0.animation = nil
+            $0.disablesAnimations = true
+        }
         .sheet(isPresented: $showsPicker) { DevicePickerView() }
         .onChange(of: scenePhase) { _, phase in
             pit.isAwake = phase == .active
@@ -61,6 +53,26 @@ struct BladeRoot: View {
             pit.stopTilt()
             if pit.cover != nil { pit.uncover() }
         }
+    }
+
+    @ViewBuilder
+    private var bike: some View {
+        GeometryReader { space in
+            let safe = space.safeAreaInsets
+            stage(BladeLayout(width: space.size.width, height: space.size.height + safe.top + safe.bottom,
+                              top: safe.top, bottom: safe.bottom))
+                .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .ignoresSafeArea()
+        }
+        // A keyboard in a covering screen must not squeeze the bike.
+        .ignoresSafeArea(.keyboard)
+        if let cover = pit.cover {
+            Covering(title: "Back to the bike", onBack: leaveCover) {
+                if cover == .rides { RideLogView() } else { SettingsView() }
+            }
+            .transition(.opacity)
+        }
+        if isRiding { RidingView().transition(.opacity) }
     }
 
     private func leaveCover() {
@@ -96,9 +108,9 @@ struct BladeRoot: View {
                             .frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false)
                     }
                     LevelCaliper(pit: pit, layout: layout, level: model.currentAssist, offReason: levelOff,
-                                 notice: model.assistNotice, isCovered: isRiding || pit.cover != nil, clock: model.clock,
-                                 levelNow: { model.currentAssist }, onStep: { model.stepAssist(up: $0) }, hint: $hint)
-                    if !column { LevelLine(hint: hint, notice: model.assistNotice, offReason: levelOff, layout: layout) }
+                                 refusals: model.notices.count, isCovered: isRiding || pit.cover != nil, clock: model.clock,
+                                 levelNow: { model.currentAssist }, onStep: { if pit.cover == nil { model.stepAssist(up: $0) } }, hint: $hint)
+                    if !column { LevelLine(hint: hint, notice: model.notices.shown, offReason: levelOff, layout: layout) { model.putNoticeAway() } }
                 }
                 .environment(\.wordScale, TextFit.scale(wordScale, atMost: column ? 2.4 : 1.12))
                 .transition(.opacity)
@@ -114,7 +126,7 @@ struct BladeRoot: View {
 
     @ViewBuilder
     private func place(_ layout: BladeLayout, column: Bool) -> some View {
-        let line = ColumnEnd(hint: hint, notice: model.assistNotice, offReason: levelOff)
+        let line = ColumnEnd(hint: hint, notice: model.notices.words, offReason: levelOff)
         Group {
             switch pit.place {
             case .power:
@@ -186,8 +198,7 @@ struct LevelLine: View {
     let notice: String?
     let offReason: String?
     let layout: BladeLayout
-    /// The notice that was put away. A new one shows again.
-    @State private var read: String?
+    let onRead: () -> Void
 
     private var grid: ScreenGrid { ScreenGrid(layout, asksForLink: false) }
 
@@ -196,15 +207,14 @@ struct LevelLine: View {
             if let hint {
                 Words(hint, Blade.Size.caption, .semiBold, Blade.ink)
                     .padding(.horizontal, 8).background(.black).pinned(layout.width / 2, grid.levelLine, .center)
-            } else if let notice, notice != read {
-                NoticeButton(text: notice, height: layout.levelY - 34 - grid.rowRule) { read = notice }
+            } else if let notice {
+                NoticeButton(text: notice, height: layout.levelY - 34 - grid.rowRule, onRead: onRead)
                     .frame(height: layout.levelY - 34, alignment: .bottom)
                     .frame(maxHeight: .infinity, alignment: .top)
             } else if let offReason {
                 Words(offReason, Blade.Size.caption, .regular, Blade.muted).pinned(layout.width / 2, grid.levelLine, .center)
             }
         }
-        .onChange(of: notice) { _, new in if new == nil { read = nil } }
     }
 }
 

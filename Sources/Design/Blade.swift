@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// The look, in one place: every colour, size, distance and spring of the screens. Nothing else defines one.
 /// Colours come from Core as plain numbers, so that a test can check them.
@@ -48,6 +49,25 @@ enum Blade {
         static let unit = 38.0
         /// A sentence where a number would be.
         static let phrase = ScreenGrid.phrase
+        /// The label above a value in the row under the bike, and the words of the chart.
+        static let cell = 16.0
+        static let chart = 16.0
+        /// A, W and V.
+        static let series = 26.0
+        /// "no reading" where the speed would be.
+        static let silence = 28.0
+        /// The big number in the column that very large text gets. It does not grow.
+        static let columnNumber = 120.0
+        static let ridingUnit = 28.0
+        static let ridingNote = 20.0
+        static let ridingAmps = 34.0
+        static let ridingSilence = 84.0
+    }
+
+    /// How wide words are on this phone. ScreenGrid asks before it makes room for them.
+    static func width(_ text: String, _ size: Double, _ weight: Weight = .regular) -> Double {
+        guard let font = UIFont(name: "SairaExtraCondensed-" + weight.rawValue, size: size) else { return 0 }
+        return Double((text as NSString).size(withAttributes: [.font: font]).width)
     }
 
     // MARK: Distance
@@ -61,17 +81,28 @@ enum Blade {
 
     // MARK: Motion
 
+    /// Movements are nil with Reduce Motion, so nobody who uses one can forget to ask. Short fades stay.
+    @MainActor
     enum Motion {
+        static var isReduced: Bool { UIAccessibility.isReduceMotionEnabled }
+
         /// The caliper and the marker on the ruler (dirs.js, `cp` and `nx`).
-        static let jaws = Animation.interpolatingSpring(stiffness: 210, damping: 20)
-        static let marker = Animation.interpolatingSpring(stiffness: 240, damping: 24)
+        static var jaws: Animation? { moving(.interpolatingSpring(stiffness: 210, damping: 20)) }
+        static var marker: Animation? { moving(.interpolatingSpring(stiffness: 240, damping: 24)) }
+        /// The ruler is drawn from the ground up.
+        static var draw: Animation? { moving(.easeInOut(duration: 0.7)) }
+        /// Words make room for others.
+        static var shift: Animation? { moving(.easeOut(duration: 0.2)) }
+
+        static func wheel(fromRight place: Int) -> Animation? {
+            moving(.interpolatingSpring(stiffness: DigitRoll.stiffness(fromRight: place), damping: DigitRoll.damping))
+        }
+
+        // Fades.
         static let swap = Animation.easeOut(duration: 0.2)
         static let calm = Animation.easeOut(duration: 0.3)
-        static let draw = Animation.easeInOut(duration: 0.7)
 
-        static func wheel(fromRight place: Int) -> Animation {
-            .interpolatingSpring(stiffness: DigitRoll.stiffness(fromRight: place), damping: DigitRoll.damping)
-        }
+        private static func moving(_ animation: Animation) -> Animation? { isReduced ? nil : animation }
     }
 }
 
@@ -135,24 +166,12 @@ struct Words: View {
 struct LineFlow: Layout {
     let size: Double
 
-    private var line: Double { size * 1.22 }
-    private var space: Double { size * 0.16 }
+    private var line: Double { size * LineBreaks.step }
     /// The first baseline, from the top.
     private var rise: Double { size * 0.92 }
 
     private func broken(at width: Double, _ words: Subviews) -> [[(index: Int, x: Double, width: Double)]] {
-        var rows: [[(index: Int, x: Double, width: Double)]] = [[]]
-        var x = 0.0
-        for (i, word) in words.enumerated() {
-            let wide = Double(word.sizeThatFits(.unspecified).width)
-            if x > 0 && x + wide > width {
-                rows.append([])
-                x = 0
-            }
-            rows[rows.count - 1].append((index: i, x: x, width: wide))
-            x += wide + space
-        }
-        return rows
+        LineBreaks.lines(words.map { Double($0.sizeThatFits(.unspecified).width) }, space: size * LineBreaks.space, width: width)
     }
 
     func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
@@ -206,13 +225,15 @@ struct EngravedStyle: ButtonStyle {
     @Environment(\.isEnabled) private var isEnabled
     /// Where the words stand in a touch area that is wider than they are.
     var alignment = Alignment.leading
+    /// Less than a finger's width only where a neighbour has the other half.
+    var height = Blade.touch
     /// False for a control that also tells a state: that stays readable when it cannot be used.
     var dims = true
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .opacity(!isEnabled && dims ? 0.45 : configuration.isPressed ? 0.55 : 1)
-            .frame(minWidth: Blade.touch, minHeight: Blade.touch, alignment: alignment)
+            .frame(minWidth: Blade.touch, minHeight: height, alignment: alignment)
             .contentShape(Rectangle())
     }
 }
