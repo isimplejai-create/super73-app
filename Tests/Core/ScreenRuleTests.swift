@@ -356,6 +356,92 @@ final class ScreenRuleTests: XCTestCase {
         XCTAssertFalse(w.update(now: 0.2, linked: true, blocked: true))
     }
 
+    // MARK: Leaving the riding screen by hand
+
+    /// A display that says 20 km/h for ever, on a phone without GPS.
+    private func stuck() -> RideWatch {
+        var w = RideWatch()
+        w.display(kmh: 20, at: 0)
+        XCTAssertTrue(w.update(now: 0, linked: true, blocked: false))
+        return w
+    }
+
+    func testAHoldOfASecondLeaves() {
+        var w = stuck()
+        w.touch(isDown: true, at: 10)
+        XCTAssertTrue(w.isTouched)
+        for t in [10.0, 10.5, 10.99] {
+            w.display(kmh: 20, at: t)
+            XCTAssertTrue(w.update(now: t, linked: true, blocked: false))
+        }
+        XCTAssertFalse(w.update(now: 11, linked: true, blocked: false))
+        XCTAssertFalse(w.isTouched)
+        for t in 12...100 {
+            w.display(kmh: 20, at: Double(t))
+            XCTAssertFalse(w.update(now: Double(t), linked: true, blocked: false))
+        }
+        for t in 101...104 {
+            w.display(kmh: 0, at: Double(t))
+            XCTAssertFalse(w.update(now: Double(t), linked: true, blocked: false))
+        }
+        w.display(kmh: 20, at: 105)
+        XCTAssertTrue(w.update(now: 105, linked: true, blocked: false))
+    }
+
+    func testAShortTouchDoesNothing() {
+        var w = stuck()
+        for t in [1.0, 2, 3, 4] {
+            w.touch(isDown: true, at: t)
+            w.touch(isDown: false, at: t + 0.9)
+            w.display(kmh: 20, at: t + 0.95)
+            XCTAssertTrue(w.update(now: t + 0.95, linked: true, blocked: false), "short touches do not add up")
+        }
+    }
+
+    func testAFingerFromBeforeDoesNotLeaveTheNextRide() {
+        var w = RideWatch()
+        w.touch(isDown: true, at: 0)
+        w.gps(mps: 9, at: 5)
+        XCTAssertTrue(w.update(now: 5, linked: true, blocked: false))
+        XCTAssertFalse(w.isTouched)
+        // Down when the ride ends, and never up.
+        w.touch(isDown: true, at: 6)
+        XCTAssertFalse(w.update(now: 6.1, linked: true, blocked: true))
+        w.gps(mps: 9, at: 60)
+        XCTAssertTrue(w.update(now: 60, linked: true, blocked: false))
+        XCTAssertTrue(w.update(now: 62, linked: true, blocked: false))
+    }
+
+    func testVoiceOverLeavesAtOnce() {
+        var w = stuck()
+        w.leave()
+        XCTAssertFalse(w.isRiding)
+        w.display(kmh: 20, at: 1)
+        XCTAssertFalse(w.update(now: 1, linked: true, blocked: false))
+    }
+
+    /// The bike goes and comes back while it is left. The speed it stood still with counts, link or not.
+    func testStandingWithoutTheBikeEndsTheWait() {
+        var w = stuck()
+        w.leave()
+        for t in 1...5 {
+            w.gps(mps: 0, at: Double(t))
+            XCTAssertFalse(w.update(now: Double(t), linked: false, blocked: false))
+        }
+        w.gps(mps: 6, at: 6)
+        XCTAssertTrue(w.update(now: 6, linked: true, blocked: false))
+    }
+
+    func testTheWordsForAFingerStandBetweenSpeedAndLevel() {
+        for (width, height, top, bottom) in [(375.0, 667.0, 20.0, 0.0), (320, 568, 20, 0), (402, 874, 62, 34)] {
+            let layout = BladeLayout(width: width, height: height, top: top, bottom: bottom)
+            let g = RidingGrid(layout, slots: 2)
+            XCTAssertLessThanOrEqual(FontWidths.width(RideWatch.holdWords, 20, "Medium"), width - 2 * ScreenGrid.margin)
+            XCTAssertGreaterThanOrEqual(g.hold - 0.69 * 20, g.unit + 0.2 * 28 + 12)
+            XCTAssertLessThanOrEqual(g.hold + 0.2 * 20, g.pair - TextFit.cap * g.pairSize - 12)
+        }
+    }
+
     // MARK: The level after a slide
 
     func testJawsWaitForTheBike() {

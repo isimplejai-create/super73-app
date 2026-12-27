@@ -404,6 +404,19 @@ final class AppModel: NSObject, ObservableObject {
         }
     }
 
+    /// A finger on the riding screen. If it stays, the next look leaves the screen.
+    func touchRiding(isDown: Bool) {
+        watch.touch(isDown: isDown, at: clock())
+        guard isDown else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + RideWatch.hold + 0.02) { [weak self] in self?.look() }
+    }
+
+    /// The same for VoiceOver, which cannot hold.
+    func leaveRiding() {
+        watch.leave()
+        look()
+    }
+
     /// `age` is how many seconds ago the phone measured it.
     func heardGPS(mps: Double, age: Double = 0) {
         watch.gps(mps: mps, at: clock(), age: age)

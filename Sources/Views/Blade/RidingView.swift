@@ -1,9 +1,12 @@
 import SwiftUI
 
 /// Over 3 mph: speed, level, battery and a small amps number, white on black, for direct sun. No controls, no sound and
-/// nothing that moves. The bike underneath is paused.
+/// nothing that moves. The bike underneath is paused. A wrong speed could keep it there, so a finger that stays down for a
+/// second leaves it. Only then a line says so, and nothing shakes. The rule is in RideWatch.
 struct RidingView: View {
     @EnvironmentObject private var model: AppModel
+
+    @State private var isTouched = false
 
     private var unit: SpeedUnit { model.settings.unit }
     private var level: Int? { model.currentAssist }
@@ -18,11 +21,21 @@ struct RidingView: View {
         }
         .background(Color.black.ignoresSafeArea())
         // Everything under it is out of reach.
-        .contentShape(Rectangle())
-        .onTapGesture {}
+        .overlay {
+            TouchPad { touch in
+                switch touch {
+                case .down: isTouched = true
+                case .moved: return
+                case .up, .taken: isTouched = false
+                }
+                model.touchRiding(isDown: isTouched)
+            }
+            .ignoresSafeArea()
+        }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("Riding")
         .accessibilityValue(spoken)
+        .accessibilityAction(named: "Leave this screen") { model.leaveRiding() }
     }
 
     private func screen(_ layout: BladeLayout) -> some View {
@@ -47,6 +60,10 @@ struct RidingView: View {
                 .pinned(layout.width - edge, g.pairCaption, .trailing)
             Text(amps).font(Blade.font(Blade.Size.ridingAmps, .semiBold)).foregroundStyle(Blade.white)
                 .pinned(layout.width / 2, g.amps, .center)
+            if isTouched {
+                Text(RideWatch.holdWords).font(Blade.font(Blade.Size.ridingNote, .medium)).foregroundStyle(Blade.sun)
+                    .pinned(layout.width / 2, g.hold, .center)
+            }
         }
     }
 

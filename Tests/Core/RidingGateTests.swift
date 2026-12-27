@@ -68,4 +68,46 @@ final class RidingGateTests: XCTestCase {
         XCTAssertTrue(feed(1, 7))
         XCTAssertFalse(feed(1, 8))
     }
+
+    // MARK: Left by hand
+
+    func testLeftItStaysAwayUntilThreeSlowSeconds() {
+        XCTAssertTrue(feed(20, 0))
+        gate.leave()
+        XCTAssertFalse(gate.isRiding)
+        for t in 1...300 { XCTAssertFalse(feed(20, Double(t)), "a wrong speed that stays must not bring it back") }
+        XCTAssertFalse(feed(3, 301))
+        XCTAssertFalse(feed(2, 303.9))
+        XCTAssertFalse(feed(3.1, 303.95), "not three seconds in a row")
+        XCTAssertFalse(feed(0, 304))
+        XCTAssertFalse(feed(0, 307))
+        XCTAssertTrue(feed(3.1, 308), "a new ride")
+    }
+
+    func testSilenceDoesNotEndTheWait() {
+        XCTAssertTrue(feed(20, 0))
+        gate.leave()
+        XCTAssertFalse(feed(1, 1))
+        for t in 2...60 { XCTAssertFalse(feed(nil, Double(t))) }
+        XCTAssertFalse(feed(1, 61))
+        XCTAssertFalse(feed(20, 62))
+        XCTAssertFalse(feed(20, 63))
+    }
+
+    /// The wheelie screen has its own word, whatever was left before.
+    func testLeavingChangesNothingForTheWheelieScreen() {
+        XCTAssertTrue(feed(20, 0))
+        gate.leave()
+        for t in 1...3 { XCTAssertFalse(feed(20, Double(t), blocked: true)) }
+        XCTAssertFalse(feed(20, 4), "closing the wheelie screen does not bring it back either")
+        // Three slow seconds are that also behind the wheelie screen.
+        for t in 5...8 { XCTAssertFalse(feed(0, Double(t), blocked: true)) }
+        XCTAssertFalse(feed(20, 9, blocked: true))
+        XCTAssertTrue(feed(20, 10))
+    }
+
+    func testThereIsNothingToLeaveWhenItDoesNotShow() {
+        gate.leave()
+        XCTAssertTrue(feed(20, 0))
+    }
 }

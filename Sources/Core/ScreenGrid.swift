@@ -99,6 +99,8 @@ struct ScreenGrid {
 struct RidingGrid {
     static let margin = 14.0
     let speed, speedSize, unit, pair, pairSize, pairCaption, amps: Double
+    /// What a finger is told while it is down.
+    let hold: Double
 
     init(_ layout: BladeLayout, slots: Double) {
         let isTall = layout.isTall, bottom = layout.stageTop + layout.stageHeight
@@ -112,6 +114,7 @@ struct RidingGrid {
         pairSize = min(isTall ? 132 : 108, (layout.width - 2 * ScreenGrid.margin - 8 - 26) / 2.52)
         pairCaption = amps - (isTall ? 74 : 48)
         pair = pairCaption - (isTall ? 30 : 26)
+        hold = (unit + pair - TextFit.cap * pairSize) / 2 + 8
     }
 }
 

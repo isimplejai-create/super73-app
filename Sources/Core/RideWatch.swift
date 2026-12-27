@@ -11,14 +11,20 @@ struct RideWatch {
 
     /// An older speed is not shown any more, and does not count.
     static let fresh = 5.0
-    /// The riding screen has no controls. If the bike stays connected but nothing tells a speed for this long, it goes.
+    /// The riding screen has no visible controls. If the bike stays connected but nothing tells a speed for this long, it goes.
     static let longestSilence = 30.0
+    /// The way out by hand, for a speed that is wrong and stays: a finger that stays down this long, anywhere.
+    static let hold = 1.0
+    static let holdWords = "Hold to leave this screen"
 
     private var gps: (kmh: Double, t: Double)?
     private var display: (kmh: Double, t: Double)?
     private var gate = RidingGate()
+    /// Since when a finger has been down on the riding screen.
+    private var touchedAt: Double?
 
     var isRiding: Bool { gate.isRiding }
+    var isTouched: Bool { touchedAt != nil }
 
     /// `age` is how long ago the phone measured it. One that comes late does not replace a newer one.
     mutating func gps(mps: Double, at now: Double, age: Double = 0) {
@@ -43,8 +49,20 @@ struct RideWatch {
         let speed = speed(at: now)
         let silence = now - max(gps?.t ?? -.infinity, display?.t ?? -.infinity)
         let isLost = speed == nil && (!linked || silence >= Self.longestSilence)
+        if let since = touchedAt, now - since >= Self.hold { leave() }
         gate.update(mph: speed?.mph, now: now, blocked: blocked || isLost || (!linked && !gate.isRiding))
+        // A finger counts for the screen that it was put on, and not for the next one.
+        if !gate.isRiding { touchedAt = nil }
         return gate.isRiding
+    }
+
+    /// Only the riding screen has touches that count here.
+    mutating func touch(isDown: Bool, at now: Double) { touchedAt = isDown && gate.isRiding ? now : nil }
+
+    /// It comes back when the bike has stood for as long as it takes to end a ride, and then moves.
+    mutating func leave() {
+        touchedAt = nil
+        gate.leave()
     }
 
     private static func value(_ v: (kmh: Double, t: Double)?, _ now: Double) -> Double? {
