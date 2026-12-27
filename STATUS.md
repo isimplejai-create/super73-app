@@ -9,7 +9,8 @@ Updated 2026-12-23. CI result for the r341 changes: see the last section.
       law, level rule, code sender, filter and calibration are ports of the page's code. `reference/page_trace.json`
       holds what the page's own code answers, and the Python and Swift tests replay it.
 - [x] ARM, the running assist and STOP never write the assist level. The assist buttons move one level per tap.
-- [x] Park-lock help in Settings. The app never sends the unlock or the 20 mph cap code.
+- [x] Park-lock help in Settings. Up to build 8 the app never sends the unlock or the 20 mph cap code. The redesign has
+      buttons for them (README, "Assist buttons and park lock").
 - [x] `tests/reference` renamed to `reference` (macOS sees `Tests` and `tests` as one folder). Info.plist keys live only
       in `project.yml`.
 - [x] Workflow: Linux checks first, then the unsigned IPA, then the unit tests in their own job.

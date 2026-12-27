@@ -72,6 +72,12 @@ struct BladeRoot: View {
         if isRiding { RidingView().transition(.opacity) }
     }
 
+    private func go(_ place: Place) {
+        // The code first goes down to level 0, which takes a few seconds at most.
+        if place == .wheelie && model.isSendingCode { return Feel.refused() }
+        pit.show(place)
+    }
+
     private func leaveWheelie() {
         // STOP is on the wheelie screen, so the assist never runs without it.
         model.wheelie.leaveScreen()
@@ -97,7 +103,7 @@ struct BladeRoot: View {
                     if column { ColumnVeil(layout: layout) }
                     Ruler(layout: layout, place: pit.place, accent: accent, power: pit.isApart ? nil : model.power,
                           isLive: model.hasRecentPower && !isRiding && !pit.here.sceneRests, clock: model.clock,
-                          onGo: { pit.show($0) })
+                          onGo: go)
                     place(layout, column: column)
                     if !column && pit.here.panel == nil { apartButton.pinned(layout.width - Blade.margin, layout.stageTop + 30, .trailing) }
                     if pit.place != .bike {
@@ -150,6 +156,7 @@ struct BladeRoot: View {
     /// Why the level control does nothing.
     private var levelOff: String? {
         if model.wheelieSnap.mode.isActive { return "The wheelie assist has the level now." }
+        if model.isSendingCode { return "Sending the lock code." }
         if let build = model.blockedBuild { return "Controls are off: display build \(build), not 221122." }
         if !model.phase.isReady { return "No level without a connection." }
         if model.currentAssist == nil { return "No level read yet." }

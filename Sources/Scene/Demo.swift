@@ -18,6 +18,8 @@ enum Demo: String {
     case noRides, underway, ridesList, undo, energy
     case settings, locationDenied, key, wheelieSettings, parkLock, diagnostics
     case connect, signInRefused, bluetoothOff
+    /// The buttons for the lock and the cap: ready, in the middle of a code, after it, after a stop, and not possible.
+    case lockReady, lockRunning, lockSent, lockStopped, lockRefused
 
     static let asked = UserDefaults.standard.string(forKey: "demo").flatMap(Demo.init)
 
@@ -94,6 +96,7 @@ enum Demo: String {
             model.currentTrip = Trip(start: Date(timeIntervalSinceNow: -768), meters: 5310, maxSpeedMps: 11.2, socStart: 99, socEnd: 96,
                                      secondsByAssist: [0, 60, 700, 0, 0])
         }
+        if [.lockReady, .lockRunning, .lockSent, .lockStopped, .lockRefused].contains(self) { showLock(model) { time = $0 } }
         if self == .locationDenied { model.locationStatus = .denied }
         if self == .undo { model.deleteTrip(model.trips[1].id) }
         if self == .wheelieArmed {
@@ -122,7 +125,8 @@ enum Demo: String {
         switch self {
         case .power, .noReading, .under: return .power
         case .battery, .charging: return .battery
-        case .controller, .key, .wheelieSettings, .parkLock, .diagnostics: return .controller
+        case .controller, .key, .wheelieSettings, .parkLock, .diagnostics, .lockReady, .lockRunning, .lockSent, .lockStopped,
+             .lockRefused: return .controller
         case .rides, .noRides, .underway: return .rides
         case .wheelie, .wheelieMain, .wheelieArmed: return .wheelie
         default: return .bike
@@ -138,9 +142,54 @@ enum Demo: String {
         case .settings, .locationDenied: pit.openList(.settings)
         case .key: pit.open(.key)
         case .wheelieSettings: pit.open(.wheelieSettings)
-        case .parkLock: pit.open(.parkLock)
+        case .parkLock, .lockReady, .lockRunning, .lockSent, .lockStopped, .lockRefused: pit.open(.parkLock)
         case .diagnostics: pit.open(.diagnostics)
         case .connect: pit.open(.connect)
+        default: break
+        }
+    }
+
+    /// The real rules, with a bike that confirms every level at once and a clock that this moves on. When it stands still
+    /// again, nothing more is due.
+    private func showLock(_ model: AppModel, setTime: (Double) -> Void) {
+        var time = Self.now
+        func pass(_ seconds: Double, amps: Int = 0) {
+            for _ in 0..<Int((seconds / 0.05).rounded()) {
+                time += 0.05
+                setTime(time)
+                guard Int((time / 0.05).rounded()) % 20 == 0 else {
+                    model.lock.look()
+                    continue
+                }
+                model.heardGPS(mps: 0)
+                model.handle(.record(.speed(kmh: 0), raw: []))
+                model.handle(.record(.unknown(id: 0x0401), raw: Self.record(0x0401, 52_300, -amps)))
+            }
+        }
+        /// Gives up after a while, so that a mistake is a wrong picture and not a machine that waits for ever.
+        func pass(until isDone: () -> Bool) {
+            for _ in 0..<1000 where !isDone() { pass(0.05) }
+        }
+        model.lock.askLink = { $0(false) }
+        model.lock.send = { level, done, _ in
+            model.handle(.control(ControlState(light: false, assist: level, mode: 1)))
+            done(.confirmed)
+        }
+        pass(6)
+        switch self {
+        case .lockRefused: pass(2, amps: 800)
+        case .lockRunning:
+            model.lock.start(.unlock)
+            pass { model.control?.assist == 3 }
+        case .lockSent:
+            model.lock.start(.unlockCapped)
+            pass { model.lock.report != nil }
+        case .lockStopped:
+            model.lock.start(.lock)
+            pass { model.control?.assist == 0 }
+            pass { model.control?.assist == 2 }
+            model.lock.stop(.cancelled)
+            pass { model.lock.report != nil }
         default: break
         }
     }

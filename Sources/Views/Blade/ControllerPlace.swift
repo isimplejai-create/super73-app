@@ -1,7 +1,7 @@
 import SwiftUI
 import UIKit
 
-/// Inside the controller: what runs in it, how to unlock the bike, and everything there is to set.
+/// Inside the controller: what runs in it, its lock and speed cap, and everything there is to set.
 struct ControllerPlace: View {
     @EnvironmentObject private var model: AppModel
     @ObservedObject var pit: Cockpit
@@ -27,7 +27,7 @@ struct ControllerPlace: View {
         FactView(fact: fact, layout: layout, column: column, end: end, apart: apart) {
             Door(label: "Sign-in key", value: keyState) { pit.open(.key) }
         } actions: {
-            Act("How to unlock") { pit.open(.parkLock) }
+            Act("Lock and cap") { pit.open(.parkLock) }
             Act("Settings") { pit.openList(.settings) }
             Act("Diagnostics") { pit.open(.diagnostics) }
         }

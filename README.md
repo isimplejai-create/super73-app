@@ -21,14 +21,29 @@ before riding.
 - **Wheelie assist (+4 only, r341, r345 or r346)**: see the next section.
 - **Rides**: start and end a ride; each ride stores time, GPS distance, top speed, battery at start and end, and the
   assist level used most. Swipe to delete.
-- **Settings**: mph or km/h, sign-in key override (40 hex digits, empty = factory key), wheelie settings, how to
-  unlock the bike (park lock), diagnostics (every record the display sent, raw hex, write times, log).
+- **Settings**: mph or km/h, sign-in key override (40 hex digits, empty = factory key), wheelie settings, the
+  park lock and the 20 mph cap, diagnostics (every record the display sent, raw hex, write times, log).
 
 ## Assist buttons and park lock
 
 The bike starts locked every time it is switched on: no drive at any level. Unlock it on the display with +3, +2, +3,
-+4, throttle closed and pedals still. The app never sends this code or the 20 mph cap code. Settings > Park lock
-explains both.
++4, throttle closed and pedals still, or with a button of the app. The app sends the codes for the lock and the 20 mph
+cap only when one of the three buttons on the page "Lock and speed cap" is held for 0.7 s and let go. The page is at
+Controller > Lock and cap, and at Bike > Connected > Lock or unlock. It also explains the codes.
+
+| Button | Levels it sends, one at a time |
+|---|---|
+| Unlock, no cap | to +2, then +3, +2, +3, +4, then down to 0. From level 0 it waits at +2 until 5 s are over, because 0 to +4 within 4 s locks |
+| Unlock, 20 mph cap | all of that, then +1, +2, +1, 0 |
+| Lock | down to 0, 1 s there, up to +4 within 3.5 s, then down to 0 |
+
+A level comes every 0.5 s, and never before the last one is confirmed for 0.2 s. A code starts only while the display is
+build 221122, the controller version is accepted, the wheelie assist is off, the bike has stood still for 3 s, and the
+battery shows "under 0.3 A". It stops when one of these ends, when the bike does not confirm a level, when the level is
+changed on the display, on Cancel, and when the app leaves the front. Then it goes down to 0 and says what was sent.
+After a level without an answer it sends nothing more. The bike does not report the lock or the cap, so the app never says
+that the bike is locked or unlocked. If a code is stopped at +2 after +1, the way down is the code of the 20 mph cap: the
+app says so. The rules are in `Sources/Core/LockCode.swift`. **None of this has been tried on the bike.**
 
 The assist buttons on the Ride screen are a minus and a plus. Each tap moves one level from the level the bike
 reports. A tap is ignored while the last one is still being sent and for 0.2 s after that. If the bike does not answer

@@ -86,7 +86,7 @@ final class ScreenWidthTests: XCTestCase {
 
     func testLinkButtonsStayLeftOfTheRuler() {
         each { what, layout, scale in
-            for actions in [["How to unlock", "Change display", "Disconnect"], ["Reconnect", "Change display"],
+            for actions in [["Lock or unlock", "Change display", "Disconnect"], ["Reconnect", "Change display"],
                             ["Reconnect", "Sign-in key", "Change display"],
                             ["Choose display"], ["Open Settings"]] {
                 let rows = LineBreaks.lines(actions.map { width($0, 20 * scale, "Medium") }, space: 20,
@@ -169,7 +169,7 @@ final class ScreenWidthTests: XCTestCase {
     func testWhyTheLevelIsOffIsOneLine() {
         each { what, layout, scale in
             for text in ["No level without a connection.", "Controls are off: display build 230101, not 221122.",
-                         "The wheelie assist has the level now.", "No level read yet."] {
+                         "The wheelie assist has the level now.", "No level read yet.", "Sending the lock code."] {
                 XCTAssertLessThanOrEqual(width(text, 17 * scale), layout.width - 2 * margin, "\(what): \(text)")
             }
         }

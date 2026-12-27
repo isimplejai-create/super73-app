@@ -67,6 +67,10 @@ final class AppModel: NSObject, ObservableObject {
     }
     /// The one clock for readings, chart and riding screen. Replaced only by the simulator's demo.
     var clock: () -> Double = { RideClock.now }
+    /// Sends the codes for the park lock and the 20 mph cap, when a button for them was held.
+    let lock = LockRunner()
+    /// While it runs, nothing else changes the level or the lights, and the wheelie screen stays shut.
+    @Published private(set) var isSendingCode = false
     private var watch = RideWatch()
     private var lookTimer: Timer?
 
@@ -125,6 +129,8 @@ final class AppModel: NSObject, ObservableObject {
         wheelie.update(settings: settings.wheelie)
         pushVersionGate()
 
+        connectLock()
+
         location.delegate = self
         location.desiredAccuracy = kCLLocationAccuracyBest
         location.activityType = .otherNavigation
@@ -158,6 +164,7 @@ final class AppModel: NSObject, ObservableObject {
         // Earliest signal for screen lock, app switch, Control Center: stop the assist first.
         let task = UIApplication.shared.beginBackgroundTask(withName: "wheelie-stop", expirationHandler: nil)
         wheelie.setForeground(false)
+        lock.stop(.left)
         Task { @MainActor in
             try? await Task.sleep(nanoseconds: 5_000_000_000)   // STOP is retried for up to 4 s
             UIApplication.shared.endBackgroundTask(task)
@@ -174,10 +181,12 @@ final class AppModel: NSObject, ObservableObject {
             if !phase.isReady { link.reconnect() }
         case .inactive:
             wheelie.setForeground(false)
+            lock.stop(.left)
         case .background:
             active = false
             emptyBin()
             wheelie.setForeground(false)
+            lock.stop(.left)
             if currentTrip == nil { location.stopUpdatingLocation() }
             persist()
         @unknown default:
@@ -241,12 +250,45 @@ final class AppModel: NSObject, ObservableObject {
         UserDefaults.standard.removeObject(forKey: Keys.deviceName)
     }
 
+    /// The runner asks here and never keeps its own idea of the bike.
+    private func connectLock() {
+        lock.clock = { [weak self] in self?.clock() ?? RideClock.now }
+        lock.bike = { [weak self] in self?.bikeForLock ?? LockCode.Bike() }
+        lock.send = { [link] level, done, late in link.writeCodeLevel(level, done: done, late: late) }
+        lock.askLink = { [link] reply in
+            link.queue.async {
+                let isOpen = link.levelWriteOpen
+                DispatchQueue.main.async { reply(isOpen) }
+            }
+        }
+        lock.onRunning = { [weak self] in self?.isSendingCode = $0 }
+        lock.onEnd = { [weak self] report, isPageOpen in
+            if !isPageOpen { self?.notices.tell(report.short) }
+        }
+    }
+
+    private var bikeForLock: LockCode.Bike {
+        var bike = LockCode.Bike(isReady: phase.isReady, build: firmwareRevision, isAssistActive: wheelieSnap.mode.isActive,
+                                 isWheelieOpen: isWheelieOpen)
+        switch versionStatus {
+        case .some(.accepted): bike.version = .accepted
+        case .some(.other), .some(.unknown): bike.version = .other
+        case .none: bike.version = .unread
+        }
+        return bike
+    }
+
     func stepAssist(up: Bool) {
+        guard !isSendingCode else { return }
         notices.stepped()
         link.stepAssist(up: up)
     }
     func putNoticeAway() { notices.putAway() }
-    func setLight(_ on: Bool) { link.setLight(on) }
+    func setLight(_ on: Bool) {
+        // It would stand between two levels of a code.
+        guard !isSendingCode else { return }
+        link.setLight(on)
+    }
 
     func startTrip() {
         guard currentTrip == nil else { return }
@@ -331,6 +373,7 @@ final class AppModel: NSObject, ObservableObject {
         set(\.speed, watch.speed(at: now))
         set(\.isRiding, watch.update(now: now, linked: phase.isReady, blocked: isWheelieOpen || wheelieSnap.mode.isActive))
         if isRiding && phase.isReady { set(\.hasRidden, true) }
+        lock.look()
         keepAwake()
     }
 
@@ -348,6 +391,7 @@ final class AppModel: NSObject, ObservableObject {
     /// `age` is how many seconds ago the phone measured it.
     func heardGPS(mps: Double, age: Double = 0) {
         watch.gps(mps: mps, at: clock(), age: age)
+        lock.heard(mph: Units.kmhToMph(Units.mpsToKmh(mps)), from: .gps, at: clock() - max(0, age))
         look()
     }
 
@@ -382,11 +426,13 @@ final class AppModel: NSObject, ObservableObject {
             // Record 0401 is newer than build 8's decoder, which calls it unknown.
             if let sample = PowerLog.decode(raw, t: clock()) {
                 if power.add(sample) && currentTrip != nil { recorder.add(sample) }
+                lock.heard(mA: sample.mA, at: sample.t)
                 look()
             }
             apply(r)
         case let .control(c):
             control = c
+            lock.heard(level: c.assist)
         case let .firmwareRevision(s):
             firmwareRevision = s
         case let .connectedDevice(id, name):
@@ -417,6 +463,7 @@ final class AppModel: NSObject, ObservableObject {
             }
         case let .speed(kmh):
             watch.display(kmh: kmh, at: clock())
+            lock.heard(mph: Units.kmhToMph(kmh), from: .display, at: clock())
             look()
         case let .odometer(m):
             odometerM = m

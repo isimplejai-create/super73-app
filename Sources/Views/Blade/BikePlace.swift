@@ -241,11 +241,11 @@ struct BikePlace: View {
     }
 
     private var actions: [Action] {
-        let isBusy = model.wheelieSnap.mode.isActive
+        let isBusy = model.wheelieSnap.mode.isActive || model.isSendingCode
         switch model.phase {
         case .ready:
             return [
-                Action(title: "How to unlock") { pit.open(.parkLock) },
+                Action(title: "Lock or unlock") { pit.open(.parkLock) },
                 Action(title: "Change display", isOff: isBusy, run: onChoose),
                 Action(title: "Disconnect", isOff: isBusy) {
                     pit.showsLink = false
@@ -295,7 +295,7 @@ struct BikePlace: View {
     }
 
     private var lights: String { model.phase.isReady ? model.control.map { $0.light ? "On" : "Off" } ?? "no reading" : "no reading" }
-    private var canSwitchLights: Bool { model.phase.isReady && model.blockedBuild == nil && model.control != nil }
+    private var canSwitchLights: Bool { model.phase.isReady && model.blockedBuild == nil && model.control != nil && !model.isSendingCode }
     private func switchLights() {
         guard let now = model.control else { return }
         Feel.click()

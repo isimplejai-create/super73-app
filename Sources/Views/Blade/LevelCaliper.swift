@@ -214,7 +214,7 @@ struct LevelCaliper: View {
 }
 
 /// The two jaws. They open while they travel and while they are held.
-private struct Jaws: View, Animatable {
+struct Jaws: View, Animatable {
     var at: Double
     let target: Double
     let isHeld: Bool
@@ -223,7 +223,7 @@ private struct Jaws: View, Animatable {
     let layout: BladeLayout
 
     /// The right jaw, from its inner edge and the line.
-    private static let outline: [(Double, Double)] = [(0, -2), (0, -26), (4, -31), (14, -31), (14, -24), (5, -20), (5, -2)]
+    static let outline: [(Double, Double)] = [(0, -2), (0, -26), (4, -31), (14, -31), (14, -24), (5, -20), (5, -2)]
 
     var animatableData: Double {
         get { at }

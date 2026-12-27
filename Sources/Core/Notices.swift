@@ -17,6 +17,12 @@ struct Notices: Equatable {
         if text != nil { count += 1 }
     }
 
+    /// News that no step asked for.
+    mutating func tell(_ text: String) {
+        words = text
+        isAway = false
+    }
+
     mutating func putAway() { isAway = true }
 
     /// A new step: a notice that still stands shows again, or the step would seem to do nothing.

@@ -46,3 +46,10 @@ largeWheelieSettings  60  -demo wheelieSettings -UIPreferredContentSizeCategoryN
 largeArmed  60  -demo wheelieArmed -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
 wideRides  60  -demo rides -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
 wideController  60  -demo controller -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
+lockReady  60  -demo lockReady
+lockRunning  60  -demo lockRunning
+lockSent  60  -demo lockSent
+lockStopped  60  -demo lockStopped
+lockRefused  60  -demo lockRefused
+largeLockReady  60  -demo lockReady -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+largeLockRunning  60  -demo lockRunning -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL

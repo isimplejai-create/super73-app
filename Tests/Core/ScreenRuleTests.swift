@@ -280,6 +280,15 @@ final class ScreenRuleTests: XCTestCase {
         XCTAssertNil(n.shown)
     }
 
+    func testNewsThatIsNoAnswerIsNoRefusal() {
+        var n = Notices()
+        n.tell("Unlock code sent.")
+        XCTAssertEqual(n.shown, "Unlock code sent.")
+        XCTAssertEqual(n.count, 0)
+        n.putAway()
+        XCTAssertNil(n.shown)
+    }
+
     func testAStepIsConfirmedOnlyByItsOwnLevel() {
         var w = LevelWait()
         w.ask(3, from: 2, now: 0)

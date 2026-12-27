@@ -49,7 +49,7 @@ final class FactWidthTests: XCTestCase {
     func testActionsStayLeftOfTheRuler() {
         each { what, _, room, scale in
             for row in [["All rides", "Energy by level", "End ride"], ["Start ride", "Energy by level"],
-                        ["How to unlock", "Settings", "Diagnostics"]] {
+                        ["Lock and cap", "Settings", "Diagnostics"]] {
                 let wide = row.reduce(0) { $0 + max(44, width($1, 20 * scale, "Medium")) } + FactGrid.between * Double(row.count - 1)
                 XCTAssertLessThanOrEqual(wide, room, "\(what): \(row)")
             }
