@@ -9,7 +9,11 @@ struct WheelieHost: View {
     @ScaledMetric(relativeTo: .body) private var hundred = 100.0
 
     private var largest: DynamicTypeSize {
-        TextFit.wheelieAllowsLargest(height: UIScreen.main.bounds.height) ? .accessibility1 : .xxxLarge
+        switch TextFit.wheelieText(height: UIScreen.main.bounds.height) {
+        case .usual: return .large
+        case .xxxLarge: return .xxxLarge
+        case .accessibility1: return .accessibility1
+        }
     }
 
     var body: some View {
@@ -17,7 +21,7 @@ struct WheelieHost: View {
             Button(action: onBack) { Words("Back to the bike", Blade.Size.action, .medium, Blade.ink) }
                 .buttonStyle(EngravedStyle())
                 .padding(.horizontal, Blade.margin)
-                .environment(\.wordScale, TextFit.scale(hundred / 100, atMost: 1.4))
+                .environment(\.wordScale, TextFit.scale(hundred / 100, atMost: largest == .large ? 1 : 1.4))
             WheelieView()
         }
         // Larger, STOP might not be whole after a fault. The screen's own height, so nothing has to be measured around STOP.

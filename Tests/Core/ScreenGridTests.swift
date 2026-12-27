@@ -86,10 +86,14 @@ final class ScreenGridTests: XCTestCase {
 
     /// Room for the wheelie screen's bar after a fault, and what it needs at the size it gets (WheelieHost).
     func testStopIsWholeAtTheLargestTextOfTheWheelieScreen() {
-        for (height, safe, largest, needs) in [(667.0, 20.0, false, 459.0), (812, 84, true, 577), (874, 96, true, 577), (956, 96, true, 577)] {
-            XCTAssertEqual(TextFit.wheelieAllowsLargest(height: height), largest, "\(height)")
+        // 568 is the small phone with its display zoomed: 320 points wide, so the words need more lines there.
+        for (height, safe, largest, needs) in [(568.0, 20.0, TextFit.WheelieText.usual, 400.0), (667, 20, .xxxLarge, 459),
+                                               (812, 84, .accessibility1, 577), (874, 96, .accessibility1, 577), (956, 96, .accessibility1, 577)] {
+            XCTAssertEqual(TextFit.wheelieText(height: height), largest, "\(height)")
             XCTAssertLessThanOrEqual(needs, height - safe - 44 - 44, "\(height)")
         }
-        XCTAssertFalse(TextFit.wheelieAllowsLargest(height: 0))
+        XCTAssertEqual(TextFit.wheelieText(height: 0), .usual)
+        XCTAssertEqual(TextFit.wheelieText(height: 599), .usual)
+        XCTAssertEqual(TextFit.wheelieText(height: 600), .xxxLarge)
     }
 }

@@ -26,8 +26,11 @@ enum TextFit {
 
     /// How large text on the wheelie screen may get, from the height of the whole screen. After a fault the bar with STOP
     /// needs up to 577 points at the first accessibility size, and 459 one size smaller. A phone 667 high has 559 for it, one
-    /// of 812 or more has at least 640.
-    static func wheelieAllowsLargest(height: Double) -> Bool { height > 800 }
+    /// of 812 or more has at least 640. The small phone with its display zoomed is 568 high and narrower: 460 is not enough there
+    /// for anything above the usual size.
+    static func wheelieText(height: Double) -> WheelieText { height > 800 ? .accessibility1 : height >= 600 ? .xxxLarge : .usual }
+
+    enum WheelieText { case usual, xxxLarge, accessibility1 }
 
     /// Text is never made smaller than designed: 15 points of this narrow font is the least that reads well.
     static func scale(_ scale: Double, atMost most: Double) -> Double { scale.clamped(1, most) }
