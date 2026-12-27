@@ -423,6 +423,8 @@ final class AppModel: NSObject, ObservableObject {
     /// A finger on the riding screen. If it stays, the next look leaves the screen.
     func touchRiding(isDown: Bool) {
         watch.touch(isDown: isDown, at: clock())
+        // A finger that left the screen, and lifts now, has nothing more to say.
+        guard isDown || isRidingTouched else { return }
         look()
         guard isDown else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + RideWatch.hold + 0.02) { [weak self] in self?.look() }
