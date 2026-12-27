@@ -158,16 +158,16 @@ jobs:
   screens:
     # Pictures of every screen, from the simulator. The Intel runner's simulator has a Metal device and an iPhone 16
     # Pro, and it is picked up at once; jobs for the arm64 runner were dropped after 15 minutes without a machine.
-    # A state takes nearly a minute, so each phone's states are shared by two machines.
+    # A state takes nearly a minute, so each phone's states are shared by three machines.
     name: Screenshots (${{ matrix.phone }}, ${{ matrix.part }})
     needs: reference
     strategy:
       fail-fast: false
       matrix:
         phone: [large, small]
-        part: [1, 2]
+        part: [1, 2, 3]
     runs-on: macos-15-intel
-    timeout-minutes: 45
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@v6
       - name: Select Xcode 16

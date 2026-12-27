@@ -38,22 +38,22 @@ largeRidesList  60  -demo undo -UIPreferredContentSizeCategoryName UICTContentSi
 largeController  60  -demo controller -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
 largeSettings  60  -demo settings -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
 largeWheelieSettings  60  -demo wheelieSettings -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
-# ci/screens.sh compares some of these with each other: keep the order, so that one machine takes both.
-wheelieMain  60  -demo wheelieMain
-largeWheelie  60  -demo wheelieMain -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
-wheelieArmed  60  -demo wheelieArmed
-largeArmed  60  -demo wheelieArmed -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
-wheelieFaulted  60  -demo wheelieFaulted
-largeFaulted  60  -demo wheelieFaulted -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
-rides  60  -demo rides
-controller  60  -demo controller
-wideRides  60  -demo rides -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
-wideController  60  -demo controller -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
-lockReady  60  -demo lockReady
-lockRunning  60  -demo lockRunning
 lockSent  60  -demo lockSent
 lockStopped  60  -demo lockStopped
 lockRefused  60  -demo lockRefused
 largeLockReady  60  -demo lockReady -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
 largeLockRunning  60  -demo lockRunning -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
 lockLost  60  -demo lockLost
+# ci/screens.sh compares some of these with each other: they stand a multiple of 3 lines apart, so that one machine takes both.
+wheelieMain  60  -demo wheelieMain
+largeWheelie  60  -demo wheelieMain -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+rides  60  -demo rides
+wheelieArmed  60  -demo wheelieArmed
+largeArmed  60  -demo wheelieArmed -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+wideRides  60  -demo rides -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
+wheelieFaulted  60  -demo wheelieFaulted
+largeFaulted  60  -demo wheelieFaulted -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+controller  60  -demo controller
+lockReady  60  -demo lockReady
+lockRunning  60  -demo lockRunning
+wideController  60  -demo controller -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL

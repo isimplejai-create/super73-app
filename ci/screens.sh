@@ -1,7 +1,7 @@
 #!/bin/bash
 # Takes one screenshot per line of ci/demo_states.txt on a large and a small iPhone simulator.
-# Usage: ci/screens.sh <path to Super73.app> <output folder> [large|small] [1|2]
-# With 1 or 2 it takes every second line, so that two machines can share the work.
+# Usage: ci/screens.sh <path to Super73.app> <output folder> [large|small] [1|2|3]
+# With 1, 2 or 3 it takes every third line, so that three machines can share the work.
 # A line is: <file name> <seconds to wait after launch> <launch arguments...>
 # A demo says itself when its picture is finished, by writing a file. Then the seconds are the longest wait: how long
 # an app takes to start on these machines varies from 3 seconds to 30.
@@ -27,7 +27,7 @@ for name in want:
 ' "$sdk" "$@"; }
 # The first picture of each line must not look like the second. An armed screen that looks unarmed means that the demo did
 # not show what it says; a larger text size that looks like the usual one, that the words did not grow.
-# In demo_states.txt the two are an even number of lines apart, so that one machine takes both.
+# In demo_states.txt the two are a multiple of 3 lines apart, so that one machine takes both.
 different='
 wheelieArmed wheelieMain
 wheelieFaulted wheelieMain
@@ -50,7 +50,7 @@ for phone in "$large" "$small"; do
   while read -r file wait args <&3; do   # on its own channel: simctl reads the usual one
     case "$file" in ''|'#'*) continue ;; esac
     n=$((n + 1))
-    [ -z "$part" ] || [ $((n % 2)) = $((part % 2)) ] || continue
+    [ -z "$part" ] || [ $((n % 3)) = $((part % 3)) ] || continue
     ready="${TMPDIR:-/tmp}/ready-$file"; rm -f "$ready"
     xcrun simctl terminate "$udid" local.super73.rx 2>/dev/null
     # shellcheck disable=SC2086
@@ -68,7 +68,7 @@ for phone in "$large" "$small"; do
   done 3< "$here/demo_states.txt"
   # Not a picture: how evenly the wheelie loop's timer runs, once per phone. The numbers never fail the run, because this
   # is a shared, virtual Mac. Two times 20 s, and the start of the app.
-  if [ "$part" != 2 ]; then
+  if [ -z "$part" ] || [ "$part" = 1 ]; then
     ready="${TMPDIR:-/tmp}/ready-timing"; rm -f "$ready"
     xcrun simctl terminate "$udid" local.super73.rx 2>/dev/null
     xcrun simctl launch "$udid" local.super73.rx -demo timing -ready "$ready" > /dev/null
