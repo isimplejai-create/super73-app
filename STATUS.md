@@ -1,41 +1,50 @@
 # STATUS (resume here)
 
-Native iPhone app for the SUPER73 RX (display build 221122, protocol v1) with controller firmware r341.
-Updated 2026-12-23. CI result for the r341 changes: see the last section.
+Native iPhone app for the SUPER73 RX (display build 221122, protocol v1) with controller firmware r341, r345 or r346.
+Updated 2026-12-26.
 
-## Done
+## Now: the redesign, branch `blade`
+- Stage 1 is written: the living bike, the opening, the exploded view, the live amps chart, the riding screen, all of build 8's
+  controls in their new places (`docs/build8-features.md`), and the three buttons for the park lock and the 20 mph cap.
+- Build 8 on `main` stays the version to fall back to. Its Bluetooth, wheelie and protocol files are unchanged here, but for one
+  reviewed addition at the end of `BikeLink.swift` (`ci/frozen.sh`). Saved rides and settings keep their format.
+- README.md describes the app as it is on this branch. The dated sections at the end of this file are history: "tab", "Assist
+  buttons" and "Settings > Park lock" there mean build 8's screens.
+- Never tried on a phone: the drawing at 120 frames a second, tilt, haptics, real heat, Low Power Mode, GPS and the hold that
+  leaves the riding screen. Never tried on the bike: everything, the lock codes above all.
+- Next: the owner installs stage 1. After that the map, then stage 2 (levels, power and battery).
+
+## On the bike, before riding
+- [ ] The display leaves a field alone when it gets 0xFF (read from its code, never tried). The lights and the level slide show it
+      first; ride-test step 6.2 shows it for the assist.
+- [ ] The display reports controller version 341, 345 or 346 (record FAFA).
+- [ ] Battery % and speed match the bike's own screen.
+- [ ] Battery amps go up when the bike pulls and are "under 0.3 A" when it stands with the light off (record 0401).
+- [ ] Median write time in the mount. The app refuses ARM at 80 ms or more.
+- [ ] Part 6 of `r341-ride-tests.txt` on the stand, with the app in place of the page.
+- [ ] The lock codes, each one first on the stand.
+
+## How to resume
+Read README.md. Before a push run `ci/linux_tests.sh`, `ci/frozen.sh`, `ci/frozen_test.sh`, `ci/lock_link.sh` and
+`python3 reference/test_protocol_ref.py`. PREP-REPORT.md has the page-versus-app comparison for the wheelie assist.
+After changing `reference/protocol_ref.py` run `python3 reference/gen_vectors.py`. If the page changes, run
+`node reference/page_trace.mjs <wheelie-assist.html> <wz_codes.json>` and update the hash in the test. Keep
+`Sources/Protocol` and `reference/protocol_ref.py` the same, step by step.
+
+# History
+
+## Up to build 8
 - [x] App written: Bluetooth, ride screen, ride log, settings, wheelie assist.
 - [x] Wheelie assist brought in line with the shipped r340 page `wheelie-assist.html` (sha256 cb50e826...). The control
       law, level rule, code sender, filter and calibration are ports of the page's code. `reference/page_trace.json`
       holds what the page's own code answers, and the Python and Swift tests replay it.
 - [x] ARM, the running assist and STOP never write the assist level. The assist buttons move one level per tap.
 - [x] Park-lock help in Settings. Up to build 8 the app never sends the unlock or the 20 mph cap code. The redesign has
-      buttons for them (README, "Assist buttons and park lock").
+      buttons for them (README, "Assist level, park lock and speed cap").
 - [x] `tests/reference` renamed to `reference` (macOS sees `Tests` and `tests` as one folder). Info.plist keys live only
       in `project.yml`.
 - [x] Workflow: Linux checks first, then the unsigned IPA, then the unit tests in their own job.
 - [x] `python3 reference/test_protocol_ref.py`: 27 tests pass.
-- [x] Read through for compile errors, and parsed with a Swift grammar. No compiler has seen the code.
-
-## The first CI run still has to prove
-- [ ] The Swift code compiles with Xcode 16 for iOS 16.
-- [ ] `xcodegen generate` accepts `project.yml`, and the test bundle contains both JSON files.
-- [ ] The Swift tests give the page's answers.
-- [ ] AltStore accepts and signs the IPA.
-
-## On the bike, before riding
-- [ ] The display leaves a field alone when it gets 0xFF (read from its code, never tried). Lights and assist buttons
-      show it first; ride-test step 6.2 shows it for the assist.
-- [ ] The display reports controller version 341 (record FAFA).
-- [ ] Battery % and speed match the bike's own screen.
-- [ ] Median write time in the mount. The app refuses ARM at 80 ms or more.
-- [ ] Part 6 of `r341-ride-tests.txt` on the stand, with the app in place of the page.
-
-## How to resume
-Read README.md, then PREP-REPORT.md for the page-versus-app comparison and the likely compile problems.
-After changing `reference/protocol_ref.py` run `python3 reference/gen_vectors.py`. If the page changes, run
-`node reference/page_trace.mjs <wheelie-assist.html> <wz_codes.json>` and update the hash in the test. Keep
-`Sources/Protocol` and `reference/protocol_ref.py` the same, step by step.
 
 ## 2026-12-22: first CI run
 - Repo isimplejai-create/super73-app (private) created by the owner; pushed. The arm64 macOS runner never picked the

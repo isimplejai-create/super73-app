@@ -1,30 +1,49 @@
 # RX Ride: iPhone app for the SUPER73 RX
 
-A native SwiftUI app for one bike: a SUPER73 RX with the COMODULE display on build 221122 (protocol v1) and a
-controller running custom firmware r341. It connects over Bluetooth, signs in, shows the ride, changes assist and
-lights, keeps a ride log, and runs the +4 wheelie assist of r341 and r345.
+A native SwiftUI and Metal app for one bike: a SUPER73 RX with the COMODULE display on build 221122 (protocol v1) and a
+controller running custom firmware r341, r345 or r346. It connects over Bluetooth, signs in, shows the ride, changes assist
+and lights, keeps a ride log, and runs the +4 wheelie assist of that firmware.
 
-The app compiles and its unit tests pass, but it has not run on a phone or talked to the bike yet. See "What is verified"
-before riding.
+This is the branch `blade`, the redesign. Build 8, on `main`, is the version to fall back to. Both have the same app ID and read
+the same saved rides and settings.
+
+The app compiles, its tests pass, and its screens have been looked at in the simulator. **The redesign has not run on a phone
+or talked to the bike yet.** See "What is verified" before riding.
 
 ## Features
 
+- **One bike instead of tabs.** The bike is drawn on the whole screen. A finger turns it, two fingers pull it apart, and the
+  names on the ruler at the right lead to its places: Rides, Wheelie, Battery, Controller, Power and Bike. Playing with the
+  drawing never sends anything to the bike.
 - **Connect**: device picker (displays are recognised by their COMODULE manufacturer data), remembers the display
-  and reconnects by itself, signs in with SHA-1(challenge + key), shows the link state at the top of each screen.
-  Bluetooth keeps working with the screen locked (`bluetooth-central` background mode).
-- **Ride**: GPS speed and ride distance; from the display: assist, lights, odometer, the display's own range
-  figure, and (unverified decode, see below) speed and battery %. Energy use in Wh/mi per assist level and a range
-  estimate for the current level, learned from battery % drops over GPS distance with 1 % taken as 8.5 Wh. Both are
-  estimates and say so on screen.
-- **Controls**: assist up or down one level per tap, lights on and off. A packet changes only the field it is for;
-  the other fields are 0xFF, which the display leaves alone.
-- **Wheelie assist (+4 only, r341, r345 or r346)**: see the next section.
-- **Rides**: start and end a ride; each ride stores time, GPS distance, top speed, battery at start and end, and the
-  assist level used most. Swipe to delete.
-- **Settings**: mph or km/h, sign-in key override (40 hex digits, empty = factory key), wheelie settings, the
-  park lock and the 20 mph cap, diagnostics (every record the display sent, raw hex, write times, log).
+  and reconnects by itself, signs in with SHA-1(challenge + key). The state of the connection is the top line of Bike. Tap it
+  to disconnect or to change the display. Bluetooth keeps working with the screen locked (`bluetooth-central` background mode).
+- **Bike**: GPS speed; from the display: assist level, lights, and (unverified decode, see below) speed and battery %; battery
+  amps; the ride.
+- **Power**: battery amps, watts or volts from record `0401`, with a chart of the last 60 seconds. A finger on it reads each
+  point. "Share CSV" gives the last 90 seconds. Exactly 0 is shown as "under 0.3 A", and where nothing came for 3 s there is a
+  gap. Under it energy use for the current level and a range estimate, learned from battery % drops over GPS distance with 1 %
+  taken as 8.5 Wh. Both are estimates and say so on screen.
+- **Controls**: a slide for the assist level, see the next section. Lights on and off with a tap. A packet changes only the field
+  it is for; the other fields are 0xFF, which the display leaves alone.
+- **Riding screen**: above 3 mph with a bike connected, only speed, level, battery and amps. It goes 3 s after the bike has
+  stopped. If a wrong speed keeps it there, hold a finger on it for 1 s, anywhere. It then stays away until the bike has stood for
+  3 s. It never covers the wheelie screen.
+- **Wheelie assist (+4 only, r341, r345 or r346)**: its own section below. The screen is build 8's.
+- **Rides**: start and end a ride; each ride stores time, GPS distance, top speed, battery at start and end, the assist level
+  used most, and its battery readings, which can be shared as a CSV file. To delete one, tap it in "All rides" and then
+  "Delete". "Undo" stays below the list for 5 s, or until you leave the list.
+- **Controller**: controller version, variant and display build, the sign-in key (40 hex digits, empty = factory key), the park
+  lock and the 20 mph cap, wheelie settings, mph or km/h, forgetting the display, and diagnostics (every record the display
+  sent, raw hex, write times, log).
+- What the display said before a disconnect stays only where it says "from the last connection": the odometer, the display's
+  build and the write times.
+- **A warm phone draws less.** Normally up to 120 frames a second; 60 when the phone is a little warm or in Low Power Mode; 30
+  without tilt when it is hot; 20 without tilt and moving light when it is too hot. It goes back up after 30 s in a better state.
+  With nothing moving it draws 4 times a second. In the background it stops. Diagnostics says which. Readings,
+  recording, the riding screen, the wheelie screen and Bluetooth are not affected.
 
-## Assist buttons and park lock
+## Assist level, park lock and speed cap
 
 The bike starts locked every time it is switched on: no drive at any level. Unlock it on the display with +3, +2, +3,
 +4, throttle closed and pedals still, or with a button of the app. The app sends the codes for the lock and the 20 mph
@@ -46,13 +65,17 @@ After a level without an answer it sends nothing more. The bike does not report 
 that the bike is locked or unlocked. If a code is stopped at +2 after +1, the way down is the code of the 20 mph cap: the
 app says so. The rules are in `Sources/Core/LockCode.swift`. **None of this has been tried on the bike.**
 
-The assist buttons on the Ride screen are a minus and a plus. Each tap moves one level from the level the bike
-reports. A tap is ignored while the last one is still being sent and for 0.2 s after that. If the bike does not answer
-within 3 s, taps are ignored until the answer comes or the connection ends, because the write may still arrive. The app
-says so and names the way out: Disconnect, then Reconnect. There is no way to jump from 0 or +1 straight to +4, which
-with the throttle open would give full power at once. The app also refuses the step to +4 within 5 seconds after the
-bike has left level 0, because going from 0 to +4 within 4 seconds at a standstill locks the bike. The buttons stay off
-until the bike's level has been read.
+While a code is sent, do not touch the display's buttons. The app keeps the level slide and the lights still, does not disconnect,
+and does not let you forget or change the display or the key.
+
+The assist level is a slide at the bottom of the screen. Its jaws stand on the level the bike reports. One slide moves one level,
+up or down, and it is sent once, when the finger lifts. The step to +4 has to be held for 0.7 s. A slide does nothing while the
+last level is still being sent and for 0.2 s after that. If the bike does not answer within 3 s, nothing is sent until the answer
+comes or the connection ends, because the write may still arrive. The app says so and names the way out: Disconnect, then
+Reconnect. There is no way to jump from 0 or +1 straight to +4, which with the throttle open would give full power at once.
+The app also refuses the step to +4 within 5 seconds after the bike has left level 0, because going from 0 to +4 within
+4 seconds at a standstill locks the bike. The slide stays off until the bike's level has been read, and while the wheelie assist
+has the level.
 
 ## Wheelie assist
 
@@ -84,7 +107,7 @@ page's own code, and the Swift and Python versions are tested against it.
 
 | Event | App | r341 controller, if the limit had started |
 | --- | --- | --- |
-| STOP, another tab, app left, phone locked, phone on its side for 0.4 s | sends "off" (byte 0) until the bike confirms it, for at least 0.3 s and at most 4 s | locks if the throttle is open; plain +4 once it is closed |
+| STOP, "Back to the bike", app left, phone locked, phone on its side for 0.4 s | sends "off" (byte 0) until the bike confirms it, for at least 0.3 s and at most 4 s | locks if the throttle is open; plain +4 once it is closed |
 | No motion data for 0.1 s | level 0 until data returns | fades to zero |
 | No motion data for 0.3 s, or angle outside -20 to 60 degrees | level 0 until STOP and a new ARM | no power |
 | A write pending over 0.25 s, 3 failed writes, Bluetooth lost | stops sending and says so | fades from 0.35 s, locks at 0.5 s |
@@ -97,26 +120,35 @@ CSV file from the wheelie screen.
 
 ## Build with GitHub Actions
 
-1. Put this folder in a private GitHub repository and push to `main`.
-2. Open the repository's **Actions** tab. **Build unsigned IPA** runs on every push to `main`, or start it with
-   **Run workflow**. A newer run cancels an older one that is still going.
-3. When the run finishes, open the repository's **Releases** page. The newest release, **RX Ride build N**, has
+1. Push to `main` or to `blade`. The repository is public: no real key, no place and no date of a real ride goes in.
+2. Open the repository's **Actions** tab. **Build unsigned IPA** runs on every push to either branch, or start it with
+   **Run workflow**. A newer run of the same branch cancels an older one that is still going.
+3. A push to `blade` ends in a draft release, **Blade preview**, with the app and `screens.zip`. Only people who can write to
+   the repository see it. There is one, and every run replaces it.
+4. A push to `main` ends in a real release. When the run finishes, open the repository's **Releases** page. The newest release, **RX Ride build N**, has
    one file, `RX-Ride-build-N.ipa`. Download that. (The same file is also the artifact **Super73-unsigned-ipa** on
-   the run page, inside a zip.) It appears after the Swift tests have passed. In the app, the last line of the Settings
-   tab shows which build is installed.
+   the run page, inside a zip.) It appears after the Swift tests have passed. In the app, the last line of
+   Controller > Settings shows which build is installed.
 
 What the workflow does (`.github/workflows/build.yml`):
 
-1. **Reference tests**, on Linux: the Python tests. If they fail, no Mac is started.
+1. **Reference tests**, on Linux: that build 8's Bluetooth, wheelie and protocol files are unchanged (`ci/frozen.sh`), the Python
+   tests, the tests of `Sources/Core` (`ci/linux_tests.sh`), and the sending of the lock codes with a stand-in for the
+   bike (`ci/lock_link.sh`). If they fail, no Mac is started.
 2. **Unsigned IPA**, on a `macos-15-intel` runner with Xcode 16: installs XcodeGen, makes the project from `project.yml`,
    builds Release for iPhone with `CODE_SIGNING_ALLOWED=NO` and the run number as build number, zips
    `Payload/Super73.app` and uploads it. A failed build prints only the compiler errors; the full log is the artifact
    **build-log**.
-3. **Swift unit tests**, on a second Mac after the IPA is uploaded. If they fail there is no release. The artifact of
+3. **Swift unit tests**, on a second Mac after the IPA is uploaded. If they fail there is no release on `main`. The artifact of
    that run is still there; do not install it.
-4. **Publish the IPA**, on Linux: makes the release **RX Ride build N** with the IPA attached. N is the run number.
+4. **Screenshots**, on six Macs: every state in `ci/demo_states.txt` on a large and a small iPhone simulator, with made-up
+   readings. Three of them share each phone. A command of the simulator that hangs is given up after 90 s.
+5. **Preview**, on Linux and only for `blade`: replaces the draft release. It also runs when a picture is missing, so look
+   at the run before you install from it.
+6. **Publish the IPA**, on Linux and only for `main`: makes the release **RX Ride build N** with the IPA attached. N is the run
+   number.
 
-The project targets iOS 16 and Swift 5 language mode, with no third-party packages. The Intel runner is used because
+The project targets iOS 18 and Swift 5 language mode, with no third-party packages. The Intel runner is used because
 the Apple-silicon runners did not pick the job up when this was set up; either kind builds the same iPhone app.
 
 ## Sideload with AltStore from Windows (free Apple ID)
@@ -139,29 +171,36 @@ default ones. It only uses the Bluetooth background mode, which a free personal 
 ## First use
 
 1. Open the app, allow Bluetooth, Motion and Location.
-2. Ride tab > **Choose display**, pick the display (bike on, official SUPER73 app fully closed). iOS may ask to
-   pair; accept. The status pill turns green when signed in.
-3. Check the dashboard against the bike's own screen, especially battery % and speed (see below).
+2. Bike > **Choose display**, pick the display (bike on, official SUPER73 app fully closed). iOS may ask to pair; accept. The
+   top line says "Connected" when signed in.
+3. Check the app against the bike's own screen, especially battery % and speed (see below).
 4. Before the first wheelie, do part 6 of `r341-ride-tests.txt` on the stand, with this app in place of the page.
 
 ## What is verified and what is not
 
-Run on Linux:
+Run on Linux, before every push:
 
 - `python3 reference/test_protocol_ref.py`: 36 tests of the Python reference, which follows `Sources/Protocol` step by
   step, and of the app's message texts. Nine of them replay `reference/page_trace.json`: about 3,500 control-law steps,
   2,000 sending polls, 22 calibrations, every packet the page can write, and the page's own `wz_codes.json`.
+- `ci/linux_tests.sh`: 353 tests of `Sources/Core`: the bike and its movement against the approved mockup, the chart, the ride
+  log, the riding screen, the slide, the lock codes against a stand-in for the controller, the limits for a warm phone, and
+  whether words and numbers fit on small and large iPhones.
+- `ci/frozen.sh`: `Sources/Protocol`, `Sources/Motion`, `Sources/BLE` and the wheelie screen are build 8's, byte for byte, with one
+  reviewed addition at the end of `BikeLink.swift`, for the lock codes.
 
-Run by CI on a Mac (first run 2026-12-22, Xcode 16.4, before the change to r341):
+Run by CI on a Mac:
 
-- The app compiles for iPhone with no errors and packages as an unsigned IPA.
-- The 27 Swift unit tests pass on an iPhone simulator. They cover `Sources/Protocol` only: packets, the code
-  encoder, the control law, the pitch filter and calibration, against the same vectors as the Python reference.
+- The app compiles for iPhone and packages as an unsigned IPA.
+- The same Core tests and build 8's tests of `Sources/Protocol` pass on an iPhone simulator.
+- Every screen is drawn on an iPhone 16 Pro and an iPhone SE simulator, and the pictures are looked at before a build is handed over.
+- How evenly the wheelie loop's timer runs is measured in the simulator. That says little about a phone.
 
 Never run:
 
-- The screens, the Bluetooth link and the motion code have not run on a phone or a simulator.
-- The app has never talked to the bike.
+- The redesign has not run on a phone. 120 frames a second, tilt, haptics, the motion sensor, real heat and Low Power Mode have
+  only been reasoned about.
+- The redesign has never talked to the bike. No lock code has been sent to one.
 
 ## Open questions
 
@@ -185,13 +224,19 @@ Never run:
 
 ```
 project.yml                  XcodeGen spec; the only place for Info.plist keys (Config/Info.plist is generated)
-Sources/App                  app entry, AppModel (rides, energy, settings, location)
+Sources/App                  app entry, AppModel (rides, energy, settings, location), ride recorder, sender of the lock codes
+Sources/Core                 plain Swift without Apple's frameworks: the bike and its movement, chart, rides, riding screen, lock codes
+Sources/Scene                Metal: the renderer, the view that drives it, shaders, how warm the phone is, demo states for the pictures
+Sources/Design/Blade.swift   every colour, size, distance and spring
 Sources/BLE/BikeLink.swift   CoreBluetooth: scan, connect, sign-in, telemetry, history reads, 00D1 writes
 Sources/Protocol             pure logic: packets, SHA-1 auth, decoding, control law, code sender, calibration, assist steps, late answers, units, saved settings
 Sources/Motion               wheelie controller: CoreMotion, calibration, write loop, faults, STOP
-Sources/Views                SwiftUI screens
-Tests                        XCTests (protocol logic and the shared vectors)
-reference                    Python reference, vectors, the page's recorded answers, tests
+Sources/Views/Blade          SwiftUI screens
+Sources/Views                build 8's wheelie screen and its parts, unchanged
+Resources                    app icon, the font Saira Extra Condensed (OFL)
+Tests                        XCTests: build 8's for the protocol, and Tests/Core for Sources/Core
+docs/build8-features.md      where every control of build 8 went
+reference                    Python reference, vectors, the page's recorded answers, tests, the approved mockup (blade)
 ci                           small scripts used by the workflow
-.github/workflows/build.yml  CI: reference tests, unsigned IPA, unit tests
+.github/workflows/build.yml  CI: Linux tests, unsigned IPA, unit tests, screenshots, preview or release
 ```
