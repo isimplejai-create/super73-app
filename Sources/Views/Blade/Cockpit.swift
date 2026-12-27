@@ -60,7 +60,7 @@ final class Cockpit: ObservableObject {
     }
 
     /// Goes to the place of a list, and opens it.
-    func show(_ p: Panel) {
+    func openList(_ p: Panel) {
         if p.place != engine.place { engine.go(p.place) }
         arrive()
         move { $0.show(p) }

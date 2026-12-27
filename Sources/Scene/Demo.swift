@@ -15,7 +15,7 @@ enum Demo: String {
     case wheelieMain, failed
     /// As it looks while the assist runs. Nothing is armed: there is no bike and no sensor here.
     case wheelieArmed
-    case noRides, recording, ridesList, undo, energy
+    case noRides, underway, ridesList, undo, energy
     case settings, locationDenied, key, wheelieSettings, parkLock, diagnostics
     case connect, signInRefused, bluetoothOff
 
@@ -90,7 +90,7 @@ enum Demo: String {
             model.energy = EnergyEstimator()
         }
         model.currentTrip = nil
-        if self == .recording {
+        if self == .underway {
             model.currentTrip = Trip(start: Date(timeIntervalSinceNow: -768), meters: 5310, maxSpeedMps: 11.2, socStart: 99, socEnd: 96,
                                      secondsByAssist: [0, 60, 700, 0, 0])
         }
@@ -123,7 +123,7 @@ enum Demo: String {
         case .power, .noReading, .under: return .power
         case .battery, .charging: return .battery
         case .controller, .key, .wheelieSettings, .parkLock, .diagnostics: return .controller
-        case .rides, .noRides, .recording: return .rides
+        case .rides, .noRides, .underway: return .rides
         case .wheelie, .wheelieMain, .wheelieArmed: return .wheelie
         default: return .bike
         }
@@ -133,9 +133,9 @@ enum Demo: String {
     @MainActor
     func open(_ pit: Cockpit) {
         switch self {
-        case .ridesList, .undo: pit.show(.rides)
-        case .energy: pit.show(.energy)
-        case .settings, .locationDenied: pit.show(.settings)
+        case .ridesList, .undo: pit.openList(.rides)
+        case .energy: pit.openList(.energy)
+        case .settings, .locationDenied: pit.openList(.settings)
         case .key: pit.open(.key)
         case .wheelieSettings: pit.open(.wheelieSettings)
         case .parkLock: pit.open(.parkLock)

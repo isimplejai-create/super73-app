@@ -28,7 +28,7 @@ struct ControllerPlace: View {
             Door(label: "Sign-in key", value: keyState) { pit.open(.key) }
         } actions: {
             Act("How to unlock") { pit.open(.parkLock) }
-            Act("Settings") { pit.show(.settings) }
+            Act("Settings") { pit.openList(.settings) }
             Act("Diagnostics") { pit.open(.diagnostics) }
         }
     }

@@ -37,9 +37,9 @@ struct RidesPlace: View {
                     model.startTrip()
                 }
             } else {
-                Act("All rides") { pit.show(.rides) }
+                Act("All rides") { pit.openList(.rides) }
             }
-            Act("Energy by level") { pit.show(.energy) }
+            Act("Energy by level") { pit.openList(.energy) }
             if model.currentTrip != nil {
                 Act("End ride") {
                     Feel.lock()

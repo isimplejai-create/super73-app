@@ -24,7 +24,7 @@ wheelieMain  60  -demo wheelieMain
 largeWheelie  60  -demo wheelieMain -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
 failed  60  -demo failed
 noRides  60  -demo noRides
-recording  60  -demo recording
+underway  60  -demo underway
 ridesList  60  -demo ridesList
 undo  60  -demo undo
 energy  60  -demo energy
