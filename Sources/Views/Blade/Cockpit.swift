@@ -30,6 +30,7 @@ final class Cockpit: ObservableObject {
     private var jaws: Double?
     private var lastMoved = 0.0
     private var tilt = Tilt()
+    private var ticks = TickPace()
     private let phone = PhoneWatch()
 
     init() {
@@ -126,7 +127,7 @@ final class Cockpit: ObservableObject {
         }
         guard feels else { return }
         switch event {
-        case .spoke, .cutMoved: Feel.tick()
+        case .spoke, .cutMoved: if ticks.heard(at: RideClock.now) { Feel.tick() }
         case .detent: Feel.click()
         case .apart: Feel.lock()
         case .went, .openingDone: break
@@ -145,6 +146,7 @@ final class Cockpit: ObservableObject {
     func inputs(watts: Double?, level: Int, reduceMotion: Bool, isCovered: Bool) -> SceneInputs {
         let lean = tilt.read(on: limit.tilts && !reduceMotion && !isCovered && !here.sceneRests && isAwake)
         let now = RideClock.now
+        if ticks.isDue(at: now) && feels && !isCovered { Feel.tick() }
         if !engine.isStill { lastMoved = now }
         // A trembling hand would otherwise start and stop everything that follows the drawing.
         let moving = now - lastMoved < 0.5
