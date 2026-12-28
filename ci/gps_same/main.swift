@@ -39,6 +39,11 @@ let trip = Trip(start: Date())
 (before.currentTrip, after.currentTrip) = (trip, trip)
 before.distance.reset(); after.distance.reset()
 after.filter = PathFilter(from: after.now)
+// Starting a ride starts the updates anew, and iOS may begin with the last place once more.
+let again = MadeUp.spot(east), last = CLLocation(coordinate: .init(latitude: again.lat, longitude: again.lon), horizontalAccuracy: 5, speed: 8, course: 90,
+                                                 timestamp: Date())
+for _ in 0..<3 { after.now += 0.1; before.locationManager(manager, didUpdateLocations: [last]); after.locationManager(manager, didUpdateLocations: [last]) }
+check(same() && after.currentTrip?.meters == 0 && after.recorder.points.count == 1, "the same place three times is no way")
 check(ride(3000), "3000 fixes in a ride: the same speeds, distance, top speed and energy")
 let meters = after.currentTrip?.meters ?? 0, top = after.currentTrip?.maxSpeedMps ?? 0
 check(meters > 10_000 && top > 8 && after.energy.seg.reduce(0, +) + after.energy.mi.reduce(0, +) > 1, "which are not nothing: \(Int(meters)) m")

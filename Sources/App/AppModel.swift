@@ -381,8 +381,9 @@ final class AppModel: NSObject, ObservableObject {
         record(ride)
         distance.reset()
         startTripTimer()
-        followRide()
-        startLocationIfAllowed()
+        // GPS runs already, because a ride is started in front. The new updates may begin with the last place once more. The distance
+        // was just reset and counts from there, and an equal or older speed changes nothing.
+        startLocationInFront()
         persist()
     }
 
@@ -712,8 +713,9 @@ final class AppModel: NSObject, ObservableObject {
         return new.isInBackground
     }
 
-    /// A ride from before may have asked for its updates while the app was in the background, where iOS does not give them to
-    /// an app with permission for its use only. So they are asked for again.
+    /// Updates that go on in the background have to begin after that was switched on, and in front: a ride from before may have asked
+    /// for them in the background, where iOS does not give them to an app with permission for its use only. So when it was just
+    /// switched on, they are asked for again. The last speed counts for 5 s, so nothing is missing meanwhile.
     private func startLocationInFront() {
         if followRide() { location.stopUpdatingLocation() }
         startLocationIfAllowed()
