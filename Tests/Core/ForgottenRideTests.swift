@@ -93,6 +93,7 @@ final class ForgottenRideTests: XCTestCase {
         let meters = phone.ride.meters
         phone.bike = nil
         phone.linked = false
+        phone.go(601)
         // Home in a car, and charged over night.
         phone.gps = 60
         phone.ride.meters += 40_000
@@ -220,13 +221,88 @@ final class ForgottenRideTests: XCTestCase {
         XCTAssertNil(phone.over)
     }
 
+    /// Another app takes the display a minute into the ride, and the rider goes on for an hour.
+    func testALinkThatIsLostForGoodDoesNotEndTheNumbers() {
+        var phone = Phone()
+        (phone.bike, phone.gps) = (15, 15)
+        phone.go(60)
+        (phone.linked, phone.bike) = (false, nil)
+        for _ in 0..<3600 {
+            phone.ride.meters += 8.9
+            phone.go(1)
+        }
+        // Lights and shops on the way, each shorter than 10 minutes.
+        for _ in 0..<3 {
+            phone.gps = 0
+            phone.go(590)
+            phone.gps = 15
+            phone.go(60)
+        }
+        let ridden = phone.wall, meters = phone.ride.meters
+        phone.gps = 0
+        phone.go(24 * hour, step: 10)
+        XCTAssertEqual(phone.over?.end, ridden)
+        XCTAssertEqual(phone.over?.meters, meters)
+        XCTAssertGreaterThan(meters, 32_000)
+    }
+
+    /// Also when the app was closed in between: what counts is when the bike was last ridden.
+    func testTheTenMinutesGoOnWhileTheAppIsClosed() {
+        for (closed, counts) in [(300.0, true), (700, false)] {
+            var phone = Phone()
+            phone.bike = 15
+            phone.go(60)
+            let ridden = phone.wall
+            (phone.linked, phone.bike, phone.gps) = (false, nil, 15)
+            phone.closed(closed)
+            phone.go(60)
+            let last = phone.wall
+            phone.gps = 0
+            phone.go(24 * hour, step: 10)
+            XCTAssertEqual(phone.over?.end, counts ? last : ridden, "\(closed)")
+        }
+    }
+
+    /// The display's speed is read from a field that nobody has seen on the bike yet. It can be 0 all the time.
+    func testGPSCountsUntilTheBikesOwnSpeedHasBeenRight() {
+        var phone = Phone()
+        (phone.bike, phone.gps) = (0, 20)
+        for _ in 0..<3600 {
+            phone.ride.meters += 8.9
+            phone.go(1)
+        }
+        let ridden = phone.wall
+        phone.gps = 0
+        phone.go(24 * hour, step: 10)
+        XCTAssertEqual(phone.over?.end, ridden)
+        XCTAssertGreaterThan(phone.over?.meters ?? 0, 32_000)
+    }
+
+    /// What the build before this one saved says nothing about the bike's own speed. Then GPS counts until it is known.
+    func testTheOlderSavedFormIsStillRead() throws {
+        var phone = Phone()
+        phone.bike = 15
+        phone.go(600)
+        let ridden = phone.wall
+        var kept = try XCTUnwrap(JSONSerialization.jsonObject(with: JSONEncoder().encode(phone.rest)) as? [String: Any])
+        XCTAssertGreaterThan(kept.count, 3, "the new fact is saved with the rest")
+        kept = kept.filter { ["last", "sinceBoot", "hasBike"].contains($0.key) }
+        let old = try JSONSerialization.data(withJSONObject: kept)
+        var rest = ForgottenRide(phone.ride, saved: old, now: 0, wall: phone.wall + 30 * hour, sinceBoot: phone.boot + 30 * hour)
+        let over = rest.update(phone.ride, now: 0, wall: phone.wall + 30 * hour, sinceBoot: phone.boot + 30 * hour, isLinked: false,
+                               bikeMph: nil, gpsMph: nil, isBusy: false)
+        XCTAssertEqual(over?.end, ridden)
+    }
+
     func testAPhoneInACarDoesNotKeepItAlive() {
         var phone = Phone()
         phone.bike = 15
         phone.gps = 15
         phone.go(600)
         let ridden = phone.wall
-        (phone.linked, phone.bike, phone.gps) = (false, nil, 45)
+        (phone.linked, phone.bike, phone.gps) = (false, nil, 0)
+        phone.go(610, step: 10)
+        phone.gps = 45
         phone.go(24 * hour, step: 10)
         XCTAssertEqual(phone.over?.end, ridden)
         // Also after the app was closed in between.
@@ -240,11 +316,17 @@ final class ForgottenRideTests: XCTestCase {
     }
 
     func testABikeInACarThatIsSwitchedOnIsNotRidden() {
-        var phone = Phone()
-        phone.go(10)
-        phone.gps = 45
-        phone.go(24 * hour, step: 10)
-        XCTAssertNotNil(phone.over, "the bike itself says 0")
+        for closed in [false, true] {
+            var phone = Phone()
+            phone.bike = 15
+            phone.go(10)
+            let ridden = phone.wall
+            phone.bike = 0
+            phone.gps = 45
+            if closed { phone.closed(5) }
+            phone.go(24 * hour, step: 10)
+            XCTAssertEqual(phone.over?.end, ridden, "the bike itself says 0, and it has shown that it can say more")
+        }
     }
 
     func testWithoutTheBikesOwnSpeedGPSCountsWhileItIsConnected() {

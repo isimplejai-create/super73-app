@@ -7,6 +7,9 @@ struct ForgottenRide: Codable {
     static let words = "This ride ended by itself after 24 hours without riding."
     /// Seconds between two times this is saved while riding.
     private static let saveEvery = 30.0
+    /// Without the bike's Bluetooth, GPS says that it is ridden only if it was ridden less than this many seconds ago. A link that is
+    /// lost on the way must not cost the rest of the ride, and a car later in the day is not the bike.
+    static let pause = 600.0
 
     /// The ride as it was when the bike was last ridden. Its end is that moment.
     private var last: Trip
@@ -14,13 +17,16 @@ struct ForgottenRide: Codable {
     private var sinceBoot: Double
     /// The bike was connected during this ride, so a phone that moves without it is not on the bike.
     private var hasBike = false
+    /// The bike itself has said more than 3 mph in this ride, so it can, and its 0 is a 0. How the display tells its speed was never
+    /// checked on a bike. Nil in what an older version of the app saved.
+    private var hasBikeSpeed: Bool?
 
     // The same moment on the app's clock, which begins again with each start of the app, so it is not saved.
     private var since = 0.0
     private var savedAt = -Double.infinity
     private var hasNews = false
 
-    private enum CodingKeys: CodingKey { case last, sinceBoot, hasBike }
+    private enum CodingKeys: CodingKey { case last, sinceBoot, hasBike, hasBikeSpeed }
 
     /// A new ride counts from its start.
     init(_ ride: Trip, now: Double, wall: Date, sinceBoot: Double) {
@@ -41,12 +47,13 @@ struct ForgottenRide: Codable {
         since = now - (gone >= 0 && sinceBoot >= wallGone ? gone : max(0, wallGone))
     }
 
-    /// Call it once a second and with every speed. `bikeMph` is the bike's own speed; if it says none, a connected phone is on the
-    /// bike and GPS counts. `isBusy`: the wheelie assist or a lock code runs. Gives back the ended ride when it is over.
+    /// Call it once a second and with every speed. `bikeMph` is the bike's own speed. `isBusy`: the wheelie assist or a lock code runs.
+    /// Gives back the ended ride when it is over.
     mutating func update(_ ride: Trip, now: Double, wall: Date, sinceBoot: Double, isLinked: Bool, bikeMph: Double?, gpsMph: Double?,
                          isBusy: Bool) -> Trip? {
         if isLinked && !hasBike { (hasBike, hasNews) = (true, true) }
-        if let mph = isLinked ? bikeMph ?? gpsMph : hasBike ? nil : gpsMph, mph > RidingGate.on {
+        if isLinked, let bikeMph, bikeMph > RidingGate.on { hasBikeSpeed = true }
+        if let mph = speed(now, isLinked, bikeMph, gpsMph), mph > RidingGate.on {
             (last, self.sinceBoot, since) = (ride, sinceBoot, now)
             last.end = wall
             hasNews = true
@@ -57,6 +64,13 @@ struct ForgottenRide: Codable {
         // The wall clock can have been set back during the ride.
         over.end = max(over.start, over.end ?? over.start)
         return over
+    }
+
+    /// The one that says whether the bike is ridden.
+    private func speed(_ now: Double, _ isLinked: Bool, _ bikeMph: Double?, _ gpsMph: Double?) -> Double? {
+        // A connected phone is on the bike. Until the bike's own speed has been right once, both count.
+        if isLinked { return hasBikeSpeed == true ? bikeMph ?? gpsMph : [bikeMph, gpsMph].compactMap { $0 }.max() }
+        return !hasBike || now - since < Self.pause ? gpsMph : nil
     }
 
     /// There is something to save, and the last time is long enough ago. Remembers it.
