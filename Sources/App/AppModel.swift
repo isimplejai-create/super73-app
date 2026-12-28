@@ -108,6 +108,10 @@ final class AppModel: NSObject, ObservableObject {
     let lock = LockRunner()
     /// While it runs, nothing else changes the level or the lights, and the wheelie screen stays shut.
     @Published private(set) var isSendingCode = false
+    /// Sets the most battery amps, on a bike with firmware r350.
+    let limit = LimitRunner()
+    /// How its slider looks: the step that the bike reports, and what there is to say about it.
+    @Published private(set) var limitState = AmpLimit.State()
     private var watch = RideWatch()
     private var lookTimer: Timer?
 
@@ -169,11 +173,18 @@ final class AppModel: NSObject, ObservableObject {
         link.onEvent = { [weak self] e in self?.handle(e) }
         let w = wheelie
         link.onQueueDisconnect = { [weak w] in w?.linkDropped() }
-        wheelie.onSnapshot = { [weak self] s in self?.wheelieSnap = s }
+        wheelie.onSnapshot = { [weak self] s in
+            guard let self else { return }
+            let isNew = s.mode != self.wheelieSnap.mode
+            self.wheelieSnap = s
+            // The link itself refuses a code of the amp limit from ARM on. This tells the slider why.
+            if isNew { self.limit.look() }
+        }
         wheelie.update(settings: settings.wheelie)
         pushVersionGate()
 
         connectLock()
+        connectLimit()
         way.onGuide = { [weak self] in self?.guide = $0 }
         endedByItself = d.string(forKey: Keys.endedByItself).flatMap { UUID(uuidString: $0) }
         selfEnded = Set((d.stringArray(forKey: Keys.selfEnded) ?? []).compactMap { UUID(uuidString: $0) })
@@ -241,6 +252,7 @@ final class AppModel: NSObject, ObservableObject {
         case .active:
             active = true
             lock.isInFront = true
+            limit.look()
             wheelie.setForeground(true)
             // Its sensor was put to rest in the background.
             if isWheelieOpen { wheelie.startMotion() }
@@ -260,6 +272,8 @@ final class AppModel: NSObject, ObservableObject {
             // A ride keeps the app running now. Nobody sees the angle, and STOP, which is on its way, does not need it.
             if isWheelieOpen { wheelie.leaveScreen() }
             lock.isInFront = false
+            // Whatever it was doing ends here, with a 1. The bike keeps the limit it has.
+            limit.look()
             if currentTrip == nil { location.stopUpdatingLocation() }
             persist()
         @unknown default:
@@ -292,7 +306,7 @@ final class AppModel: NSObject, ObservableObject {
         if old.acknowledgedR341 != settings.acknowledgedR341 { pushVersionGate() }
     }
 
-    /// Arming needs the firmware acknowledgement and, when the display reports a controller version, that it is 341, 345 or 346.
+    /// Arming needs the firmware acknowledgement and, when the display reports a controller version, that it is an accepted one.
     var versionOK: Bool {
         guard settings.acknowledgedR341 else { return false }
         switch versionStatus {
@@ -342,7 +356,11 @@ final class AppModel: NSObject, ObservableObject {
                 DispatchQueue.main.async { reply(isOpen) }
             }
         }
-        lock.onRunning = { [weak self] in self?.isSendingCode = $0 }
+        lock.onRunning = { [weak self] in
+            self?.isSendingCode = $0
+            // Before the first level: the two never stand between each other's writes.
+            self?.limit.look()
+        }
         lock.onEnd = { [weak self] report, isPageOpen in
             guard let self else { return }
             // Now the hint "It starts locked" is right again.
@@ -350,6 +368,23 @@ final class AppModel: NSObject, ObservableObject {
             if !isPageOpen { self.notices.tell(report.short, lasts: report.stop != nil) }
         }
     }
+
+    private func connectLimit() {
+        limit.clock = { [weak self] in self?.clock() ?? RideClock.now }
+        limit.bike = { [weak self] in self?.bikeForLimit ?? LimitKnock.Bike() }
+        limit.send = { [link] code, done in link.writeLimitCode(code, done: done) }
+        limit.ask = { [link] in LimitRunner.readVersion(link) }
+        limit.onState = { [weak self] in self?.limitState = $0 }
+    }
+
+    private var bikeForLimit: LimitKnock.Bike {
+        var bike = LimitKnock.Bike(isReady: phase.isReady && blockedBuild == nil, isLockRunning: isSendingCode, isAway: !active || isWheelieOpen)
+        if wheelieSnap.mode.isActive { bike.assist = .on } else if case .linkLost = wheelieSnap.mode { bike.assist = .lost }
+        return bike
+    }
+
+    /// The slider was let go at this step.
+    func setLimit(_ step: Int) { limit.choose(step) }
 
     private var bikeForLock: LockCode.Bike {
         var bike = LockCode.Bike(isReady: phase.isReady, build: build.live, isAssistActive: wheelieSnap.mode.isActive,
@@ -530,6 +565,7 @@ final class AppModel: NSObject, ObservableObject {
         if isRiding && phase.isReady { set(\.hasRidden, true) }
         endForgotten(now: now)
         lock.look()
+        limit.look()
         keepAwake()
     }
 
@@ -613,6 +649,7 @@ final class AppModel: NSObject, ObservableObject {
                     versionStatus = nil
                     pushVersionGate()
                 }
+                limit.heard(version: nil)
             }
             look()
         case let .devices(d):
@@ -674,6 +711,7 @@ final class AppModel: NSObject, ObservableObject {
                 controllerVersionRaw = controller
                 versionStatus = controller == 0 ? nil : BikeProtocol.controllerVersionStatus(controller)
                 pushVersionGate()
+                limit.heard(version: controller == 0 ? nil : Int(controller))
             }
         default:
             break

@@ -1,7 +1,7 @@
 # RX Ride: iPhone app for the SUPER73 RX
 
 A native SwiftUI and Metal app for one bike: a SUPER73 RX with the COMODULE display on build 221122 (protocol v1) and a
-controller running custom firmware r341, r345 or r346. It connects over Bluetooth, signs in, shows the ride, changes assist
+controller running custom firmware r341, r345, r346 or r350. It connects over Bluetooth, signs in, shows the ride, changes assist
 and lights, keeps a ride log, and runs the +4 wheelie assist of that firmware.
 
 This is the branch `blade`, the redesign. Build 8, on `main`, is the version to fall back to. Both have the same app ID and read
@@ -47,9 +47,9 @@ or talked to the bike yet.** See "What is verified" before riding.
   more when the network is back. Every question ends after 10 s. Nothing is asked behind the wheelie screen or a locked phone. No
   voice, no lanes, no traffic. The band shows the name of the road where Apple's sentence is one the app knows, and Apple's own
   sentence otherwise. A route is a suggestion: check the way yourself, bikes are not allowed on every road.
-- **Amp limit**: the slider for the most battery amps (10, 15, 20, 30, Full) is there, but grey. It needs a bike firmware that does not
-  exist yet, sends nothing, and says so.
-- **Wheelie assist (+4 only, r341, r345 or r346)**: its own section below. The screen is build 8's.
+- **Amp limit**, with controller firmware r350: a slider for the most battery amps (10, 15, 20, 30, Full), with the amps really drawn
+  beside it. See "Amp limit" below. With any other firmware it is grey, sends nothing, and says so.
+- **Wheelie assist (+4 only, r341, r345, r346 or r350)**: its own section below. The screen is build 8's.
 - **Rides**: start and end a ride; each ride stores time, GPS distance, top speed, battery at start and end, the assist level
   used most, and its battery readings, which can be shared as a CSV file. A tap on a ride in "All rides" opens its page: its path on
   the map with start, end and top speed, and the battery amps of the whole ride. A finger along the amps moves a dot along the path. To
@@ -109,6 +109,29 @@ The app also refuses the step to +4 within 5 seconds after the bike has left lev
 4 seconds at a standstill locks the bike. The slide stays off until the bike's level has been read, and while the wheelie assist
 has the level.
 
+## Amp limit
+
+Firmware r350 holds the battery amps under a limit at every level, for the throttle and the pedals. It saves battery by going slower:
+less push, and a lower top speed uphill. It is not a safety device. What the bike does with it is in the firmware; the app sends the
+wish and shows what the bike says.
+
+- **What the bike reports is what the slider shows.** r350 says the limit in force in its version number: 350 Full, 351 30 A, 352
+  20 A, 353 15 A, 354 10 A. The app calls all five r350. The solid block stands at the reported step. A step that was asked for and is
+  not reported yet is a hollow plate beside it.
+- **How it is set.** When the finger lifts, the app writes five codes to the drive-mode byte: 1, X, 1, X + 4, 1, with X = 3 for Full up
+  to 7 for 10 A. Each one is held for 0.45 s after the bike has confirmed it, so it takes about 2.5 s. The level and the lights are left
+  alone. If an answer is refused or takes too long, it writes 1, waits 1.5 s and starts over, three times at most.
+- **A lower limit counts at once. A higher one waits** in the bike until the throttle is closed for 0.2 s. The page says so for as long
+  as it takes.
+- **No word from the bike** within 8 s: "Can't confirm. The bike may still be on Full." The app never says "On" without the report.
+- **The bike keeps the limit** without the phone until it is switched off. After that it is Full, and the app shows Full.
+- **The wheelie assist always wins.** ARM and STOP never wait for the limit: from ARM on the link takes no code of it. Arming sets Full,
+  and it stays Full afterwards. If the app lost the bike while armed, the slider stays off until STOP was tapped.
+- Two codes of 2 to 11 in a row would arm the assist, so there is always a confirmed 1 between them, and 2 is never sent. After a code
+  was cut off, the next thing on that byte is a 1.
+
+The rules are in `Sources/Core/LimitKnock.swift`. **None of this has been tried on the bike.**
+
 ## Wheelie assist
 
 The app does what the r341 page `wheelie-assist.html` does. `reference/page_trace.json` holds the answers of the
@@ -116,7 +139,7 @@ page's own code, and the Swift and Python versions are tested against it.
 
 - **Level.** ARM, the running assist and STOP never change the assist level. Put the bike at +4 on its display. The
   assist limits +4 only.
-- **Firmware.** Arming is refused unless the display reports controller version 341, 345 or 346. If the version cannot be read,
+- **Firmware.** Arming is refused unless the display reports controller version 341, 345, 346 or 350 to 354. If the version cannot be read,
   a switch on the wheelie screen allows arming for this connection; it goes off when the bike disconnects.
 - **Angle.** Gyro turned into an angle about the calibrated axis, with a slow correction from the accelerometer of at
   most 1.5 degrees per second.
@@ -128,7 +151,7 @@ page's own code, and the Swift and Python versions are tested against it.
   until the front has been under 8 degrees for 0.3 s.
 - **Settings**: limit angle 6 to 34 degrees in steps of 2 (first ride: 10), max power 50, 62, 75, 88 or 100 % (first
   ride: 50, which is 38 % on level ground). They cannot be changed while armed.
-- **ARM** needs: signed in, firmware 341, 345 or 346, calibrated, app in front with the screen kept on, motion data at 50 Hz or
+- **ARM** needs: signed in, an accepted firmware, calibrated, app in front with the screen kept on, motion data at 50 Hz or
   more, median Bluetooth write time under 80 ms, no level change that the bike has yet to confirm, and the front down
   and still for 1 second.
 - **After ARM** the controller starts limiting only once the throttle has been closed for 0.2 s with the pedals
@@ -165,8 +188,8 @@ CSV file from the wheelie screen.
 What the workflow does (`.github/workflows/build.yml`):
 
 1. **Reference tests**, on Linux: that build 8's Bluetooth, wheelie and protocol files are unchanged (`ci/frozen.sh`), the Python
-   tests, the tests of `Sources/Core` (`ci/linux_tests.sh`), and the sending of the lock codes with a stand-in for the
-   bike (`ci/lock_link.sh`). If they fail, no Mac is started.
+   tests, the tests of `Sources/Core` (`ci/linux_tests.sh`), and the sending of the lock codes and of the amp limit with a stand-in for the
+   bike (`ci/lock_link.sh`, `ci/limit_link.sh`). If they fail, no Mac is started.
 2. **Unsigned IPA**, on a `macos-15-intel` runner with Xcode 16: installs XcodeGen, makes the project from `project.yml`,
    builds Release for iPhone with `CODE_SIGNING_ALLOWED=NO` and the run number as build number, zips
    `Payload/Super73.app` and uploads it. A failed build prints only the compiler errors; the full log is the artifact
@@ -220,8 +243,10 @@ Run on Linux, before every push:
   log, the riding page and its map, the slide, the lock codes against a stand-in for the controller, the limits for a warm phone, and
   whether words and numbers fit on small and large iPhones.
 - `ci/gps_same.sh`: GPS speed, distance, top speed and energy come out the same, to the last bit, as before the app recorded paths.
-- `ci/frozen.sh`: `Sources/Protocol`, `Sources/Motion`, `Sources/BLE` and the wheelie screen are build 8's, byte for byte, with one
-  reviewed addition at the end of `BikeLink.swift`, for the lock codes.
+- `ci/limit_link.sh`: the amp limit through the real `BikeLink.swift` and the real wheelie controller, with a made-up display and the
+  controller's rule for the codes: every step, a refused write, a lost link, and ARM and STOP at 16 moments of a knock.
+- `ci/frozen.sh`: `Sources/Protocol`, `Sources/Motion`, `Sources/BLE` and the wheelie screen are build 8's, byte for byte, with two
+  reviewed additions at the end of `BikeLink.swift`, for the lock codes and the amp limit, and r350 among the accepted versions.
 
 Run by CI on a Mac:
 
@@ -235,7 +260,7 @@ Never run:
 
 - The redesign has not run on a phone. 120 frames a second, tilt, haptics, the motion sensor, real heat and Low Power Mode have
   only been reasoned about.
-- The redesign has never talked to the bike. No lock code has been sent to one.
+- The redesign has never talked to the bike. No lock code and no amp limit has been sent to one.
 
 ## Open questions
 
@@ -260,8 +285,8 @@ Never run:
 
 ```
 project.yml                  XcodeGen spec; the only place for Info.plist keys (Config/Info.plist is generated)
-Sources/App                  app entry, AppModel (rides, energy, settings, location), ride recorder, sender of the lock codes
-Sources/Core                 plain Swift without Apple's frameworks: the bike and its movement, chart, rides, riding page, lock codes
+Sources/App                  app entry, AppModel (rides, energy, settings, location), ride recorder, senders of the lock codes and the amp limit
+Sources/Core                 plain Swift without Apple's frameworks: the bike and its movement, chart, rides, riding page, lock codes, amp limit
 Sources/Scene                Metal: the renderer, the view that drives it, shaders, how warm the phone is, demo states for the pictures
 Sources/Map                  Apple's map with the bike, its path and a route, and the compass
 Sources/Design/Blade.swift   every colour, size, distance and spring

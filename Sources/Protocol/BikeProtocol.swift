@@ -184,8 +184,8 @@ enum BikeProtocol {
     }
 
     /// Controller builds whose wheelie codes this app speaks. Anything else is refused.
-    static let acceptedVersions: Set<Int> = [341, 345, 346]
-    static let acceptedNames = "r341, r345 or r346"
+    static let acceptedVersions: Set<Int> = [341, 345, 346, 350, 351, 352, 353, 354]
+    static let acceptedNames = "r341, r345, r346 or r350"
 
     /// FAFA bytes 2...5, big-endian, read the same way as the reference page: 341, 345 and 346 are accepted; another
     /// value in 300...399 is another build; anything else counts as not readable.

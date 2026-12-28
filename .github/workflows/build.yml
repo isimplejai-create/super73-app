@@ -35,6 +35,7 @@ jobs:
           swift --version
           ci/linux_tests.sh
           ci/lock_link.sh
+          ci/limit_link.sh
           ci/gps_same.sh
 
   ipa:

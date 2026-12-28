@@ -1,0 +1,305 @@
+import XCTest
+
+/// Repeats its numbers, so that a run that fails can be looked at again.
+private struct Dice {
+    var state: UInt64
+    init(_ seed: Int) { state = UInt64(seed) &* 0x9E37_79B9_7F4A_7C15 &+ 0xD1B5_4A32_D192_ED03 }
+    mutating func next() -> Double {
+        state ^= state << 13
+        state ^= state >> 7
+        state ^= state << 17
+        return Double(state >> 11) / Double(1 << 53)
+    }
+    mutating func chance(_ p: Double) -> Bool { next() < p }
+    mutating func pick(_ n: Int) -> Int { min(n - 1, Int(next() * Double(n))) }
+    mutating func between(_ a: Double, _ b: Double) -> Double { a + (b - a) * next() }
+}
+
+final class LimitSimulationTests: XCTestCase {
+    /// Phone, link, display and controller, 10 ms at a time.
+    private struct World {
+        var dice: Dice, now = 50.0
+        var knock = LimitKnock(), bike = LimitKnock.Bike(isReady: true), controller = LimitController()
+        var isThrottleOpen = false
+        /// How often a write goes wrong, and how long an answer may take.
+        var trouble = 0.0, slowest = 0.12
+
+        /// What the display has, and what it told the controller last. It repeats its frame every 100 ms.
+        private var display: Int, frame: Int
+        private let phase: Int
+        private var ticks = 0
+        /// One write at a time: when it arrives, if it does, and when the app hears what.
+        private var write: (code: Int, lands: Double?, answer: LimitKnock.Answer, at: Double)?
+        /// The version that the display has passed on, and one that is on its way.
+        private(set) var told: Int?
+        private var kept = 350, coming: (Int, Double)?
+        private var assistNext = 0.0, assistCode = 0
+        /// The link knows of ARM and of STOP at once, the app a moment later.
+        private(set) var isArmed = false
+        private var hearsAt = Double.infinity, stopsAt = Double.infinity
+
+        /// Every code of the knock in the order in which the display took it, with nil where the assist or a new link stood between.
+        var taken: [Int?] = []
+        var ordered: [Int] = [], asks = 0
+        var goals: Set<Int> = []
+        var faults: [String] = []
+        /// Two codes of 2 to 11 can stand side by side only when the assist writes.
+        var hasAssistWritten = false
+
+        init(seed: Int, rest: Int) {
+            dice = Dice(seed)
+            (display, frame) = (rest, rest)
+            phase = dice.pick(10)
+            knock.link(bike, now: now)
+            for _ in 0..<200 { controller.pass(byte: rest, isThrottleOpen: false) }
+            hear(350)
+        }
+
+        var step: Int { AmpLimit.step(version: told) ?? AmpLimit.full }
+
+        private mutating func hear(_ version: Int?) {
+            told = version
+            knock.heard(version: version, now: now)
+        }
+
+        mutating func choose(_ step: Int) { if knock.choose(step, now: now) { goals.insert(step) } }
+
+        mutating func pass(_ seconds: Double) { for _ in 0..<Int((seconds * 100).rounded()) { tick() } }
+
+        mutating func tick() {
+            now += 0.01
+            ticks += 1
+            if let w = write {
+                if let lands = w.lands, now >= lands {
+                    display = w.code
+                    taken.append(w.code)
+                    write?.lands = nil
+                }
+                if now >= w.at {
+                    write = nil
+                    knock.written(w.answer, now: now)
+                }
+            }
+            if now >= hearsAt {
+                hearsAt = .infinity
+                bike.assist = isArmed ? .on : .off
+                look()
+            }
+            if stopsAt < .infinity && write == nil && display != 0 {
+                display = 0
+                taken.append(nil)
+                stopsAt = now + 0.3
+            }
+            if now >= stopsAt { (isArmed, stopsAt, hearsAt) = (false, .infinity, now + dice.between(0, 0.05)) }
+            if isArmed && now >= assistNext && write == nil {
+                // Its stream: k + 2 and k + 3 in turn.
+                assistNext = now + 0.16
+                assistCode = assistCode == 5 ? 6 : 5
+                display = assistCode
+                taken.append(nil)
+                hasAssistWritten = true
+            }
+            if ticks % 10 == phase { frame = display }
+            controller.pass(byte: frame, isThrottleOpen: isThrottleOpen)
+            if controller.assist != .idle && !hasAssistWritten { faults.append("the knock armed the assist") }
+            if ticks % 300 == 0, controller.version != kept {
+                kept = controller.version
+                coming = (kept, now + dice.between(0.05, 2))
+            }
+            if let (version, at) = coming, now >= at {
+                coming = nil
+                if bike.isReady { hear(version) }
+            }
+            if ticks % 3 == 0 { look() }
+            check()
+        }
+
+        mutating func look() {
+            knock.link(bike, now: now)
+            switch knock.tick(now) {
+            case let .send(code):
+                if write != nil { faults.append("two writes at once") }
+                if !(code == 1 || (3...11).contains(code)) { faults.append("code \(code)") }
+                if bike.assist != .off || bike.isLockRunning || !bike.isReady { faults.append("code \(code) while it may not") }
+                if AmpLimit.step(version: told) == nil { faults.append("code \(code) to an unknown firmware") }
+                ordered.append(code)
+                let wait = dice.between(0.01, slowest), lands = now + dice.between(0, wait)
+                if isArmed {
+                    write = (code, nil, .notSent, now + 0.01)
+                } else if dice.chance(trouble) {
+                    switch dice.pick(5) {
+                    case 0: write = (code, nil, .failed, now + wait)
+                    case 1: write = (code, lands, .failed, now + wait)
+                    case 2: write = (code, dice.chance(0.5) ? now + dice.between(0, 2.9) : nil, .noAnswer, now + 3)
+                    case 3:
+                        let late = dice.between(0.3, 2.9)
+                        write = (code, now + dice.between(0, late), .confirmed, now + late)
+                    default: write = (code, nil, .notSent, now + 0.01)
+                    }
+                } else {
+                    write = (code, lands, .confirmed, now + wait)
+                }
+            case .ask:
+                // A history read: what the controller said last.
+                asks += 1
+                if coming == nil { coming = (kept, now + 0.1) }
+            case nil: break
+            }
+        }
+
+        private mutating func check() {
+            let pair = taken.suffix(2)
+            if pair.count == 2, let a = pair.first!, let b = pair.last!, a >= 2 && b >= 2 { faults.append("\(a) and \(b) in a row") }
+            if case let .on(step) = knock.status {
+                if AmpLimit.version(step) != told { faults.append("it says \(step), and the bike said \(told ?? 0)") }
+            }
+            if case .on = knock.status, bike.assist != .off { faults.append("on beside the assist") }
+        }
+
+        mutating func arm() { if bike.isReady && !isArmed { (isArmed, assistNext, hearsAt) = (true, now, now + dice.between(0, 0.05)) } }
+        /// STOP, armed or not: 0, for 0.3 s at least, before anything of the knock.
+        mutating func stop() {
+            guard bike.isReady && stopsAt == .infinity else { return }
+            (isArmed, assistNext, stopsAt) = (true, .infinity, now + 0.3)
+            hearsAt = min(hearsAt, now + dice.between(0, 0.05))
+        }
+        mutating func drop() {
+            bike.isReady = false
+            if isArmed || hearsAt < .infinity { bike.assist = isArmed ? .lost : .off }
+            (isArmed, hearsAt, stopsAt) = (false, .infinity, .infinity)
+            // What is under way arrives or does not, and the app hears at once that it failed.
+            if let w = write {
+                if let lands = w.lands, dice.chance(0.5), lands < now + 0.2 {
+                    display = w.code
+                    taken.append(w.code)
+                }
+                write = nil
+                knock.written(.failed, now: now)
+            }
+            knock.link(bike, now: now)
+            hear(nil)
+        }
+        mutating func back() {
+            guard !bike.isReady else { return }
+            bike.isReady = true
+            knock.link(bike, now: now)
+            coming = nil
+            kept = controller.version
+            hear(kept)
+        }
+        mutating func restart() {
+            controller = LimitController()
+        }
+    }
+
+    /// Every step from every other one, with the display's byte at 0 and at 1.
+    func testEveryStepArrivesFromBothRests() {
+        var seed = 0
+        for rest in [0, 1] {
+            for from in 0...4 {
+                for to in 0...4 where to != from {
+                    for _ in 0..<6 {
+                        seed += 1
+                        var world = World(seed: seed, rest: rest)
+                        world.choose(from)
+                        world.pass(9)
+                        XCTAssertEqual(world.knock.status, .on(from))
+                        let before = world.ordered.count
+                        world.choose(to)
+                        world.pass(9)
+                        XCTAssertEqual(world.knock.status, .on(to), "\(rest) \(from) \(to)")
+                        XCTAssertEqual(Array(world.ordered[before...]), [1, 7 - to, 1, 11 - to, 1])
+                        XCTAssertEqual(world.controller.knocks, from == 4 ? [to] : [from, to], "one knock each")
+                        XCTAssertEqual(world.faults, [])
+                    }
+                }
+            }
+        }
+    }
+
+    func testAHigherStepOnlyWithTheThrottleClosed() {
+        var world = World(seed: 5, rest: 0)
+        world.choose(0)
+        world.pass(9)
+        world.isThrottleOpen = true
+        world.choose(3)
+        world.pass(60)
+        XCTAssertEqual(world.controller.inForce, 0)
+        XCTAssertEqual(world.knock.status, .throttle(0, for: 3))
+        world.isThrottleOpen = false
+        world.pass(6)
+        XCTAssertEqual(world.knock.status, .on(3))
+        // A lower one does not wait.
+        world.isThrottleOpen = true
+        world.choose(1)
+        world.pass(9)
+        XCTAssertEqual(world.knock.status, .on(1))
+        XCTAssertEqual(world.faults, [])
+    }
+
+    /// As slow as the rule allows and a little slower: whatever the app takes for a whole knock is one for the controller as well.
+    func testWhatTheAppTakesForWholeIsWhole() {
+        var whole = 0
+        for seed in 0..<1500 {
+            var world = World(seed: seed, rest: seed % 2)
+            world.slowest = 0.05 + 0.7 * Double(seed % 97) / 97
+            let to = seed % 4
+            world.choose(to)
+            for _ in 0..<2500 {
+                world.pass(0.01)
+                guard case .waiting = world.knock.status else { continue }
+                whole += 1
+                XCTAssertEqual(world.controller.wanted, to, "seed \(seed), slowest \(world.slowest)")
+                break
+            }
+            XCTAssertEqual(world.faults, [], "seed \(seed)")
+        }
+        XCTAssertGreaterThan(whole, 700)
+    }
+
+    /// Taps, failures, late answers, lost links, ARM, lock codes, the background and restarts, at any moment.
+    func testNothingBadInAnyOrder() {
+        var on = 0, knocks = 0, armed = 0
+        for seed in 0..<3000 {
+            var world = World(seed: seed + 10_000, rest: seed % 2)
+            world.trouble = [0, 0.05, 0.25, 0.6][seed % 4]
+            world.slowest = [0.08, 0.3, 0.7][seed % 3]
+            for _ in 0..<12 {
+                switch world.dice.pick(14) {
+                case 0...5: world.choose(world.dice.pick(5))
+                case 6: world.isThrottleOpen.toggle()
+                case 7: world.drop()
+                case 8: world.arm()
+                case 9: world.stop()
+                case 10: world.bike.isLockRunning.toggle()
+                case 11: world.bike.isAway.toggle()
+                case 12: world.restart()
+                default: world.back()
+                }
+                world.pass(world.dice.chance(0.6) ? world.dice.between(0.01, 1.2) : world.dice.between(1, 6))
+            }
+            XCTAssertEqual(world.faults.prefix(3), [], "seed \(seed + 10_000)")
+            armed += world.hasAssistWritten ? 1 : 0
+            // At peace again, whatever happened, one choice works and is told truly.
+            world.trouble = 0
+            world.slowest = 0.08
+            world.isThrottleOpen = false
+            world.back()
+            world.stop()
+            (world.bike.isLockRunning, world.bike.isAway) = (false, false)
+            world.pass(12)
+            let to = world.dice.pick(5)
+            world.choose(to)
+            world.pass(12)
+            XCTAssertEqual(world.controller.inForce, to, "seed \(seed + 10_000)")
+            XCTAssertEqual(world.controller.wanted, to, "seed \(seed + 10_000)")
+            if world.knock.status == .on(to) { on += 1 }
+            XCTAssertEqual(world.faults.prefix(3), [], "seed \(seed + 10_000)")
+            XCTAssertTrue(Set(world.controller.knocks).isSubset(of: world.goals), "only what somebody chose")
+            knocks += world.controller.knocks.count
+        }
+        XCTAssertGreaterThan(knocks, 2500)
+        XCTAssertGreaterThan(armed, 500)
+        XCTAssertEqual(on, 3000)
+    }
+}

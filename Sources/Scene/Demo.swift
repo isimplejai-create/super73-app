@@ -15,6 +15,9 @@ enum Demo: String {
     case roadRoute, roadCentre, roadNoReading
     /// A route that begins further on, and one that never came.
     case roadJoin, roadNoRoute
+    /// The amp limit: 15 A in force, being sent, not reported yet, a higher one that waits for the throttle, and no word from the bike.
+    /// Grey it is on every other picture of the page.
+    case roadLimit, roadLimitSending, roadLimitWaiting, roadLimitThrottle, roadLimitUnsure
     /// A picked spot, and a search with made-up answers.
     case spot, search
     /// A ride from the list: with its path, from before there were paths, with a finger in a tunnel, and with a finger on its amps.
@@ -32,6 +35,8 @@ enum Demo: String {
     case wheelieMain, failed
     /// As it looks while the assist runs, and after a fault. Nothing is armed: there is no bike and no sensor here.
     case wheelieArmed, wheelieFaulted
+    /// Armed, with the firmware that has the amp limit.
+    case wheelieFull
     /// No picture: LoopTiming runs, on the wheelie screen, on the bike, and on the riding page.
     case timing
     case noRides, underway, ridesList, undo, energy
@@ -51,7 +56,7 @@ enum Demo: String {
         let silence = self == .noReading || self == .roadNoReading ? 5.0 : 0
         var time = 0.0
         model.clock = { time }
-        model.settings.acknowledgedR341 = [.wheelieMain, .wheelieArmed, .wheelieFaulted, .wheelieSettings, .timing].contains(self)
+        model.settings.acknowledgedR341 = [.wheelieMain, .wheelieArmed, .wheelieFaulted, .wheelieFull, .wheelieSettings, .timing].contains(self)
         model.settings.keyHex = ""
         fillRides(model)
         let phases: [Demo: LinkPhase] = [.connect: .idle, .key: .signInRefused, .signInRefused: .signInRefused, .bluetoothOff: .poweredOff]
@@ -81,7 +86,9 @@ enum Demo: String {
         model.rememberedName = "RX display"
         model.handle(.phase(.ready))
         model.handle(.firmwareRevision("221122"))
-        model.handle(.record(.versions(controller: 346, bms: 0), raw: [0xFA, 0xFA, 0, 0, 1, 0x5A, 0, 0, 0, 0]))
+        let version = self == .roadLimit ? 353 : self == .roadLimitThrottle ? 354 : isLimit || self == .wheelieFull ? 350 : 346
+        model.handle(.record(.versions(controller: UInt32(version), bms: 0), raw: [0xFA, 0xFA, 0, 0, 1, UInt8(version & 255), 0, 0, 0, 0]))
+        if isLimit { showLimit(model) }
         model.handle(.record(.display(stm: 310, variant: 230), raw: [0xFC, 0xFC, 0, 1, 0x36, 0xE6, 0, 0, 0, 0]))
         model.handle(.record(.odometer(meters: 663_000), raw: []))
         model.handle(.ackStats(medianMs: 41, lastMs: 38))
@@ -92,6 +99,8 @@ enum Demo: String {
             if self == .noReading && t > 84 && t < 89 { continue }
             var given = mA
             if (self == .under || isRoad && !rides) && t > 113 { given = 0 }
+            // What a limit of 15 A leaves of it.
+            if self == .roadLimit { given = min(given, 14_800) }
             if self == .charging { given = t > 70 ? -2100 : 0 }
             model.handle(.record(.unknown(id: 0x0401), raw: Self.record(0x0401, mV, -given)))
         }
@@ -151,6 +160,7 @@ enum Demo: String {
     }
 
     var isRoad: Bool { rawValue.hasPrefix("road") || self == .spot || self == .search }
+    private var isLimit: Bool { rawValue.hasPrefix("roadLimit") }
     /// It moves, so the riding page comes by itself.
     private var rides: Bool { isRoad && ![.roadParked, .roadSatellite, .roadRoute, .roadNoReading, .roadJoin, .spot, .search].contains(self) }
     private var isPath: Bool { [.ridePath, .ridePathGap, .ridePathDot].contains(self) }
@@ -233,7 +243,7 @@ enum Demo: String {
 
     /// What WheelieController would say while the assist runs.
     private var running: WheelieSnapshot? {
-        guard self == .wheelieArmed || self == .wheelieFaulted else { return nil }
+        guard self == .wheelieArmed || self == .wheelieFaulted || self == .wheelieFull else { return nil }
         var snap = WheelieSnapshot()
         snap.mode = .armed
         snap.canStop = true
@@ -263,7 +273,7 @@ enum Demo: String {
         case .controller, .oldController, .key, .wheelieSettings, .parkLock, .diagnostics, .lockReady, .lockRunning, .lockSent, .lockStopped,
              .lockRefused, .lockLost: return .controller
         case .rides, .oldRides, .noRides, .underway, .rideEnded: return .rides
-        case .wheelie, .wheelieMain, .wheelieArmed, .wheelieFaulted, .timing: return .wheelie
+        case .wheelie, .wheelieMain, .wheelieArmed, .wheelieFaulted, .wheelieFull, .timing: return .wheelie
         default: return .bike
         }
     }
@@ -282,6 +292,21 @@ enum Demo: String {
         case .diagnostics: pit.open(.diagnostics)
         case .connect: pit.open(.connect)
         default: break
+        }
+    }
+
+    /// The real rules, with a bike that confirms every code at once and then says nothing more, and a clock of its own.
+    private func showLimit(_ model: AppModel) {
+        var time = 0.0
+        model.limit.clock = { time }
+        model.limit.send = { _, done in done(.confirmed) }
+        model.limit.ask = {}
+        guard self != .roadLimit else { return }
+        model.setLimit(self == .roadLimitThrottle ? 2 : 1)
+        let seconds = self == .roadLimitSending ? 1.0 : self == .roadLimitUnsure ? 14 : 5
+        for _ in 0..<Int(seconds / 0.05) {
+            time += 0.05
+            model.limit.look()
         }
     }
 

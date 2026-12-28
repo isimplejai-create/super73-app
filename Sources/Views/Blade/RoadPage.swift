@@ -59,11 +59,8 @@ struct RoadPage: View {
             if let turn, let area = g.turn { TurnBand(turn: turn, isMetric: unit == .kmh).filling(area) }
             if let area = g.legend { AmpLegend().filling(area) }
             numbers(g)
-            LimitSlider(grid: g, state: AmpLimit.state(version: model.controllerVersionRaw.map(Int.init), isAssistActive: model.wheelieSnap.mode.isActive),
-                        value: nil, amps: model.reading.map(PowerSeries.amps.full), accent: accent,
-                        onTouch: { touch(.limit, $0) },
-                        // Part 3 sends it from here. Until then the slider is grey and never says anything.
-                        onSet: { _ in })
+            LimitSlider(grid: g, state: model.limitState, amps: model.reading.map(PowerSeries.amps.full), accent: accent,
+                        onTouch: { touch(.limit, $0) }, onSet: { model.setLimit($0) })
                 .accessibilityHidden(hasSheet)
             if hasSheet { PlaceSheet(way: way, grid: g, from: model.position?.spot, isMetric: unit == .kmh, accent: accent, onClear: clear).transition(.opacity) }
             row(g)

@@ -6,7 +6,7 @@ root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$root"
-cp Sources/Core/LockCode.swift Sources/Core/LockVisit.swift Sources/App/LockStep.swift ci/lock_link/*.swift "$work/"
+cp Sources/Core/{LockCode,LockVisit,LimitKnock,AmpLimit}.swift Sources/App/LockStep.swift ci/lock_link/*.swift "$work/"
 sed 's/^import UIKit$/import Foundation/' Sources/App/LockRunner.swift > "$work/LockRunner.swift"
 sed 's/^import CryptoKit$/enum Insecure { enum SHA1 { static func hash(data: Data) -> [UInt8] { [] } } }/' \
   Sources/Protocol/BikeProtocol.swift > "$work/BikeProtocol.swift"

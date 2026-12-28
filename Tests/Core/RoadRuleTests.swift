@@ -146,25 +146,4 @@ final class RoadRuleTests: XCTestCase {
         fresh.open()
         XCTAssertTrue(fresh.page.isOpen && fresh.page.isParked, "location is off")
     }
-
-    // MARK: The amp limit
-
-    func testTheLimitIsGreyUntilTheBikeHasTheFirmware() {
-        XCTAssertEqual(AmpLimit.steps, [10, 15, 20, 30, nil])
-        XCTAssertEqual(AmpLimit.steps.map(AmpLimit.name), ["10", "15", "20", "30", "Full"])
-        for version in [nil, 0, 341, 345, 346, 999] {
-            for active in [false, true] {
-                let state = AmpLimit.state(version: version, isAssistActive: active)
-                XCTAssertFalse(state.isOn)
-                XCTAssertEqual(state.note, "Needs new bike firmware. No limit is on.")
-            }
-        }
-    }
-
-    func testWithTheFirmwareOnlyTheAssistIsInItsWay() {
-        XCTAssertEqual(AmpLimit.state(version: 900, isAssistActive: false, supported: [900]), .init(isOn: true, note: nil))
-        XCTAssertEqual(AmpLimit.state(version: 900, isAssistActive: true, supported: [900]),
-                       .init(isOn: false, note: "Off while the wheelie assist runs."))
-        XCTAssertFalse(AmpLimit.state(version: 346, isAssistActive: false, supported: [900]).isOn)
-    }
 }

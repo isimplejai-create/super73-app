@@ -1,35 +1,38 @@
 # STATUS (resume here)
 
-Native iPhone app for the SUPER73 RX (display build 221122, protocol v1) with controller firmware r341, r345 or r346.
+Native iPhone app for the SUPER73 RX (display build 221122, protocol v1) with controller firmware r341, r345, r346 or r350.
 Updated 2026-12-28.
 
 ## Now: the redesign, branch `blade`
 - Stage 1 is written: the living bike, the opening, the exploded view, the live amps chart, all of build 8's
   controls in their new places (`docs/build8-features.md`), and the three buttons for the park lock and the 20 mph cap.
-- Build 8 on `main` stays the version to fall back to. Its Bluetooth, wheelie and protocol files are unchanged here, but for one
-  reviewed addition at the end of `BikeLink.swift` (`ci/frozen.sh`). Saved rides and settings keep their format.
+- Build 8 on `main` stays the version to fall back to. Its Bluetooth, wheelie and protocol files are unchanged here, but for two
+  reviewed additions at the end of `BikeLink.swift` and r350 among the accepted versions (`ci/frozen.sh`). Saved rides and settings keep their format.
 - README.md describes the app as it is on this branch. The dated sections at the end of this file are history: "tab", "Assist
   buttons" and "Settings > Park lock" there mean build 8's screens.
 - Never tried on a phone: the drawing at 120 frames a second, tilt, haptics, real heat, Low Power Mode, GPS, the map and the hold that
-  leaves the riding page. Never tried on the bike: everything, the lock codes above all.
-- Map stage: the path of a ride is recorded, one riding page has the map, the numbers and the amp limit slider (grey: no
-  firmware has it), and there are past rides on a map, picked places and directions. A ride that nobody ends is over 24 hours after the
+  leaves the riding page. Never tried on the bike: everything, the lock codes and the amp limit above all.
+- Map stage: the path of a ride is recorded, one riding page has the map, the numbers and the amp limit slider (grey
+  without firmware r350), and there are past rides on a map, picked places and directions. A ride that nobody ends is over 24 hours after the
   bike was last ridden. The whole stage was reviewed, and what the review found is fixed (M4).
-- Next: the first try on the phone. Then the amp limit in the firmware, after the owner's OK to its plan.
+- Amp limit: the app half is written (README, "Amp limit"). It needs controller firmware r350, which is not in this repository.
+- Next: the first try on the phone.
 
 ## On the bike, before riding
 - [ ] The display leaves a field alone when it gets 0xFF (read from its code, never tried). The lights and the level slide show it
       first; ride-test step 6.2 shows it for the assist.
-- [ ] The display reports controller version 341, 345 or 346 (record FAFA).
+- [ ] The display reports controller version 341, 345, 346 or 350 to 354 (record FAFA).
 - [ ] Battery % and speed match the bike's own screen.
 - [ ] Battery amps go up when the bike pulls and are "under 0.3 A" when it stands with the light off (record 0401).
 - [ ] Median write time in the mount. The app refuses ARM at 80 ms or more.
 - [ ] Part 6 of `r341-ride-tests.txt` on the stand, with the app in place of the page.
 - [ ] The lock codes, each one first on the stand.
+- [ ] The amp limit, first on the stand: each step is reported within 5 s after it was sent, a higher one only with the throttle closed,
+      Full after ARM and STOP and after switching off, and the amps stay under it.
 
 ## How to resume
-Read README.md. Before a push run `ci/linux_tests.sh`, `ci/frozen.sh`, `ci/frozen_test.sh`, `ci/lock_link.sh` and
-`python3 reference/test_protocol_ref.py`. PREP-REPORT.md has the page-versus-app comparison for the wheelie assist.
+Read README.md. Before a push run `ci/linux_tests.sh`, `ci/frozen.sh`, `ci/frozen_test.sh`, `ci/lock_link.sh`,
+`ci/limit_link.sh` and `python3 reference/test_protocol_ref.py`. PREP-REPORT.md has the page-versus-app comparison for the wheelie assist.
 After changing `reference/protocol_ref.py` run `python3 reference/gen_vectors.py`. If the page changes, run
 `node reference/page_trace.mjs <wheelie-assist.html> <wz_codes.json>` and update the hash in the test. Keep
 `Sources/Protocol` and `reference/protocol_ref.py` the same, step by step.

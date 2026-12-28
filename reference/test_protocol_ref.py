@@ -64,7 +64,9 @@ class Packets(unittest.TestCase):
         self.assertEqual(P.controller_version_status(341), ("accepted", 341))
         self.assertEqual(P.controller_version_status(345), ("accepted", 345))
         self.assertEqual(P.controller_version_status(346), ("accepted", 346))
-        for v in (339, 340, 342, 343, 344, 347):
+        for v in (350, 351, 352, 353, 354):                 # r350: Full, 30 A, 20 A, 15 A, 10 A
+            self.assertEqual(P.controller_version_status(v), ("accepted", v))
+        for v in (339, 340, 342, 343, 344, 347, 348, 349, 355):
             self.assertEqual(P.controller_version_status(v), ("other", v))
         self.assertEqual(P.controller_version_status(833), ("unknown", 833))    # r342d after a recorded run
         for other in (339, 340, 342):

@@ -132,7 +132,7 @@ private struct WheelieSettingsPage: View {
                 }
                 Blade.rule.frame(height: 1)
                 Toggle(isOn: $model.settings.acknowledgedR341) {
-                    Words("r341, r345 or r346 is flashed (shows the wheelie screen)", Blade.Size.row, .regular, Blade.ink)
+                    Words("r341, r345, r346 or r350 is flashed (shows the wheelie screen)", Blade.Size.row, .regular, Blade.ink)
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     Toggle(isOn: $model.allowUnreadableVersion) {
@@ -145,7 +145,7 @@ private struct WheelieSettingsPage: View {
             .disabled(isBusy)
             .toggleStyle(BoltStyle(accent: accent))
             Words("The last switch can be turned on only while connected, and it goes off when the bike disconnects. Use it only if "
-                + "you flashed r341, r345 or r346 yourself. A bike that reports any other version is always refused.")
+                + "you flashed r341, r345, r346 or r350 yourself. A bike that reports any other version is always refused.")
         } side: {}
     }
 }

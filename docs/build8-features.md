@@ -121,7 +121,7 @@ are byte for byte the same (`ci/frozen.sh`).
 | Limit angle, 6 to 34 degrees in steps of 2 | `SettingsView.swift:72-74` | Page "Wheelie settings" | `SettingsPages.swift:113` |
 | Max power: 50, 62, 75, 88 or 100 % | `SettingsView.swift:75-79` | The same | `SettingsPages.swift:123` |
 | "First-ride settings (10°, 50 %)" | `SettingsView.swift:80` | The same | `SettingsPages.swift:129` |
-| Switch: r341, r345 or r346 is flashed | `SettingsView.swift:81` | The same | `SettingsPages.swift:135` |
+| Switch: r341, r345 or r346 is flashed (now also r350) | `SettingsView.swift:81` | The same | `SettingsPages.swift:135` |
 | Switch: allow ARM when the version cannot be read | `SettingsView.swift:82` | The same | `SettingsPages.swift:139` |
 | Off without a connection | `SettingsView.swift:83` | The same, with the reason | `SettingsPages.swift:141` |
 | Heading "Wheelie assist" | `SettingsView.swift:85` | Title "Wheelie settings" | `SettingsPages.swift:110` |

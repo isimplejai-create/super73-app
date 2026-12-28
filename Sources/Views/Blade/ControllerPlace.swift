@@ -38,7 +38,7 @@ struct ControllerPlace: View {
         var assist = "not known"
         switch model.versionStatus {
         case let .accepted(n):
-            fact.number = String(n)
+            fact.number = String(AmpLimit.firmware(n))
             assist = "accepted"
         case let .other(n):
             fact.number = String(n)
@@ -110,6 +110,12 @@ private struct SettingsList: View {
             Blade.rule.frame(height: 1)
 
             VStack(alignment: .leading, spacing: 8) {
+                Words("Amp limit", Blade.Size.row)
+                ForEach(Self.ampLimit, id: \.self) { Words($0) }
+            }
+            Blade.rule.frame(height: 1)
+
+            VStack(alignment: .leading, spacing: 8) {
                 Words("Rides and maps", Blade.Size.row)
                 ForEach(Self.maps, id: \.self) { Words($0) }
             }
@@ -118,6 +124,12 @@ private struct SettingsList: View {
             Words(AppBuild.label(info: Bundle.main.infoDictionary), Blade.Size.note)
         } foot: {}
     }
+
+    private static let ampLimit = [
+        "With controller firmware r350 you can set the most battery amps on the riding page: 10, 15, 20, 30 or Full. The bike goes slower and uses less. The app sends it, and the page shows what the bike reports.",
+        "A lower limit counts at once. A higher one counts when you let go of the throttle. The bike keeps the limit until it is switched off, also without the phone. Then it is Full again.",
+        "The wheelie assist and the limit never run together. ARM sets Full, and it stays Full afterwards.",
+    ]
 
     private static let maps = [
         "The app records the path of a ride only while the ride runs, also with the phone locked. The path stays on this iPhone, is kept out of backups, and goes when you delete the ride.",

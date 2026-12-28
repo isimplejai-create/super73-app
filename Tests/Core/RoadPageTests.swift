@@ -197,13 +197,23 @@ final class RoadPageTests: XCTestCase {
     func testWordsAroundTheSliderFit() {
         for (name, layout) in phones {
             let g = RoadGrid(layout), all = layout.width - 2 * ScreenGrid.margin
-            for note in [AmpLimit.needsFirmware, AmpLimit.assistRuns] {
+            var states: [LimitKnock.Status] = [.unread, .unsupported, .assist, .assistLost, .lock(0), .sending(4, to: 0), .waiting(4, for: 0), .throttle(0, for: 4)]
+            for step in 0...4 { states += [.on(step), .unconfirmed(step)] }
+            for note in states.map({ AmpLimit.state($0).note }) {
                 XCTAssertLessThanOrEqual(width(note, 17 * RoadGrid.mostNote), all, "\(name): \(note)")
             }
             XCTAssertLessThanOrEqual(width("Amp limit", 22, "SemiBold") + 16 + width("now charging", 20) + 6 + width("12.3 A", 34, "SemiBold"), all, name)
             XCTAssertGreaterThan(g.back.right, ScreenGrid.margin + width("Back to the bike", 20 * TextFit.mostPlaced))
             XCTAssertLessThan(width("Map", 20 * TextFit.mostPlaced, "SemiBold") + 24 + width("Satellite", 20 * TextFit.mostPlaced, "SemiBold") + ScreenGrid.margin, g.look.width, name)
             XCTAssertLessThan(width(RideWatch.holdWords, 20 * RoadGrid.mostNote), all, name)
+        }
+    }
+
+    /// Beside "Back to the bike", over the wheelie screen, at the largest text that screen takes (WheelieHost).
+    func testWhatArmingDoesToTheLimitFitsBesideTheWayBack() {
+        for (name, wide, scale) in [("Pro", 402.0, 1.4), ("SE", 375, 1.4), ("SE zoomed", 320, 1)] {
+            let both = width("Back to the bike", 20 * scale) + 16 + width(AmpLimit.armed, 15 * scale)
+            XCTAssertLessThanOrEqual(both, wide - 2 * ScreenGrid.margin, name)
         }
     }
 
@@ -283,6 +293,14 @@ final class RoadPageTests: XCTestCase {
         XCTAssertEqual(told, [2])
         slide.down(track.x(2), isOn: true)
         XCTAssertNil(slide.up(track, from: 2), "nothing new")
+        // From the step that was asked for, not from the one in force: so the way back to that one is told as well.
+        slide.down(track.x(4), isOn: true)
+        XCTAssertEqual(slide.up(track, from: 2), 4)
+        XCTAssertEqual(AmpLimit.state(.throttle(0, for: 2)).chosen, 2)
+        XCTAssertEqual(AmpLimit.state(.on(1)).chosen, 1)
+        // The bike has not said that it is at Full, so Full can be asked for.
+        slide.down(track.x(4), isOn: true)
+        XCTAssertEqual(slide.up(track, from: AmpLimit.state(.unconfirmed(4)).chosen), 4)
     }
 
     func testAFingerThatIsTakenAwaySetsNothing() {

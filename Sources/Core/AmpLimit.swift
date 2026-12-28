@@ -1,25 +1,58 @@
 import Foundation
 
-/// The slider for the most battery amps. No firmware can do it yet, so it is grey and sends nothing. This is the one place
-/// that says so; a firmware with the limit is switched on here by its number.
+/// The most battery amps that the bike may take. The controller holds the limit, from firmware r350 on. It says the one in force in
+/// its version number: 350 is Full, 351 is 30 A, and so on to 354 for 10 A. That number is the only thing the slider believes.
 enum AmpLimit {
-    struct State: Equatable {
-        var isOn: Bool
-        /// Why it is grey.
-        var note: String?
-    }
-
     /// Nil is "Full": no limit.
     static let steps: [Int?] = [10, 15, 20, 30, nil]
+    static let full = 4
     static func name(_ step: Int?) -> String { step.map(String.init) ?? "Full" }
+    /// In a sentence.
+    static func words(_ step: Int) -> String { steps[step].map { "\($0)\u{00A0}A" } ?? "Full" }
 
-    static let supported: Set<Int> = []
+    static let supported = Set(350...354)
+    static func version(_ step: Int) -> Int { 354 - step }
+    static func step(version: Int?) -> Int? { version.flatMap { supported.contains($0) ? 354 - $0 : nil } }
+    /// The X of the knock 1, X, 1, X + 4, 1 (`LimitKnock`).
+    static func code(_ step: Int) -> Int { 7 - step }
+    /// All five numbers are one firmware, so that is what the rider reads.
+    static func firmware(_ version: Int) -> Int { supported.contains(version) ? 350 : version }
+
+    /// How the slider looks.
+    struct State: Equatable {
+        /// False is grey: it does not move and sends nothing.
+        var isOn = false
+        /// The step in force, as the bike said it.
+        var step = AmpLimit.full
+        /// The step that was asked for and is not in force yet.
+        var wanted: Int?
+        var note = AmpLimit.unread
+        /// False when the bike may have another limit than the one shown. Then that one can be chosen too.
+        var isSure = true
+
+        /// Where a choice counts from: what is there already need not be sent. Nil when every step is a new one.
+        var chosen: Int? { isSure ? wanted ?? step : nil }
+    }
+
     static let needsFirmware = "Needs new bike firmware. No limit is on."
-    static let assistRuns = "Off while the wheelie assist runs."
+    static let unread = "Can't confirm a limit. No version read yet."
+    static let assistRuns = "Off while the wheelie assist is on."
+    static let assistLost = "Off. First tap STOP on the Wheelie screen."
+    static let lockRuns = "Off while the lock code is sent."
+    static let armed = "Amp limit: Full while armed."
 
-    /// `version`: the controller's build number as the bike reported it on this connection. Nil when it has not.
-    static func state(version: Int?, isAssistActive: Bool, supported: Set<Int> = supported) -> State {
-        guard let version, supported.contains(version) else { return State(isOn: false, note: needsFirmware) }
-        return isAssistActive ? State(isOn: false, note: assistRuns) : State(isOn: true, note: nil)
+    static func state(_ status: LimitKnock.Status) -> State {
+        switch status {
+        case .unread: return State()
+        case .unsupported: return State(note: needsFirmware)
+        case .assist: return State(note: assistRuns)
+        case .assistLost: return State(note: assistLost)
+        case let .lock(step): return State(step: step, note: lockRuns)
+        case let .on(step): return State(isOn: true, step: step, note: step == full ? "Full. No limit is on." : "On. The bike says \(words(step)).")
+        case let .sending(step, wanted): return State(isOn: true, step: step, wanted: wanted, note: "Sending.")
+        case let .waiting(step, wanted): return State(isOn: true, step: step, wanted: wanted, note: "Waiting for the bike.")
+        case let .throttle(step, wanted): return State(isOn: true, step: step, wanted: wanted, note: "Let go of the throttle to raise it.")
+        case let .unconfirmed(step): return State(isOn: true, step: step, note: "Can't confirm. The bike may still be on \(words(step)).", isSure: false)
+        }
     }
 }

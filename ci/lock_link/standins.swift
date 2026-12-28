@@ -32,6 +32,7 @@ final class BikeLink {
     var isReady = true, haveBikeState = true, telemetryOn = true, wheelieActive = false, isIdle = true
     var control = ControlState(assist: 2), stepper = AssistStepper()
     var writes: [(Int, Double)] = [], ack = 0.05, end = WriteEnd.confirmed
+    var levelWriteOpen: Bool { stepper.writing }
     static let levelNotConfirmed = "The bike has not confirmed the new assist level."
 
     func now() -> Double { ProcessInfo.processInfo.systemUptime }

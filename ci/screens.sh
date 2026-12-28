@@ -105,6 +105,13 @@ ridePathGap ridePath
 ridePathDot ridePath
 largeRidePath ridePathDot
 largeRoadRoute roadRoute
+roadLimit roadMoving
+roadLimitSending roadLimit
+roadLimitWaiting roadLimitSending
+roadLimitThrottle roadLimitWaiting
+roadLimitUnsure roadLimitWaiting
+largeRoadLimit roadLimitUnsure
+wheelieFull wheelieArmed
 '
 status=0
 [ "$only" = small ] || large=$(pick 'iPhone 16 Pro' 'iPhone 17 Pro' 'iPhone 17' 'iPhone 16')

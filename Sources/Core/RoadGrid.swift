@@ -160,8 +160,8 @@ struct LimitSlide: Equatable {
     /// It can become grey under a finger.
     mutating func follow(isOn: Bool) { if !isOn { finger = nil } }
 
-    /// The new step, or nil if there is none.
-    mutating func up(_ track: LimitTrack, from now: Int) -> Int? {
+    /// The new step, or nil if there is none. `now`: the one that is there already.
+    mutating func up(_ track: LimitTrack, from now: Int?) -> Int? {
         guard let x = finger else { return nil }
         finger = nil
         let i = track.step(at: x)

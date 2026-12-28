@@ -83,3 +83,11 @@ roadTouched  90  -demo roadTouched
 oldController  60  -demo oldController
 roadJoin  90  -demo roadJoin
 roadNoRoute  90  -demo roadNoRoute
+# The amp limit. The one of the wheelie screen is compared with wheelieArmed, so it is a multiple of 3 lines behind it.
+roadLimit  90  -demo roadLimit
+roadLimitSending  90  -demo roadLimitSending
+wheelieFull  60  -demo wheelieFull
+roadLimitWaiting  90  -demo roadLimitWaiting
+roadLimitThrottle  90  -demo roadLimitThrottle
+roadLimitUnsure  90  -demo roadLimitUnsure
+largeRoadLimit  90  -demo roadLimitUnsure -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL

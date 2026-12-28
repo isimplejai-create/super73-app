@@ -24,7 +24,7 @@ struct BladeRoot: View {
         ZStack {
             Color.black.ignoresSafeArea()
             if !pit.here.hasScene {
-                WheelieHost(onBack: leaveWheelie).transition(.identity)
+                WheelieHost(hasAmpLimit: AmpLimit.step(version: model.controllerVersionRaw.map(Int.init)) != nil, onBack: leaveWheelie).transition(.identity)
             } else {
                 // The fades are in here, so they cannot reach the change to and from the wheelie screen.
                 ZStack { bike }

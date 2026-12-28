@@ -501,7 +501,7 @@ extension LockCode {
             case .displayUnread: return "The display's build is not read yet."
             case let .display(build): return "The display has build \(build), not 221122."
             case .versionUnread: return "The controller version is not read yet."
-            case .version: return "The controller version is not 341, 345 or 346."
+            case .version: return "The controller version is not 341, 345, 346 or 350."
             case .level: return "No level read yet."
             case .assist: return "The wheelie assist is active."
             case .wheelieOpen: return "The wheelie screen is open."

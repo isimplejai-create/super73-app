@@ -821,4 +821,21 @@ extension BikeLink {
         }
         queue.async { attempt(20) }
     }
+
+    /// Writes one code of the amp limit's knock to the drive-mode byte, and leaves the level and the lights alone. LimitKnock decides
+    /// which and when. 0 is the assist's word for off and 2 could arm it, so neither can leave from here. Nothing is written while the
+    /// assist has the byte, while a level of a lock code is open, or while anything else is under way: then the answer is .notSent, and
+    /// LimitKnock asks again a moment later. So no code ever waits in the line, where ARM or STOP would have to wait behind it.
+    /// `done` comes once, on the main queue.
+    func writeLimitCode(_ code: Int, done: @escaping (LimitKnock.Answer) -> Void) {
+        queue.async {
+            guard code == 1 || (3...11).contains(code), self.isReady, !self.wheelieActive, !self.levelWriteOpen, self.isIdle else {
+                DispatchQueue.main.async { done(.notSent) }
+                return
+            }
+            self.writeControl(light: nil, assist: nil, mode: code, done: { end, _ in
+                DispatchQueue.main.async { done(end == .confirmed ? .confirmed : end == .failed ? .failed : .noAnswer) }
+            })
+        }
+    }
 }

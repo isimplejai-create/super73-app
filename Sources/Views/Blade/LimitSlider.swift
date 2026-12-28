@@ -1,22 +1,22 @@
 import SwiftUI
 
-/// The most battery amps, as a block in a milled slot. Grey, it stands at "Full", does not move and sends nothing. `AmpLimit`
-/// decides which it is, and a firmware with the limit only has to be named there. The new step is told once, when the finger lifts.
+/// The most battery amps, as a block in a milled slot. The block stands where the bike says that the limit is, and only the bike moves
+/// it. A finger moves a hollow plate, and that stays at the wanted step until the bike reports it. The new step is told once, when
+/// the finger lifts. Grey, nothing moves and nothing is sent. `AmpLimit` decides which it is and what the line above says.
 struct LimitSlider: View {
     @Environment(\.wordScale) private var scale
     let grid: RoadGrid
     let state: AmpLimit.State
-    /// The limit the bike has. Nil is "Full".
-    let value: Int?
     /// The battery amps now, in the bike's words. Nil without a reading.
     let amps: String?
     let accent: Color
     let onTouch: (Bool) -> Void
-    let onSet: (Int?) -> Void
+    let onSet: (Int) -> Void
     @State private var slide = LimitSlide()
 
     private var track: LimitTrack { LimitTrack(width: grid.limit.width) }
-    private var step: Int { AmpLimit.steps.firstIndex(of: value) ?? AmpLimit.steps.count - 1 }
+    /// Where VoiceOver's next step counts from.
+    private var goal: Int { state.wanted ?? state.step }
     private var margin: Double { Blade.margin }
 
     var body: some View {
@@ -41,16 +41,15 @@ struct LimitSlider: View {
                 }
             }
             .pinned(grid.limit.width - margin, grid.limitTitle, .trailing)
-            if let note = state.note {
-                Text(note).font(Blade.font(Blade.Size.roadCaption * min(scale, RoadGrid.mostNote), .medium)).foregroundStyle(Blade.sun)
-                    .pinned(margin, grid.limitNote)
-            }
+            Text(state.note).font(Blade.font(Blade.Size.roadCaption * min(scale, RoadGrid.mostNote), .medium))
+                .foregroundStyle(state.isOn ? Blade.white : Blade.sun)
+                .pinned(margin, grid.limitNote)
         }
         .allowsHitTesting(false)
     }
 
     private var slot: some View {
-        let height = grid.limit.height, at = track.thumb(at: slide.finger ?? track.x(step)), isOn = state.isOn
+        let height = grid.limit.height, at = track.x(state.step), isOn = state.isOn
         return ZStack {
             Canvas { canvas, size in
                 let left = margin, right = size.width - margin
@@ -71,8 +70,13 @@ struct LimitSlider: View {
                     .position(x: track.x(i), y: height / 2)
             }
             .accessibilityHidden(true)
-            thumb.accessibilityHidden(true).position(x: at, y: height / 2)
-                .animation(slide.finger == nil ? Blade.Motion.jaws : nil, value: at)
+            block.accessibilityHidden(true).position(x: at, y: height / 2).animation(Blade.Motion.shift, value: at).zIndex(1)
+            if let wanted {
+                plate(track.step(at: wanted)).accessibilityHidden(true).position(x: wanted, y: height / 2)
+                    // With a finger on it, it goes over the block. At rest the block is never covered.
+                    .zIndex(slide.finger == nil ? 0.5 : 1.5)
+                    .animation(slide.finger == nil ? Blade.Motion.shift : nil, value: wanted)
+            }
             TouchPad { touch in
                 switch touch {
                 case let .down(x):
@@ -80,9 +84,9 @@ struct LimitSlider: View {
                     slide.down(x, isOn: state.isOn)
                 case let .moved(x): slide.moved(x)
                 case .up:
-                    if let i = slide.up(track, from: step) {
+                    if let i = slide.up(track, from: state.chosen) {
                         Feel.lock()
-                        onSet(AmpLimit.steps[i])
+                        onSet(i)
                     }
                     onTouch(false)
                 case .taken:
@@ -90,22 +94,32 @@ struct LimitSlider: View {
                     onTouch(false)
                 }
             }
+            .zIndex(2)
             // For VoiceOver the slider is exactly this large, so the map above it stays in reach.
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("Amp limit")
-            .accessibilityValue(AmpLimit.name(AmpLimit.steps[step]))
-            .accessibilityHint(state.note ?? "")
+            .accessibilityValue((state.wanted.map { "\(AmpLimit.words($0)) wanted. " } ?? "") + state.note)
             .accessibilityAdjustableAction { direction in
-                let next = step + (direction == .increment ? 1 : -1)
-                if state.isOn && AmpLimit.steps.indices.contains(next) { onSet(AmpLimit.steps[next]) }
+                let next = goal + (direction == .increment ? 1 : -1)
+                if state.isOn && AmpLimit.steps.indices.contains(next) { onSet(next) }
             }
         }
         .filling(grid.limit)
     }
 
-    private var thumb: some View {
-        let isOn = state.isOn, held = slide.finger.map { track.step(at: $0) } ?? step
-        return Text(AmpLimit.name(AmpLimit.steps[held])).font(Blade.font(Blade.Size.limitStep, .semiBold))
+    /// Where the hollow plate is, if there is one: under the finger, or at the step that the bike has not reported yet.
+    private var wanted: Double? { slide.finger.map { track.thumb(at: $0) } ?? state.wanted.map { track.x($0) } }
+
+    private func plate(_ step: Int) -> some View {
+        Text(AmpLimit.name(AmpLimit.steps[step])).font(Blade.font(Blade.Size.limitStep, .semiBold)).foregroundStyle(Blade.white)
+            .frame(width: LimitTrack.thumb - 6, height: grid.limit.height - 11)
+            .background { CutPlate().fill(.black) }
+            .overlay { CutPlate().stroke(accent, lineWidth: 2) }
+    }
+
+    private var block: some View {
+        let isOn = state.isOn
+        return Text(AmpLimit.name(AmpLimit.steps[state.step])).font(Blade.font(Blade.Size.limitStep, .semiBold))
             .foregroundStyle(isOn ? .black : Blade.sun)
             .frame(width: LimitTrack.thumb, height: grid.limit.height - 11)
             .background { CutPlate().fill(isOn ? accent : Blade.rule) }
