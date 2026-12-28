@@ -52,7 +52,8 @@ final class RideGPSTests: XCTestCase {
         let vectors = try XCTUnwrap(ProcessInfo.processInfo.environment["RX_VECTORS"])
         let project = try String(contentsOf: URL(fileURLWithPath: vectors + "/../../../project.yml"), encoding: .utf8)
         let after = try XCTUnwrap(project.components(separatedBy: "UIBackgroundModes:\n").dropFirst().first)
-        let modes = after.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }.prefix { $0.hasPrefix("- ") }
+        let modes = after.split(separator: "\n").map { $0.trimmingCharacters(in: .whitespaces) }
+            .filter { !$0.hasPrefix("#") }.prefix { $0.hasPrefix("- ") }
         XCTAssertEqual(Set(modes), ["- bluetooth-central", "- location"])
         XCTAssertTrue(project.contains("NSLocationWhenInUseUsageDescription"))
         XCTAssertFalse(project.contains("NSLocationAlways"), "permission while the app is used is enough")
