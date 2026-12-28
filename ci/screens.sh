@@ -1,7 +1,9 @@
 #!/bin/bash
 # Takes one screenshot per line of ci/demo_states.txt on a large and a small iPhone simulator.
-# Usage: ci/screens.sh <path to Super73.app> <output folder> [large|small] [1|2|3]
-# With 1, 2 or 3 it takes every third line, so that three machines can share the work.
+# Usage: ci/screens.sh <path to Super73.app> <output folder> [large|small] [1|2|3|road]
+# With 1, 2 or 3 it takes every third line, so that three machines can share the work, but not the pictures with a map. Those are
+# "road": the simulator of iOS 18 paints the ground of a map red in an app for Intel processors, so a Mac with an Apple processor
+# takes them.
 # A line is: <file name> <seconds to wait after launch> <launch arguments...>
 # A demo says itself when its picture is finished, by writing a file. Then the seconds are the longest wait: how long
 # an app takes to start on these machines varies from 3 seconds to 30.
@@ -114,7 +116,11 @@ for phone in "$large" "$small"; do
   while read -r file wait args <&3; do   # on its own channel: simctl reads the usual one
     case "$file" in ''|'#'*) continue ;; esac
     n=$((n + 1))
-    [ -z "$part" ] || [ $((n % 3)) = $((part % 3)) ] || continue
+    case "$part/$file" in
+      /*|road/road*|road/largeRoad) ;;
+      road/*|*/road*|*/largeRoad) continue ;;
+      *) [ $((n % 3)) = $((part % 3)) ] || continue ;;
+    esac
     rm -f "$stuck"
     if ! take "$file" "$wait" "$args"; then
       # Only what the simulator's own commands cost is tried again. An app that crashes or never gets ready is a failure.

@@ -56,7 +56,7 @@ controller  60  -demo controller
 lockReady  60  -demo lockReady
 lockRunning  60  -demo lockRunning
 wideController  60  -demo controller -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
-# The riding page. Its map comes over the network, so it may take longer. Compared too, so again a multiple of 3 lines apart.
+# The riding page. Its map comes over the network, so it may take longer. All of them are taken by one machine (ci/screens.sh).
 roadMoving  90  -demo roadMoving
 roadParked  90  -demo roadParked
 roadDenied  60  -demo roadDenied

@@ -155,8 +155,9 @@ What the workflow does (`.github/workflows/build.yml`):
    **build-log**.
 3. **Swift unit tests**, on a second Mac after the IPA is uploaded. If they fail there is no release on `main`. The artifact of
    that run is still there; do not install it.
-4. **Screenshots**, on six Macs: every state in `ci/demo_states.txt` on a large and a small iPhone simulator, with made-up
-   readings. Three of them share each phone. A command of the simulator that hangs is given up after 90 s.
+4. **Screenshots**, on eight Macs: every state in `ci/demo_states.txt` on a large and a small iPhone simulator, with made-up
+   readings. Four of them share each phone. One of the four has an Apple processor and takes the pictures with a map, because the
+   simulator of iOS 18 paints the ground of a map red on Intel. A command of the simulator that hangs is given up after 90 s.
 5. **Preview**, on Linux and only for `blade`: replaces the draft release. It also runs when a picture is missing, so look
    at the run before you install from it.
 6. **Publish the IPA**, on Linux and only for `main`: makes the release **RX Ride build N** with the IPA attached. N is the run
