@@ -400,9 +400,59 @@ final class LimitKnockTests: XCTestCase {
             rig.pass(3)
             XCTAssertEqual(rig.sent.count, count, "nothing before the bike has said which firmware it has")
             rig.report(350)
-            rig.pass(3)
+            rig.pass(2)
             XCTAssertEqual(rig.codes, Array(whole[1].prefix(count)) + (count > 2 ? [0] : []))
+            XCTAssertEqual(rig.status, .unconfirmed(4), "that can be from before the knock")
+            XCTAssertEqual(rig.asked.count, 0)
+            rig.pass(3)
+            XCTAssertEqual(rig.asked.count, 1)
+            rig.report(350)
             XCTAssertEqual(rig.status, .on(4))
+        }
+    }
+
+    func testAHigherStepWaitsAndTheLinkIsLost() {
+        var rig = Rig(354)
+        rig.choose(2)
+        rig.pass(20)
+        rig.bike.isReady = false
+        rig.report(nil)
+        rig.pass(30)
+        rig.bike.isReady = true
+        rig.pass(0.5)
+        rig.report(354)
+        XCTAssertEqual(rig.status, .unconfirmed(4))
+        rig.pass(4)
+        rig.report(354)
+        XCTAssertEqual(rig.status, .unconfirmed(4))
+        rig.pass(1.2)
+        rig.report(352)
+        XCTAssertEqual(rig.status, .on(2))
+    }
+
+    /// Nothing was under way, so what the bike says is true at once.
+    func testAQuietLostLinkBringsNoDoubt() {
+        for step in 0...4 {
+            for hasChosen in [false, true] {
+                var rig = Rig(hasChosen ? AmpLimit.version((step + 1) % 5) : AmpLimit.version(step))
+                if hasChosen {
+                    rig.choose(step)
+                    rig.pass(4)
+                    rig.report(AmpLimit.version(step))
+                    rig.pass(2)
+                }
+                let asked = rig.asked.count
+                rig.bike.isReady = false
+                rig.report(nil)
+                rig.pass(3)
+                rig.bike.isReady = true
+                rig.pass(1)
+                rig.report(AmpLimit.version(step))
+                XCTAssertEqual(rig.status, .on(step))
+                rig.pass(20)
+                XCTAssertEqual(rig.status, .on(step))
+                XCTAssertEqual(rig.asked.count, asked)
+            }
         }
     }
 
@@ -603,9 +653,11 @@ final class LimitKnockTests: XCTestCase {
         rig.pass(until: 3)
         rig.report(346)
         rig.report(353)
-        XCTAssertEqual(rig.status, .on(1))
-        rig.pass(5)
+        XCTAssertEqual(rig.status, .unconfirmed(4))
+        rig.pass(6)
         XCTAssertEqual(rig.codes, [0, 1, 7, 0])
+        rig.report(353)
+        XCTAssertEqual(rig.status, .on(1))
     }
 
     func testEveryCutHasThreeTriesForItsZero() {
@@ -643,15 +695,15 @@ final class LimitKnockTests: XCTestCase {
         XCTAssertTrue(rig.knock.isSending(rig.now))
         rig.pass(2)
         XCTAssertFalse(rig.knock.isSending(rig.now), "it only waits now")
+        // Three tries that all wait for an answer take longer than the page may stay.
         rig = Rig()
-        rig.answers = Array(repeating: (.notSent, 0), count: 1000) + Array(repeating: (.noAnswer, 3), count: 100)
+        rig.answers = (0..<3).flatMap { _ in [(.confirmed, 0.04), (.confirmed, 0.04), (.noAnswer, 3)] }
         rig.choose(1)
-        var long = 0.0
-        while rig.knock.isSending(rig.now) && long < 60 {
-            rig.pass(0.1)
-            long += 0.1
-        }
-        XCTAssertLessThan(long, 10.2)
+        rig.pass(8.9)
+        XCTAssertTrue(rig.knock.isSending(rig.now))
+        rig.pass(0.2)
+        XCTAssertFalse(rig.knock.isSending(rig.now))
+        XCTAssertEqual(rig.status, .sending(4, to: 1), "it goes on without the page")
     }
 
     // MARK: In words

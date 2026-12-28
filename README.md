@@ -128,6 +128,8 @@ wish and shows what the bike says.
   Meanwhile the app reads the version about every 6 s, and after 10 s the same step can be sent once more.
 - **No word from the bike** within 8 s: "Can't confirm. The bike may still be on Full." The app never says "On" without the report.
 - **The riding page stays while the codes are sent**, also when the bike has stopped, for 10 s at most. "Back to the bike" works as ever.
+- **After a lost link** the page shows at once what the bike reports. Only if a choice was on its way, or a higher step waited, it says "Can't
+  confirm" until the app has read the version once more, 5.5 s after the link came back.
 - **The bike keeps the limit** without the phone until it is switched off. After that it is Full, and the app shows Full.
 - **The wheelie assist always wins.** ARM and STOP never wait for the limit: from ARM on the link takes no code of it. Arming sets Full,
   and it stays Full afterwards. A report from before ARM can arrive after STOP. So if there was a limit or a choice, the page says "Can't

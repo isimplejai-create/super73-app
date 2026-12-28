@@ -208,7 +208,7 @@ final class LimitSimulationTests: XCTestCase {
             bike.isReady = true
             knock.link(bike, now: now)
             coming = nil
-            kept = controller.version
+            // What the controller said last, which can be 3 s old.
             hear(kept)
         }
         mutating func restart() {
@@ -368,6 +368,36 @@ final class LimitSimulationTests: XCTestCase {
             world.stop()
             world.pass(0.5)
             for _ in 0..<1200 {
+                world.pass(0.01)
+                if case let .on(step) = world.knock.status, step != world.controller.inForce {
+                    XCTFail("seed \(seed): it says \(step), and \(world.controller.inForce) is in force")
+                    break
+                }
+            }
+            guard case .on = world.knock.status else { XCTFail("seed \(seed): the doubt never ends"); continue }
+            XCTAssertEqual(world.faults, [])
+        }
+    }
+
+    /// The link is lost at the end of a knock, or while a higher step waits, and the display passes nothing on. What is read first after
+    /// that can be from before.
+    func testWhatItSaysAfterALostLinkIsTrue() {
+        for seed in 0..<400 {
+            var world = World(seed: seed + 110_000, rest: seed % 2)
+            let raises = seed % 2 == 1
+            if raises {
+                world.choose(0)
+                world.pass(9)
+                world.isThrottleOpen = true
+            }
+            world.isSilent = true
+            world.choose(raises ? 2 : 0)
+            world.pass(raises ? world.dice.between(3, 8) : world.dice.between(2, 6))
+            world.drop()
+            world.isThrottleOpen = false
+            world.pass(world.dice.between(0.05, 2))
+            world.back()
+            for _ in 0..<2000 {
                 world.pass(0.01)
                 if case let .on(step) = world.knock.status, step != world.controller.inForce {
                     XCTFail("seed \(seed): it says \(step), and \(world.controller.inForce) is in force")

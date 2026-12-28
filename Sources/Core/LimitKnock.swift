@@ -91,9 +91,10 @@ struct LimitKnock {
     private var startsWithZero = true
     /// The controller may have been told another step than the one in force: a higher one waits there for the throttle.
     private var mayWait = false
-    /// Arming the assist sets Full. What the bike said before that counts no more, and it can still arrive after STOP.
+    /// Arming the assist sets Full. What the bike said before that counts no more, and it can still arrive after STOP. The same when
+    /// the link was lost with a knock under way.
     private var isDoubtful = false
-    /// From then on a report ends the doubt. Not while the assist runs.
+    /// From then on a report ends the doubt. Not while the assist runs or the link is gone.
     private var doubtEnds = Double.infinity
     private var askAt = Double.infinity
     /// The step that was reported last, also on an earlier connection.
@@ -115,12 +116,11 @@ struct LimitKnock {
             stop(.none)
             // The byte is the assist's now, and STOP leaves it at 0.
             needsZero = false
-        } else if old.assist != .off && isDoubtful {
-            doubtEnds = now + Self.asksAfter
-            askAt = doubtEnds
+        } else if old.assist != .off || new.isReady && !old.isReady {
+            waitForTruth(now)
         }
         if !new.isReady {
-            linkEnds()
+            linkEnds(now)
         } else if new.isLockRunning || new.isAway, case let .sending(step) = job {
             stop(.failed(step))
         }
@@ -131,7 +131,7 @@ struct LimitKnock {
     mutating func heard(version new: Int?, now: Double) {
         let old = known
         version = new
-        guard let step = reported else { return linkEnds() }
+        guard let step = reported else { return linkEnds(now) }
         known = step
         guard bike.assist == .off else {
             if step != AmpLimit.full { isDoubtful = true }
@@ -159,10 +159,24 @@ struct LimitKnock {
         }
     }
 
-    private mutating func linkEnds() {
-        // Nobody will say any more what became of that one.
-        if case .awaiting = job { clear() }
+    private mutating func linkEnds(_ now: Double) {
+        // Nobody will say any more what became of that one. And what is read first after this can be from before it.
+        switch job {
+        case .awaiting:
+            clear()
+            isDoubtful = true
+        case .sending: isDoubtful = true
+        case .none, .failed: if mayWait { isDoubtful = true }
+        }
         stop(.none)
+        waitForTruth(now)
+    }
+
+    /// The controller says its version every 3 s and the display is a little behind, so from then on a report is true.
+    private mutating func waitForTruth(_ now: Double) {
+        guard isDoubtful else { return }
+        doubtEnds = bike.isReady && bike.assist == .off ? now + Self.asksAfter : .infinity
+        askAt = doubtEnds
     }
 
     // MARK: - What the person does
