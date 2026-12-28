@@ -44,6 +44,9 @@ final class LimitKnockTests: XCTestCase {
 
     private let whole = [[1, 7, 1, 11, 1], [1, 6, 1, 10, 1], [1, 5, 1, 9, 1], [1, 4, 1, 8, 1], [1, 3, 1, 7, 1]]
 
+    /// Again after a knock that was cut off: 0 clears whatever the controller has made of it.
+    private func again(_ step: Int) -> [Int] { [0] + whole[step] }
+
     func testStepsVersionsAndCodes() {
         XCTAssertEqual(AmpLimit.steps, [10, 15, 20, 30, nil])
         XCTAssertEqual(AmpLimit.steps.indices.map(AmpLimit.version), [354, 353, 352, 351, 350])
@@ -118,7 +121,7 @@ final class LimitKnockTests: XCTestCase {
         XCTAssertEqual(rig.status, .unconfirmed(4), "the same number again says nothing new")
         rig.pass(60)
         XCTAssertEqual(rig.status, .unconfirmed(4))
-        XCTAssertEqual(rig.codes.count, 5)
+        XCTAssertEqual(rig.codes, whole[1] + [0], "if the bike took it for the assist's codes, the 0 ends that")
         rig.report(353)
         XCTAssertEqual(rig.status, .on(1), "late, and true all the same")
         rig.choose(0)
@@ -143,7 +146,7 @@ final class LimitKnockTests: XCTestCase {
         rig.pass(4)
         rig.choose(0)
         rig.pass(4)
-        XCTAssertEqual(rig.codes, whole[2] + whole[0])
+        XCTAssertEqual(rig.codes, whole[2] + again(0))
         XCTAssertEqual(rig.status, .on(0))
     }
 
@@ -160,6 +163,34 @@ final class LimitKnockTests: XCTestCase {
         XCTAssertEqual(rig.status, .on(4))
     }
 
+    func testARaiseThatEndsAtFullIsClearedToo() {
+        // The controller says Full although 15 A was asked for: it was restarted, or it took the codes for the assist's.
+        var rig = Rig(354)
+        rig.choose(1)
+        rig.pass(4)
+        rig.report(350)
+        rig.pass(2)
+        XCTAssertEqual(rig.codes, whole[1] + [0])
+        rig.choose(1)
+        rig.pass(5)
+        XCTAssertEqual(rig.codes, whole[1] + [0] + again(1))
+    }
+
+    /// The next code of a knock only after a yes to the one before it.
+    func testNothingGoesOnWithoutAYes() {
+        for bad in 0...4 {
+            for answer in [LimitKnock.Answer.failed, .noAnswer] {
+                var rig = Rig()
+                rig.answers = Array(repeating: (.confirmed, 0.04), count: bad) + Array(repeating: (answer, 0.3), count: 200)
+                rig.choose(1)
+                rig.pass(60)
+                XCTAssertEqual(rig.codes.prefix(bad + 1), whole[1].prefix(bad + 1))
+                XCTAssertEqual(Set(rig.codes.dropFirst(bad + 1)), [0], "only the 0, until there is an answer")
+                XCTAssertLessThan(rig.codes.count, bad + 8)
+            }
+        }
+    }
+
     // MARK: A new choice
 
     func testTheNewestWins() {
@@ -171,22 +202,19 @@ final class LimitKnockTests: XCTestCase {
             rig.choose(2)
             rig.pass(6)
             XCTAssertEqual(Array(rig.codes.suffix(5)), whole[2], "\(count)")
-            XCTAssertEqual(rig.codes.count, count + 5)
-            // The controller has forgotten what there was of the first one: more than 1.2 s at 1.
-            let start = rig.sent[count]
-            XCTAssertEqual(start.code, 1)
-            if count > 1 { XCTAssertGreaterThanOrEqual(rig.sent[count + 1].t - start.t, 1.5) }
+            XCTAssertEqual(Array(rig.codes[count...]), count > 1 ? again(2) : whole[2], "\(count)")
+            for i in count..<(rig.sent.count - 1) { XCTAssertGreaterThanOrEqual(rig.sent[i + 1].t - rig.sent[i].t, 0.45) }
         }
     }
 
-    func testBackToWhatIsThereInTheMiddleSendsOnlyTheOne() {
+    func testBackToWhatIsThereInTheMiddleSendsOnlyTheZero() {
         var rig = Rig()
         rig.choose(0)
         rig.pass(until: 2)
         rig.choose(4)
         XCTAssertEqual(rig.status, .on(4))
         rig.pass(5)
-        XCTAssertEqual(rig.codes, [1, 7, 1])
+        XCTAssertEqual(rig.codes, [1, 7, 0])
     }
 
     func testTheSameChoiceTwiceIsOne() {
@@ -202,14 +230,15 @@ final class LimitKnockTests: XCTestCase {
 
     // MARK: When the link is bad
 
-    func testARefusedWriteStartsOverAfterOneAndAHalfSeconds() {
-        for bad in 1...4 {
+    func testARefusedWriteStartsOverWithAZero() {
+        for bad in 0...4 {
             var rig = Rig()
             rig.answers = Array(repeating: (.confirmed, 0.04), count: bad) + [(.failed, 0.04)]
             rig.choose(1)
             rig.pass(8)
-            XCTAssertEqual(rig.codes, Array(whole[1].prefix(bad + 1)) + whole[1], "\(bad)")
-            XCTAssertGreaterThanOrEqual(rig.sent[bad + 2].t - rig.sent[bad + 1].t, 1.5)
+            XCTAssertEqual(rig.codes, Array(whole[1].prefix(bad + 1)) + again(1), "\(bad)")
+            // The 0 and the 1 after it are held like the others.
+            for i in (bad + 1)...(bad + 2) { XCTAssertGreaterThanOrEqual(rig.sent[i + 1].t - rig.sent[i].t, 0.45 + rig.ack - 1e-6) }
             XCTAssertEqual(rig.status, .waiting(4, for: 1))
         }
     }
@@ -219,22 +248,23 @@ final class LimitKnockTests: XCTestCase {
         rig.answers = [(.confirmed, 0.04), (.confirmed, 0.65)]
         rig.choose(1)
         rig.pass(8)
-        XCTAssertEqual(rig.codes, [1, 6] + whole[1])
+        XCTAssertEqual(rig.codes, [1, 6] + again(1))
         // Each in time, but the two together are too long for the controller.
         rig = Rig()
         rig.answers = [(.confirmed, 0.04), (.confirmed, 0.4), (.confirmed, 0.4)]
         rig.choose(1)
         rig.pass(8)
-        XCTAssertEqual(rig.codes, [1, 6, 1] + whole[1])
+        XCTAssertEqual(rig.codes, [1, 6, 1] + again(1))
     }
 
     func testThreeTriesAndNoMore() {
         for answer in [LimitKnock.Answer.failed, .noAnswer] {
             var rig = Rig()
-            rig.answers = (0..<3).flatMap { _ in [(.confirmed, 0.04), (answer, answer == .failed ? 0.05 : 3.0)] }
+            let bad = (answer, answer == .failed ? 0.05 : 3.0)
+            rig.answers = [(.confirmed, 0.04), bad] + (0..<2).flatMap { _ in [(.confirmed, 0.04), (.confirmed, 0.04), bad] }
             rig.choose(1)
             rig.pass(30)
-            XCTAssertEqual(rig.codes, [1, 6, 1, 6, 1, 6, 1], "the last 1 takes the bike's byte back")
+            XCTAssertEqual(rig.codes, [1, 6, 0, 1, 6, 0, 1, 6, 0], "the last 0 leaves nothing behind")
             XCTAssertEqual(rig.status, .unconfirmed(4))
         }
     }
@@ -252,8 +282,10 @@ final class LimitKnockTests: XCTestCase {
         XCTAssertEqual(rig.status, .unconfirmed(4))
         let count = rig.sent.count
         rig.pass(20)
-        XCTAssertEqual(rig.sent.count, count)
-        XCTAssertEqual(Set(rig.codes), [1])
+        XCTAssertTrue(Set(rig.codes).isSubset(of: [0, 1]))
+        // The 0 stays wanted, but not forty times a second.
+        XCTAssertEqual(Set(rig.codes[count...]), [0])
+        XCTAssertLessThan(rig.sent.count, count + 82)
     }
 
     // MARK: The assist, the lock, the link and the background
@@ -310,7 +342,7 @@ final class LimitKnockTests: XCTestCase {
         XCTAssertEqual(rig.codes, [])
     }
 
-    func testALockCodeStopsItAndTheOneComesAfterIt() {
+    func testALockCodeStopsItAndTheZeroComesAfterIt() {
         for count in 2...4 {
             var rig = Rig()
             rig.choose(1)
@@ -322,22 +354,22 @@ final class LimitKnockTests: XCTestCase {
             XCTAssertFalse(rig.choose(1))
             rig.bike.isLockRunning = false
             rig.pass(5)
-            XCTAssertEqual(rig.codes, Array(whole[1].prefix(count)) + (count == 3 ? [] : [1]))
+            XCTAssertEqual(rig.codes, Array(whole[1].prefix(count)) + [0])
             XCTAssertEqual(rig.status, .unconfirmed(4))
         }
     }
 
-    func testInTheBackgroundOnlyTheOneIsSent() {
+    func testInTheBackgroundOnlyTheZeroIsSent() {
         var rig = Rig()
         rig.choose(1)
         rig.pass(until: 2)
         rig.bike.isAway = true
         rig.pass(10)
-        XCTAssertEqual(rig.codes, [1, 6, 1])
+        XCTAssertEqual(rig.codes, [1, 6, 0])
         XCTAssertFalse(rig.choose(1))
         rig.bike.isAway = false
         rig.pass(5)
-        XCTAssertEqual(rig.codes, [1, 6, 1])
+        XCTAssertEqual(rig.codes, [1, 6, 0])
         XCTAssertEqual(rig.status, .unconfirmed(4))
     }
 
@@ -356,7 +388,7 @@ final class LimitKnockTests: XCTestCase {
             XCTAssertEqual(rig.sent.count, count, "nothing before the bike has said which firmware it has")
             rig.report(350)
             rig.pass(3)
-            XCTAssertEqual(rig.codes, Array(whole[1].prefix(count)) + (count == 2 || count == 4 ? [1] : []))
+            XCTAssertEqual(rig.codes, Array(whole[1].prefix(count)) + (count > 1 ? [0] : []))
             XCTAssertEqual(rig.status, .on(4))
         }
     }
@@ -369,7 +401,7 @@ final class LimitKnockTests: XCTestCase {
         XCTAssertEqual(note(.on(4)), "Full. No limit is on.")
         XCTAssertEqual(note(.sending(4, to: 1)), "Sending.")
         XCTAssertEqual(note(.waiting(4, for: 1)), "Waiting for the bike.")
-        XCTAssertEqual(note(.throttle(0, for: 1)), "Let go of the throttle to raise it.")
+        XCTAssertEqual(note(.throttle(0, for: 1)), "Let go of the throttle and stop pedalling to raise it.")
         XCTAssertEqual(note(.unconfirmed(4)), "Can't confirm. The bike may still be on Full.")
         XCTAssertEqual(note(.assist), "Off while the wheelie assist is on.")
         XCTAssertEqual(note(.unsupported), "Needs new bike firmware. No limit is on.")
@@ -377,7 +409,7 @@ final class LimitKnockTests: XCTestCase {
             XCTAssertFalse(AmpLimit.state(grey).isOn)
             XCTAssertNil(AmpLimit.state(grey).wanted)
         }
-        XCTAssertEqual(AmpLimit.state(.throttle(0, for: 1)), .init(isOn: true, step: 0, wanted: 1, note: "Let go of the throttle to raise it."))
+        XCTAssertEqual(AmpLimit.state(.throttle(0, for: 1)), .init(isOn: true, step: 0, wanted: 1, note: "Let go of the throttle and stop pedalling to raise it."))
         for step in 0...4 {
             for status in [LimitKnock.Status.sending(4, to: step), .waiting(4, for: step), .throttle(0, for: step), .unconfirmed(step), .unread] {
                 XCTAssertFalse(AmpLimit.state(status).note.hasPrefix("On"), "only when the bike has said so")

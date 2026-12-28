@@ -55,7 +55,7 @@ check(spin(atMost: 10) { state.isOn && state.step == 4 }, "the version is read, 
 check(count() == 0, "nothing was written by itself")
 
 // What writeLimitCode refuses.
-for code in [-1, 0, 2, 12] {
+for code in [-1, 2, 12] {
     var got: LimitKnock.Answer?
     link.writeLimitCode(code) { got = $0 }
     spin(0.3)
@@ -77,7 +77,7 @@ check(state.note.hasPrefix("On."), "on")
 on { bike.isThrottleOpen = true }
 limit.choose(3)
 spin(9)
-check(state.step == 1 && state.note == "Let go of the throttle to raise it.", "30 A waits for the throttle")
+check(state.step == 1 && state.note.hasPrefix("Let go of the throttle"), "30 A waits for the throttle")
 on { bike.isThrottleOpen = false }
 check(spin(atMost: 5) { state.step == 3 }, "and comes when it is closed")
 
@@ -95,7 +95,19 @@ from = count()
 check(spin(atMost: 10) { state.isOn }, "it comes back")
 check(state.step == 0, "and the bike still has its 10 A")
 spin(2)
-check(codes(from: from) == [1], "the byte was taken back to 1, and nothing else")
+check(codes(from: from) == [0], "a 0 clears what was cut off, and nothing else is sent")
+
+// The display says yes to the 1 between X and X + 4, and does not take it: the controller takes X, X + 4 for the assist's codes.
+from = count()
+limit.choose(1)
+spin(atMost: 5) { count() == from + 3 }
+on { bike.losesOne = true }
+check(spin(atMost: 5) { on { bike.assist } == .locked }, "a lost 1: the assist is locked, and +4 would give no drive")
+check(spin(atMost: 14) { on { bike.assist } == .idle }, "the app hears nothing of its limit and ends that with a 0")
+check(state.step == 4 && !state.note.hasPrefix("On."), "no limit is claimed: \(state.note)")
+from = count()
+limit.choose(1)
+check(spin(atMost: 10) { state.step == 1 } && codes(from: from) == [0, 1, 6, 1, 10, 1], "and the next choice works")
 
 // MARK: The assist
 
@@ -161,27 +173,27 @@ for t in [0.02, 0.55, 1.03, 1.54] {
 }
 check(spin(atMost: 12) { state.isOn && state.note == "Full. No limit is on." }, "the app reads the version again and says Full")
 
-// The wheelie screen opens, or a lock code begins: the byte goes back to 1, at once or after it.
+// The page goes, or a lock code begins: a 0, at once or after it.
 from = count()
 limit.choose(2)
-spin(atMost: 3) { count() == from + 2 }
+spin(atMost: 3) { count() == from + 3 }
 isAway = true
 limit.look()
 spin(1)
-check(codes(from: from) == [1, 5, 1], "the wheelie screen: a 1, and no more")
+check(codes(from: from) == [0, 1, 5, 0], "the page is left: a 0, and no more")
 isAway = false
 spin(1.5)
 from = count()
 limit.choose(2)
-spin(atMost: 3) { count() == from + 2 }
+spin(atMost: 3) { count() == from + 3 }
 isSendingCode = true
 limit.look()
 spin(1)
-check(codes(from: from) == [1, 5], "a lock code: nothing beside it")
+check(codes(from: from) == [0, 1, 5], "a lock code: nothing beside it")
 isSendingCode = false
 limit.look()
 spin(1)
-check(codes(from: from) == [1, 5, 1], "and a 1 after it")
+check(codes(from: from) == [0, 1, 5, 0], "and a 0 after it")
 
 // Another firmware.
 on { bike.version = { _ in 346 } }

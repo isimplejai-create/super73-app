@@ -51,7 +51,7 @@ enum AmpLimit {
         case let .on(step): return State(isOn: true, step: step, note: step == full ? "Full. No limit is on." : "On. The bike says \(words(step)).")
         case let .sending(step, wanted): return State(isOn: true, step: step, wanted: wanted, note: "Sending.")
         case let .waiting(step, wanted): return State(isOn: true, step: step, wanted: wanted, note: "Waiting for the bike.")
-        case let .throttle(step, wanted): return State(isOn: true, step: step, wanted: wanted, note: "Let go of the throttle to raise it.")
+        case let .throttle(step, wanted): return State(isOn: true, step: step, wanted: wanted, note: "Let go of the throttle and stop pedalling to raise it.")
         case let .unconfirmed(step): return State(isOn: true, step: step, note: "Can't confirm. The bike may still be on \(words(step)).", isSure: false)
         }
     }

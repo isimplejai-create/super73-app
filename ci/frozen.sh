@@ -42,7 +42,7 @@ if ! git show "$base:$link" | cmp -s - <(head -c "$size" "$link"); then
 fi
 # What follows is held by its hash, so nothing can be hidden in it. After a review of a change to it, and only then, put the
 # new one here: tail -c "+$((size + 1))" Sources/BLE/BikeLink.swift | sha256sum
-reviewed=38b4257064bb09843d74dc33fb633bc591676c1041cf90c3b8ff833e71d4c843
+reviewed=a9d1f6c07c631883377971b832fbb8392e02123eea63707fca8fa3425678c9f5
 added=$(tail -c "+$((size + 1))" "$link" | sha256sum | cut -d' ' -f1)
 if [ "$added" != "$reviewed" ]; then
   echo "The addition to $link is not the one that was reviewed. It is $added."

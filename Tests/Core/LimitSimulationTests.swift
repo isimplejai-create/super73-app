@@ -28,8 +28,12 @@ final class LimitSimulationTests: XCTestCase {
         private var display: Int, frame: Int
         private let phase: Int
         private var ticks = 0
-        /// One write at a time: when it arrives, if it does, and when the app hears what.
-        private var write: (code: Int, lands: Double?, answer: LimitKnock.Answer, at: Double)?
+        /// One write at a time: when the app hears what.
+        private var write: (answer: LimitKnock.Answer, at: Double)?
+        /// What is on its way to the display. The link keeps the order, also of a write that is late or arrives twice.
+        private var air: [(code: Int, lands: Double)] = []
+        /// So many times the display says yes to a 1 between two codes and does not take it. The app cannot know that.
+        var lies = 0
         /// The version that the display has passed on, and one that is on its way.
         private(set) var told: Int?
         private var kept = 350, coming: (Int, Double)?
@@ -45,6 +49,8 @@ final class LimitSimulationTests: XCTestCase {
         var faults: [String] = []
         /// Two codes of 2 to 11 can stand side by side only when the assist writes.
         var hasAssistWritten = false
+        /// Only where the display lies.
+        var mayArm = false
 
         init(seed: Int, rest: Int) {
             dice = Dice(seed)
@@ -69,29 +75,27 @@ final class LimitSimulationTests: XCTestCase {
         mutating func tick() {
             now += 0.01
             ticks += 1
-            if let w = write {
-                if let lands = w.lands, now >= lands {
-                    display = w.code
-                    taken.append(w.code)
-                    write?.lands = nil
-                }
-                if now >= w.at {
-                    write = nil
-                    knock.written(w.answer, now: now)
-                }
+            while let next = air.first, now >= next.lands {
+                air.removeFirst()
+                display = next.code
+                if taken.last != next.code { taken.append(next.code) }
+            }
+            if let w = write, now >= w.at {
+                write = nil
+                knock.written(w.answer, now: now)
             }
             if now >= hearsAt {
                 hearsAt = .infinity
                 bike.assist = isArmed ? .on : .off
                 look()
             }
-            if stopsAt < .infinity && write == nil && display != 0 {
+            if stopsAt < .infinity && write == nil && air.isEmpty && display != 0 {
                 display = 0
                 taken.append(nil)
                 stopsAt = now + 0.3
             }
             if now >= stopsAt { (isArmed, stopsAt, hearsAt) = (false, .infinity, now + dice.between(0, 0.05)) }
-            if isArmed && now >= assistNext && write == nil {
+            if isArmed && now >= assistNext && write == nil && air.isEmpty {
                 // Its stream: k + 2 and k + 3 in turn.
                 assistNext = now + 0.16
                 assistCode = assistCode == 5 ? 6 : 5
@@ -101,7 +105,7 @@ final class LimitSimulationTests: XCTestCase {
             }
             if ticks % 10 == phase { frame = display }
             controller.pass(byte: frame, isThrottleOpen: isThrottleOpen)
-            if controller.assist != .idle && !hasAssistWritten { faults.append("the knock armed the assist") }
+            if controller.assist != .idle && !hasAssistWritten && !mayArm { faults.append("the knock armed the assist") }
             if ticks % 300 == 0, controller.version != kept {
                 kept = controller.version
                 coming = (kept, now + dice.between(0.05, 2))
@@ -119,25 +123,42 @@ final class LimitSimulationTests: XCTestCase {
             switch knock.tick(now) {
             case let .send(code):
                 if write != nil { faults.append("two writes at once") }
-                if !(code == 1 || (3...11).contains(code)) { faults.append("code \(code)") }
+                if !([0, 1].contains(code) || (3...11).contains(code)) { faults.append("code \(code)") }
                 if bike.assist != .off || bike.isLockRunning || !bike.isReady { faults.append("code \(code) while it may not") }
                 if AmpLimit.step(version: told) == nil { faults.append("code \(code) to an unknown firmware") }
                 ordered.append(code)
-                let wait = dice.between(0.01, slowest), lands = now + dice.between(0, wait)
+                let wait = dice.between(0.01, slowest), first = max(now, air.last?.lands ?? 0)
+                func land(within seconds: Double) { air.append((code, first + dice.between(0, seconds))) }
                 if isArmed {
-                    write = (code, nil, .notSent, now + 0.01)
+                    write = (.notSent, now + 0.01)
+                } else if lies > 0 && code == 1 && ordered.dropLast().last ?? 0 > 1 {
+                    lies -= 1
+                    write = (.confirmed, now + wait)
                 } else if dice.chance(trouble) {
-                    switch dice.pick(5) {
-                    case 0: write = (code, nil, .failed, now + wait)
-                    case 1: write = (code, lands, .failed, now + wait)
-                    case 2: write = (code, dice.chance(0.5) ? now + dice.between(0, 2.9) : nil, .noAnswer, now + 3)
+                    switch dice.pick(6) {
+                    case 0: write = (.failed, now + wait)
+                    case 1:
+                        land(within: wait)
+                        write = (.failed, now + wait)
+                    case 2:
+                        // Even later than the app waits for an answer.
+                        if dice.chance(0.6) { land(within: 3.4) }
+                        write = (.noAnswer, now + 3)
                     case 3:
                         let late = dice.between(0.3, 2.9)
-                        write = (code, now + dice.between(0, late), .confirmed, now + late)
-                    default: write = (code, nil, .notSent, now + 0.01)
+                        land(within: late)
+                        write = (.confirmed, max(first, now + late))
+                    case 4:
+                        // Twice, the second time after the answer.
+                        land(within: wait)
+                        write = (.confirmed, air.last!.lands + 0.01)
+                        air.append((code, air.last!.lands + dice.between(0, 0.3)))
+                    default: write = (.notSent, now + 0.01)
                     }
                 } else {
-                    write = (code, lands, .confirmed, now + wait)
+                    land(within: wait)
+                    // The display answers in turn.
+                    write = (.confirmed, max(now + wait, air.last!.lands))
                 }
             case .ask:
                 // A history read: what the controller said last.
@@ -149,7 +170,7 @@ final class LimitSimulationTests: XCTestCase {
 
         private mutating func check() {
             let pair = taken.suffix(2)
-            if pair.count == 2, let a = pair.first!, let b = pair.last!, a >= 2 && b >= 2 { faults.append("\(a) and \(b) in a row") }
+            if !mayArm, pair.count == 2, let a = pair.first!, let b = pair.last!, a >= 2 && b >= 2 { faults.append("\(a) and \(b) in a row") }
             if case let .on(step) = knock.status {
                 if AmpLimit.version(step) != told { faults.append("it says \(step), and the bike said \(told ?? 0)") }
             }
@@ -168,11 +189,12 @@ final class LimitSimulationTests: XCTestCase {
             if isArmed || hearsAt < .infinity { bike.assist = isArmed ? .lost : .off }
             (isArmed, hearsAt, stopsAt) = (false, .infinity, .infinity)
             // What is under way arrives or does not, and the app hears at once that it failed.
-            if let w = write {
-                if let lands = w.lands, dice.chance(0.5), lands < now + 0.2 {
-                    display = w.code
-                    taken.append(w.code)
-                }
+            for next in air where dice.chance(0.5) {
+                display = next.code
+                if taken.last != next.code { taken.append(next.code) }
+            }
+            air = []
+            if write != nil {
                 write = nil
                 knock.written(.failed, now: now)
             }
@@ -257,7 +279,42 @@ final class LimitSimulationTests: XCTestCase {
         XCTAssertGreaterThan(whole, 700)
     }
 
-    /// Taps, failures, late answers, lost links, ARM, lock codes, the background and restarts, at any moment.
+    /// The one case that no rule on the phone can prevent: the display says yes to the 1 between X and X + 4 and the controller never
+    /// sees it. The assist arms and locks. The app gets no report, ends it with a 0, and the next choice works.
+    func testALeftoverLockIsGoneBeforeTheNextTry() {
+        var locked = 0
+        for seed in 0..<300 {
+            var world = World(seed: seed + 50_000, rest: seed % 2)
+            (world.mayArm, world.lies) = (true, 1)
+            world.choose(seed % 4)
+            world.pass(4)
+            guard world.controller.assist == .locked else {
+                XCTAssertEqual(world.controller.assist, .idle)
+                continue
+            }
+            locked += 1
+            // Another choice at once, or none and the app gives up by itself.
+            if seed % 3 == 0 {
+                world.choose((seed + 1) % 4)
+                world.pass(5)
+            } else {
+                world.pass(8)
+                XCTAssertEqual(world.controller.assist, .idle, "seed \(seed)")
+                world.choose(seed % 4)
+                world.pass(5)
+            }
+            XCTAssertEqual(world.controller.assist, .idle, "seed \(seed)")
+            world.pass(6)
+            if seed % 3 != 0 {
+                XCTAssertEqual(world.knock.status, .on(seed % 4), "seed \(seed)")
+                XCTAssertEqual(world.controller.inForce, seed % 4)
+            }
+            XCTAssertEqual(world.faults, [])
+        }
+        XCTAssertGreaterThan(locked, 200)
+    }
+
+    /// Taps, failures, late and doubled writes, late answers, lost links, ARM, lock codes, the background and restarts, at any moment.
     func testNothingBadInAnyOrder() {
         var on = 0, knocks = 0, armed = 0
         for seed in 0..<3000 {

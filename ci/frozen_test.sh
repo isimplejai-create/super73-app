@@ -57,5 +57,5 @@ fresh; sed -i 's/minHeight: active ? 120 : 52/minHeight: active ? 100 : 52/' $sc
 fresh; sed -i '0,/r346 or r350/s//r346 or r351/' $screen; check "another name on the wheelie screen" 1
 fresh; rm $screen; check "the wheelie screen is gone" 1
 fresh; sed -i '/func writeLimitCode/,$ s/!self.wheelieActive/true/' $link; check "the amp limit without its guard for the assist" 1
-fresh; sed -i 's/code == 1 ||/code <= 2 ||/' $link; check "a 2 for the drive-mode byte" 1
+fresh; sed -i 's/code == 0 || code == 1/code <= 2/' $link; check "a 2 for the drive-mode byte" 1
 exit $status

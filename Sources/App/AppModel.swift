@@ -272,7 +272,7 @@ final class AppModel: NSObject, ObservableObject {
             // A ride keeps the app running now. Nobody sees the angle, and STOP, which is on its way, does not need it.
             if isWheelieOpen { wheelie.leaveScreen() }
             lock.isInFront = false
-            // Whatever it was doing ends here, with a 1. The bike keeps the limit it has.
+            // Whatever it was doing ends here, with a 0. The bike keeps the limit it has.
             limit.look()
             if currentTrip == nil { location.stopUpdatingLocation() }
             persist()
@@ -378,7 +378,7 @@ final class AppModel: NSObject, ObservableObject {
     }
 
     private var bikeForLimit: LimitKnock.Bike {
-        var bike = LimitKnock.Bike(isReady: phase.isReady && blockedBuild == nil, isLockRunning: isSendingCode, isAway: !active || isWheelieOpen)
+        var bike = LimitKnock.Bike(isReady: phase.isReady && blockedBuild == nil, isLockRunning: isSendingCode, isAway: !active || isWheelieOpen || !page.isOpen)
         if wheelieSnap.mode.isActive { bike.assist = .on } else if case .linkLost = wheelieSnap.mode { bike.assist = .lost }
         return bike
     }

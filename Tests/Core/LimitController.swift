@@ -1,6 +1,7 @@
 /// The controller's own rules for the drive-mode byte, one pass every 10 ms: the last five codes, each held 25 to 120 passes and the
-/// last one 25. A lower limit counts at once, a higher one when the throttle has been closed for 20 passes. The wheelie assist arms
-/// on two codes of 2 to 11 in a row, and sets Full.
+/// last one 25. A lower limit counts at once, a higher one when the throttle has been closed for 20 passes and the motor's command has
+/// run down, which is taken as 40 here. The wheelie assist arms on two codes of 2 to 11 in a row with the throttle closed, and sets
+/// Full. After silence or a 1 it locks, and only a 0 with the throttle closed ends that.
 struct LimitController {
     enum Assist { case idle, armed, locked }
     private(set) var current = 0, previous = 0, assist = Assist.idle
@@ -13,7 +14,7 @@ struct LimitController {
     var version: Int { AmpLimit.version(inForce) }
 
     mutating func pass(byte: Int, isThrottleOpen: Bool) {
-        closed = isThrottleOpen ? 0 : min(20, closed + 1)
+        closed = isThrottleOpen ? 0 : min(40, closed + 1)
         if byte != current {
             (previous, current, age) = (current, byte, 0)
         } else {
@@ -31,11 +32,11 @@ struct LimitController {
         }
         let isLive = age < 50 && (2...11).contains(current) && (2...11).contains(previous)
         switch assist {
-        case .idle: if isLive && closed == 20 { assist = .armed }
+        case .idle: if isLive && closed >= 20 { assist = .armed }
         case .armed: if !isLive { assist = .locked }
-        case .locked: if closed == 20 { assist = isLive ? .armed : current == 0 ? .idle : .locked }
+        case .locked: if closed >= 20 { assist = isLive ? .armed : current == 0 ? .idle : .locked }
         }
         if assist != .idle { (wanted, inForce) = (AmpLimit.full, AmpLimit.full) }
-        if wanted <= inForce || closed == 20 { inForce = wanted }
+        if wanted <= inForce || closed == 40 { inForce = wanted }
     }
 }

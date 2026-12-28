@@ -120,15 +120,18 @@ wish and shows what the bike says.
   not reported yet is a hollow plate beside it.
 - **How it is set.** When the finger lifts, the app writes five codes to the drive-mode byte: 1, X, 1, X + 4, 1, with X = 3 for Full up
   to 7 for 10 A. Each one is held for 0.45 s after the bike has confirmed it, so it takes about 2.5 s. The level and the lights are left
-  alone. If an answer is refused or takes too long, it writes 1, waits 1.5 s and starts over, three times at most.
-- **A lower limit counts at once. A higher one waits** in the bike until the throttle is closed for 0.2 s. The page says so for as long
-  as it takes.
+  alone. The next code goes out only after the bike has confirmed the one before it. If an answer is refused or takes too long, the app
+  starts over, three times at most.
+- **A lower limit counts at once. A higher one waits** in the bike until the throttle is closed, the pedals stand still and the motor has
+  run down, about 0.4 s. The page says so for as long as it takes.
 - **No word from the bike** within 8 s: "Can't confirm. The bike may still be on Full." The app never says "On" without the report.
 - **The bike keeps the limit** without the phone until it is switched off. After that it is Full, and the app shows Full.
 - **The wheelie assist always wins.** ARM and STOP never wait for the limit: from ARM on the link takes no code of it. Arming sets Full,
   and it stays Full afterwards. If the app lost the bike while armed, the slider stays off until STOP was tapped.
-- Two codes of 2 to 11 in a row would arm the assist, so there is always a confirmed 1 between them, and 2 is never sent. After a code
-  was cut off, the next thing on that byte is a 1.
+- **Two codes of 2 to 11 in a row would arm the assist.** Then it locks, and +4 gives no drive until a 0 comes with the throttle closed.
+  So there is always a confirmed 1 between them, and 2 is never sent. After a knock that was cut off (a lost link, a write without a yes,
+  the app in the background, the page left) or that the bike never reported, the app writes 0 as soon as it can, and the next knock
+  begins with 0. When ARM cuts it off, the app writes nothing: the byte is the assist's then.
 
 The rules are in `Sources/Core/LimitKnock.swift`. **None of this has been tried on the bike.**
 

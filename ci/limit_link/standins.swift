@@ -80,6 +80,8 @@ final class CBPeripheral {
 
     /// How long an answer to a write takes, and whether the next writes to the drive-mode byte are refused.
     var ack = 0.04, refuse = 0
+    /// The next 1 is confirmed and not taken.
+    var losesOne = false
     /// The drive-mode byte, every value that was written to it, and when.
     private(set) var byte = 1
     var written: [(code: Int, t: Double)] = []
@@ -168,7 +170,7 @@ final class CBPeripheral {
         let isRefused = refuse > 0
         if isRefused { refuse -= 1 }
         later(ack) { [self] in
-            if !isRefused { byte = Int(bytes[4]) }
+            if losesOne && bytes[4] == 1 { losesOne = false } else if !isRefused { byte = Int(bytes[4]) }
             delegate?.peripheral(self, didWriteValueFor: c, error: isRefused ? LinkError("refused") : nil)
         }
     }

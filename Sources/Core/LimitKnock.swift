@@ -4,8 +4,9 @@ import Foundation
 /// sets a step: 1, X, 1, X + 4, 1 (`AmpLimit.code`). It has to see each code for 0.25 to 1.2 s, and it sees a write up to 0.1 s after
 /// the display took it. This file decides which code is written, when, and what may be said about it. It writes nothing itself.
 ///
-/// Two codes of 2 to 11 in a row arm the wheelie assist. So a code other than 1 is given out only after the bike has confirmed a 1 and
-/// nothing is open, and 2 is never given out.
+/// Two codes of 2 to 11 in a row arm the wheelie assist. Then it locks, +4 gives no drive, and only a 0 with the throttle closed ends
+/// that. So no code is given out before the bike has confirmed the one before it, and 2 is never given out. After a knock that was cut
+/// off, or that the bike never reported, a 0 comes first: as soon as it is possible, and again before the next knock.
 struct LimitKnock {
     /// What became of one write.
     enum Answer: CaseIterable { case confirmed, failed, noAnswer, notSent }
@@ -20,7 +21,7 @@ struct LimitKnock {
         var isReady = false
         var assist = Assist.off
         var isLockRunning = false
-        /// The app is not in front, or the wheelie screen is open. Then nobody sees the slider, and ARM may come next.
+        /// The app is not in front, or the riding page is not there. Then nobody sees the slider, and ARM may come next.
         var isAway = false
     }
 
@@ -36,8 +37,6 @@ struct LimitKnock {
     static let longestAnswer = 0.6
     /// From the write of a code until the next one is confirmed. With the 0.1 s until the controller sees that, it is 1.1 s.
     static let longestCode = 1.0
-    /// At 1 after a try that was given up. In more than 1.2 s the controller forgets what it has seen.
-    static let rest = 1.5
     static let tries = 3
     /// The controller says its version every 3 s, and the display passes on a change a little later.
     static let patience = 8.0
@@ -49,9 +48,11 @@ struct LimitKnock {
         case awaiting(Int, since: Double)
     }
 
-    /// One try at the five codes.
+    /// One try at the five codes, with a 0 before them if there was a try before.
     private struct Attempt {
         let codes: [Int]
+        /// Where X stands.
+        var x: Int { codes.count - 4 }
         /// The code that is open or comes next.
         var next = 0
         var dueAt: Double
@@ -75,13 +76,11 @@ struct LimitKnock {
     /// Before that nothing is tried again.
     private var pauseUntil = -Double.infinity
 
-    /// The byte may stand on another code than 1. Then the next thing it gets from here is a 1.
-    private var isByteOff = false
+    /// A knock was cut off and the byte has had no 0 since.
+    private var needsZero = false
     private var misses = 0
-    /// The controller may remember a part of a knock.
-    private var isPartial = false
-    /// Since when the byte is at 1, if that is known.
-    private var oneSince: Double?
+    /// The next knock begins with a 0, also if there was one in between: the throttle may have been open then.
+    private var startsWithZero = false
     /// The controller may have been told another step than the one in force: a higher one waits there for the throttle.
     private var mayWait = false
     /// Arming the assist sets Full. What the bike said before that counts no more.
@@ -98,9 +97,9 @@ struct LimitKnock {
         bike = new
         if new.assist != .off {
             if reported != AmpLimit.full { isDoubtful = true }
-            // The byte is the assist's now, and STOP leaves it at 0.
-            isByteOff = false
             stop(.none)
+            // The byte is the assist's now, and STOP leaves it at 0.
+            needsZero = false
         } else if old.assist != .off && isDoubtful {
             askAt = now + Self.asksAfter
         }
@@ -124,8 +123,9 @@ struct LimitKnock {
                 job = .none
                 mayWait = false
             } else if let old, goal > old, step > goal {
-                // It waited for the throttle, and now there is a higher one: the controller has started anew.
+                // It waited for the throttle, and now there is a higher one. The controller has started anew, or took it for the assist.
                 job = .none
+                clear()
             }
         case let .failed(goal):
             if step == goal { mayWait = false }
@@ -143,6 +143,7 @@ struct LimitKnock {
         guard isFree, !bike.isAway, AmpLimit.steps.indices.contains(step) else { return false }
         switch job {
         case .sending(step), .awaiting(step, _): return true
+        case .awaiting: startsWithZero = true   // nobody knows what became of that one
         default: break
         }
         stop(.none)
@@ -158,39 +159,32 @@ struct LimitKnock {
 
     /// At once, wherever it is. What is open stays open until it is answered, and counts for nothing.
     private mutating func stop(_ new: Job) {
-        if let attempt, attempt.next > 0 { isPartial = true }
+        if let attempt, attempt.next >= attempt.x { clear() }
         attempt = nil
         open?.counts = false
         job = new
+    }
+
+    private mutating func clear() {
+        (needsZero, startsWithZero, misses) = (true, true, 0)
     }
 
     private mutating func giveUp(_ step: Int, now: Double) {
         failures += 1
         pauseUntil = now + 0.25
         stop(failures < Self.tries ? .sending(step) : .failed(step))
-        isPartial = true
-        // Counted anew from the 1 that comes next.
-        oneSince = nil
+        clear()
     }
 
     mutating func written(_ answer: Answer, now: Double) {
         guard let o = open else { return }
         open = nil
-        // After the assist has begun, the byte is what the assist has made of it.
-        if answer != .notSent && bike.assist == .off {
-            if o.code != 1 {
-                isByteOff = true
-                oneSince = nil
-            } else if answer == .confirmed {
-                isByteOff = false
-                oneSince = oneSince ?? now
-                misses = 0
-            }
-        }
+        if o.code == 0 && answer == .confirmed { (needsZero, misses) = (false, 0) }
         guard o.counts, case let .sending(step) = job, var a = attempt else {
-            if o.code == 1 && answer != .confirmed && answer != .notSent {
-                misses += 1
-                pauseUntil = max(pauseUntil, now + 0.5)
+            // It goes on asking a link that has no turn for it, and gives up on one that says no.
+            if o.code == 0 && answer != .confirmed {
+                if answer != .notSent { misses += 1 }
+                pauseUntil = max(pauseUntil, now + 0.25)
             }
             return
         }
@@ -200,8 +194,6 @@ struct LimitKnock {
         case .confirmed:
             guard !isLate(a, o, now) else { return giveUp(step, now: now) }
             a.dueAt = now + Self.hold
-            if a.next == 0 && isPartial { a.dueAt = max(a.dueAt, (oneSince ?? now) + Self.rest) }
-            if a.next == 3 { mayWait = true }
             a.lastSentAt = o.at
             a.next += 1
             attempt = a
@@ -210,8 +202,8 @@ struct LimitKnock {
 
     /// The controller may see one of the codes for too long, or the link is too slow to know.
     private func isLate(_ a: Attempt, _ o: Open?, _ now: Double) -> Bool {
-        // The first 1 can stand for as long as it likes.
-        if a.next >= 2 && a.next < a.codes.count && now - a.lastSentAt > Self.longestCode { return true }
+        // What is before X can stand for as long as it likes.
+        if a.next > a.x && a.next < a.codes.count && now - a.lastSentAt > Self.longestCode { return true }
         return now - (o?.at ?? a.dueAt) > Self.longestAnswer
     }
 
@@ -226,12 +218,12 @@ struct LimitKnock {
             if attempt == nil {
                 guard now >= pauseUntil else { return nil }
                 let x = AmpLimit.code(step)
-                attempt = Attempt(codes: [1, x, 1, x + 4, 1], dueAt: now)
+                attempt = Attempt(codes: (startsWithZero ? [0] : []) + [1, x, 1, x + 4, 1], dueAt: now)
             }
             guard let a = attempt, now >= a.dueAt else { return nil }
             guard a.next < a.codes.count else {
-                stop(.none)
-                (isPartial, failures, askAt) = (false, 0, nil)
+                (attempt, job) = (nil, .none)
+                (startsWithZero, failures, askAt) = (false, 0, nil)
                 if step != reported || isDoubtful { job = .awaiting(step, since: now) }
                 return nil
             }
@@ -239,19 +231,19 @@ struct LimitKnock {
                 giveUp(step, now: now)
                 return nil
             }
-            // From here on the controller has a part of it, whatever the answer will be.
-            if a.next > 0 { isPartial = true }
-            if a.next == 3 { mayWait = true }
+            // The controller may know the step from here on, whatever the answer will be.
+            if a.next == a.x + 2 { mayWait = true }
             open = Open(code: a.codes[a.next], at: now, counts: true)
             return .send(a.codes[a.next])
         }
-        if isByteOff && misses < Self.tries && now >= pauseUntil {
-            open = Open(code: 1, at: now, counts: false)
-            return .send(1)
+        if needsZero && misses < Self.tries && now >= pauseUntil {
+            open = Open(code: 0, at: now, counts: false)
+            return .send(0)
         }
         if case let .awaiting(step, since) = job, step <= (reported ?? 0) {
             if now - since >= Self.patience {
                 job = .failed(step)
+                clear()
             } else if now - since >= Self.asksAfter && askAt == nil && !bike.isAway {
                 askAt = .infinity
                 return .ask
@@ -269,7 +261,7 @@ struct LimitKnock {
         if open != nil { return true }
         guard isFree else { return false }
         if case .sending = job { return true }
-        return isByteOff && misses < Self.tries
+        return needsZero && misses < Self.tries
     }
 
     // MARK: - For the page

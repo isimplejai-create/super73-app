@@ -301,6 +301,13 @@ enum Demo: String {
         model.limit.clock = { time }
         model.limit.send = { _, done in done(.confirmed) }
         model.limit.ask = {}
+        // The page opens a little later.
+        let bike = model.limit.bike
+        model.limit.bike = {
+            var now = bike()
+            now.isAway = false
+            return now
+        }
         guard self != .roadLimit else { return }
         model.setLimit(self == .roadLimitThrottle ? 2 : 1)
         let seconds = self == .roadLimitSending ? 1.0 : self == .roadLimitUnsure ? 14 : 5
