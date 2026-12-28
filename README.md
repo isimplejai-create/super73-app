@@ -38,23 +38,27 @@ or talked to the bike yet.** See "What is verified" before riding.
   a network the path and the position stand on a plain dark ground. Maps that were downloaded in Apple Maps cannot be used by
   other apps, so not by this one either. The map asks Apple for its tiles, as every map app does. The path is not sent.
 - **Places**, only while standing: "Search" on the map, or a finger that stays on the map for half a second. A picked place offers "Go
-  here", "Open in Apple Maps" and "Clear". When the bike moves, all of that closes and the riding page is there.
+  here", "Open in Apple Maps" and "Clear". When the bike moves, all of that closes and the riding page is there. One fast GPS reading
+  alone is a jump and closes nothing; two in a row, a second apart, do.
 - **Directions**, a small version: a route from Apple, its line on the map, and the next turn in a band. A bike route is asked for
-  first, and if there is none, a car route without highways. The page says which one it is. Off the route for 5 s, it asks again, at
-  most every 20 s, and keeps the old route if no answer comes. Every question ends after 10 s. No voice, no lanes, no traffic. The band
-  shows the name of the road where Apple's sentence is one the app knows, and Apple's own sentence otherwise. A route is a
-  suggestion: check the way yourself, bikes are not allowed on every road.
+  first, and if there is none, a car route. A route with a highway is refused, whichever it is. The page says which one it is, or "No
+  route" while you ride without one. Until the bike has reached the route, the band says "Ride to the route". Off the route for 5 s, it
+  asks again while you ride, at most every 20 s, and keeps the old route if no answer comes. If there was no signal, it asks once
+  more when the network is back. Every question ends after 10 s. Nothing is asked behind the wheelie screen or a locked phone. No
+  voice, no lanes, no traffic. The band shows the name of the road where Apple's sentence is one the app knows, and Apple's own
+  sentence otherwise. A route is a suggestion: check the way yourself, bikes are not allowed on every road.
 - **Amp limit**: the slider for the most battery amps (10, 15, 20, 30, Full) is there, but grey. It needs a bike firmware that does not
   exist yet, sends nothing, and says so.
 - **Wheelie assist (+4 only, r341, r345 or r346)**: its own section below. The screen is build 8's.
 - **Rides**: start and end a ride; each ride stores time, GPS distance, top speed, battery at start and end, the assist level
   used most, and its battery readings, which can be shared as a CSV file. A tap on a ride in "All rides" opens its page: its path on
   the map with start, end and top speed, and the battery amps of the whole ride. A finger along the amps moves a dot along the path. To
-  delete a ride, tap it and then "Delete". "Undo" stays below the list for 5 s, or until you leave the list. Rides from before the app
-  recorded paths say so, and keep everything else.
+  delete a ride, tap it and then "Delete". "Undo" stays below the list for 5 s, or until you leave the list. A ride without a path says
+  so, and keeps everything else.
 - **A forgotten ride** ends by itself 24 hours after the bike was last ridden, with the numbers and the end it had then. Rides says so
-  once. Ridden is the bike's own speed over 3 mph while it is connected; a phone in a car does not count. A ride without the
-  bike uses GPS speed.
+  once, and its page ends there too. Ridden is over 3 mph: by the bike's own speed while it is connected, and also by GPS until the
+  bike's own speed has been over 3 mph once in this ride. If the connection is lost, GPS counts as long as the bike was last ridden less
+  than 10 minutes ago, so a car later in the day does not count. A ride without the bike uses GPS.
 - **The path of a ride** is recorded from the same GPS readings as the speed, also with the phone locked, and only while a ride
   runs. iOS shows its location sign meanwhile. Bad readings are left out, and where the signal was gone there is a gap. The path
   stays on the phone, in a file of its own that is kept out of backups, and goes when the ride is deleted.
@@ -212,7 +216,7 @@ Run on Linux, before every push:
 - `python3 reference/test_protocol_ref.py`: 36 tests of the Python reference, which follows `Sources/Protocol` step by
   step, and of the app's message texts. Nine of them replay `reference/page_trace.json`: about 3,500 control-law steps,
   2,000 sending polls, 22 calibrations, every packet the page can write, and the page's own `wz_codes.json`.
-- `ci/linux_tests.sh`: 449 tests of `Sources/Core`: the bike and its movement against the approved mockup, the chart, the ride
+- `ci/linux_tests.sh`: the tests of `Sources/Core`: the bike and its movement against the approved mockup, the chart, the ride
   log, the riding page and its map, the slide, the lock codes against a stand-in for the controller, the limits for a warm phone, and
   whether words and numbers fit on small and large iPhones.
 - `ci/gps_same.sh`: GPS speed, distance, top speed and energy come out the same, to the last bit, as before the app recorded paths.
@@ -224,7 +228,8 @@ Run by CI on a Mac:
 - The app compiles for iPhone and packages as an unsigned IPA.
 - The same Core tests and build 8's tests of `Sources/Protocol` pass on an iPhone simulator.
 - Every screen is drawn on an iPhone 16 Pro and an iPhone SE simulator, and the pictures are looked at before a build is handed over.
-- How evenly the wheelie loop's timer runs is measured in the simulator. That says little about a phone.
+- How evenly the wheelie loop's timer runs is measured in the simulator, on the wheelie screen, while the bike is drawn, and with the
+  map open during a ride. That says little about a phone.
 
 Never run:
 
@@ -248,7 +253,8 @@ Never run:
 - **Real link timing.** The connection interval iOS grants and the write-acknowledge times in the mount are not
   known. The app measures and logs them.
 - **GPS with the screen locked.** During a ride the app asks iOS to keep GPS going in the background. How well that works in a
-  pocket, and what it costs in battery, has not been tried on a phone. A ride that nobody ends keeps GPS on.
+  pocket, and what it costs in battery, has not been tried on a phone. A ride that nobody ends keeps GPS on
+  until 24 hours after the bike was last ridden. Then it ends by itself.
 
 ## Layout
 

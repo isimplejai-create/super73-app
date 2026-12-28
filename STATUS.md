@@ -1,7 +1,7 @@
 # STATUS (resume here)
 
 Native iPhone app for the SUPER73 RX (display build 221122, protocol v1) with controller firmware r341, r345 or r346.
-Updated 2026-12-27.
+Updated 2026-12-28.
 
 ## Now: the redesign, branch `blade`
 - Stage 1 is written: the living bike, the opening, the exploded view, the live amps chart, all of build 8's
@@ -13,8 +13,9 @@ Updated 2026-12-27.
 - Never tried on a phone: the drawing at 120 frames a second, tilt, haptics, real heat, Low Power Mode, GPS, the map and the hold that
   leaves the riding page. Never tried on the bike: everything, the lock codes above all.
 - Map stage: the path of a ride is recorded, one riding page has the map, the numbers and the amp limit slider (grey: no
-  firmware has it), and since M3 there are past rides on a map, picked places, directions, and the end of a forgotten ride.
-- Next: a fresh review of the whole map stage and the .ipa (M4). Then the amp limit in the firmware, after the owner's OK to its plan.
+  firmware has it), and there are past rides on a map, picked places and directions. A ride that nobody ends is over 24 hours after the
+  bike was last ridden. The whole stage was reviewed, and what the review found is fixed (M4).
+- Next: the first try on the phone. Then the amp limit in the firmware, after the owner's OK to its plan.
 
 ## On the bike, before riding
 - [ ] The display leaves a field alone when it gets 0xFF (read from its code, never tried). The lights and the level slide show it
