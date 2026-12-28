@@ -9,7 +9,8 @@ enum TurnWords {
     /// Words that may stand before the name of the road. One more word, and the sentence says something else as well.
     private static let turning: Set<String> = [
         "turn", "bear", "keep", "veer", "make", "a", "slight", "slightly", "sharp", "sharply", "left", "right", "continue", "straight", "at",
-        "the", "fork", "end", "of", "road", "traffic", "light", "lights", "u-turn", "to", "stay",
+        "the", "fork", "end", "of", "road", "traffic", "light", "lights", "u-turn", "to", "stay", "take",
+        "roundabout",
     ]
     private static let exits = ["first": "1st", "second": "2nd", "third": "3rd", "fourth": "4th", "fifth": "5th", "sixth": "6th",
                                 "1st": "1st", "2nd": "2nd", "3rd": "3rd", "4th": "4th", "5th": "5th", "6th": "6th"]
@@ -120,7 +121,7 @@ struct RouteBends {
     }
 
     private func agree(_ way: TurnWay, _ said: String, _ turn: TurnWay, _ slight: TurnWay) -> TurnWay {
-        way != .straight ? way : said.lowercased().contains("turn ") ? turn : slight
+        way != .straight ? way : ["slight", "keep", "bear", "veer"].contains(where: said.lowercased().contains) ? slight : turn
     }
 
     func spot(_ meters: Double) -> Spot {
@@ -138,11 +139,12 @@ struct RouteBends {
 }
 
 enum RouteSteps {
-    /// Apple gives each step a sentence and a piece of the route. The sentence is about the place where that piece begins. A step
-    /// without words or without a line has nothing to say.
+    /// Apple gives each step a sentence and a piece of the route, which leads up to what the sentence says: that is to be done where
+    /// the piece ends. Its text does not say so, but real answers do (Sources/Scene/RouteCheck.swift). A step without words or
+    /// without a line has nothing to say.
     static func places(_ steps: [(words: String, line: [Spot])]) -> [RouteWalk.Step] {
         steps.compactMap { step in
-            guard let at = step.line.first, step.words.contains(where: { !$0.isWhitespace }) else { return nil }
+            guard let at = step.line.last, step.words.contains(where: { !$0.isWhitespace }) else { return nil }
             return RouteWalk.Step(words: step.words, at: at)
         }
     }

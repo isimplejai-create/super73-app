@@ -42,9 +42,9 @@ final class AppleMaps {
     private func read(_ routes: [MKRoute]?, _ error: Error?, _ kind: WayThere.Kind) -> WayThere.Answer {
         if let error { return Self.isOffline(error) || !hasNetwork ? .noSignal : Self.isNothing(error) ? .nothing : .noAnswer }
         guard let routes, !routes.isEmpty else { return .nothing }
-        // It has to be what was asked for, or the page would call a car route a bike route.
-        let right = routes.filter { kind == .car ? $0.transportType.contains(.automobile) : $0.transportType.contains(Self.cycling) }
-        guard let route = right.first(where: { kind == .bike || !$0.hasHighways }) else { return right.isEmpty ? .nothing : .highway }
+        // A bike route says of itself that it is for cars (type 1, iOS 18), although it goes over bike paths. So what it is follows from
+        // what was asked for: where Apple has no bike routes, it answers with an error.
+        guard let route = routes.first(where: { kind == .bike || !$0.hasHighways }) else { return .highway }
         let steps = RouteSteps.places(route.steps.map { (words: $0.instructions, line: Self.spots($0.polyline)) })
         return .found(.init(kind: kind, steps: steps, line: Self.spots(route.polyline)))
     }

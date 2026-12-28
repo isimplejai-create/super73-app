@@ -84,6 +84,8 @@ enum Blade {
         static let mark = 46.0
         /// A picked place, and a point of a past ride.
         static let pin = 48.0, dot = 18.0
+        /// Along the bottom of the map: Apple's logo and the Legal link. Nothing that has to be seen is put there.
+        static let legal = RoadGrid.legalHeight
         /// Around Apple's logo and the Legal link.
         static let mapMargins = UIEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
 

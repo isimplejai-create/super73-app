@@ -189,7 +189,8 @@ struct RidePage: View {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 ForEach(Array(cells(ride).enumerated()), id: \.offset) { i, cell in
                     if i > 0 { Spacer(minLength: 0) }
-                    VStack(alignment: .leading, spacing: 0) {
+                    // The font's own lines are far apart.
+                    VStack(alignment: .leading, spacing: -4) {
                         Words(cell.label, PastRide.captionSize)
                         Words(cell.value, PastRide.valueSize, .medium, Blade.ink)
                     }
@@ -289,15 +290,18 @@ private struct RideAmps: View {
             canvas.stroke(line(x0, limit, x0 + chart.width, limit), with: .color(Blade.measure), style: StrokeStyle(lineWidth: 1, dash: [7, 4]))
         }
         canvas.stroke(line(x0, y1 + 0.5, x0 + chart.width, y1 + 0.5), with: .color(Blade.line), lineWidth: 1)
+        let size = Blade.Size.note * min(scale, 1.6)
         func words(_ text: String, _ x: Double, _ y: Double, _ anchor: UnitPoint, _ color: Color = Blade.muted) {
-            let shown = Text(text).font(Blade.font(Blade.Size.note * min(scale, 1.6), .medium)).foregroundStyle(color)
-            canvas.draw(shown, at: CGPoint(x: x, y: y), anchor: anchor)
+            canvas.draw(Text(text).font(Blade.font(size, .medium)).foregroundStyle(color), at: CGPoint(x: x, y: y), anchor: anchor)
         }
         words("0:00", x0, y1 + 1 + foot / 2, .leading)
         words(rideTime(past.seconds), x0 + chart.width, y1 + 1 + foot / 2, .trailing)
         if let peak = chart.peak, moment == nil {
-            let x = x0 + chart.x(at: peak.t), text = "Peak \(PowerSeries.amps.full(peak))"
-            words(text, min(max(x, x0 + 40), x0 + chart.width - 40), max(y1 - high - 2, y(peak.amps) - 9), .center, Blade.ink)
+            // Beside the limit's name, never over it.
+            let limit = "50 A limit", text = "Peak \(PowerSeries.amps.full(peak))", half = Blade.width(text, size, .medium) / 2
+            let right = x0 + chart.width - Blade.width(limit, size, .medium) - 10 - half
+            words(limit, x0 + chart.width, y(50) - size * 0.6, .trailing)
+            words(text, min(max(x0 + chart.x(at: peak.t), x0 + half), max(x0 + half, right)), max(y1 - high - 2, y(peak.amps) - size * 0.6), .center, Blade.ink)
         }
         if let m = moment {
             let x = x0 + chart.x(at: m.t)

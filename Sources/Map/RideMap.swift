@@ -73,7 +73,7 @@ final class RideDriver: MapBase {
         let size = box.bounds.size
         let spots = now.runs.flatMap(\.spots) + [now.start, now.end, now.top].compactMap { $0 }
         // Room for the words beside the marks, and for Apple's logo.
-        guard let frame = MapFrame(spots, in: .init(width: Double(size.width), height: Double(size.height), top: 44, side: 66, bottom: 40)) else { return }
+        guard let frame = MapFrame(spots, in: .init(width: Double(size.width), height: Double(size.height), top: 44, side: 66, bottom: Blade.Road.legal + 16)) else { return }
         isShown = true
         map.camera = MKMapCamera(lookingAtCenter: CLLocationCoordinate2D(frame.center), fromDistance: frame.distance, pitch: 0, heading: 0)
     }

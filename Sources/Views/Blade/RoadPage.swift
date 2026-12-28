@@ -17,6 +17,8 @@ struct RoadPage: View {
     @State private var touches = RoadTouches()
     @State private var follows = true
     @State private var isPlain = false
+    /// Of the words over the map.
+    @State private var noteHeight = 0.0
     /// How often somebody wanted to see the bike again.
     @State private var centers = 0
 
@@ -209,7 +211,7 @@ struct RoadPage: View {
                 .filling(g.map, alignment: .leading)
             } else if let fix = model.position {
                 BikeMap(fix: fix, isOld: model.isPositionOld, isMoving: !model.road.isParked, runs: model.path.runs, route: model.guide?.line ?? [],
-                        pin: way.pick.spot?.spot ?? way.shown.destination?.spot, looks: way.looks,
+                        pin: way.pick.spot?.spot ?? way.shown.destination?.spot, looks: way.looks, covered: noteTexts.isEmpty ? 0 : noteHeight,
                         isSatellite: isSatellite, accent: Blade.accentInk(level ?? 0), centers: centers,
                         glides: limit.tilts && !Blade.Motion.isReduced, compass: model.compass, clock: model.clock,
                         onFollow: { follows = $0 }, onPlain: { isPlain = $0 }, onTouch: { touch(.map, $0) }, onHold: held)
@@ -227,21 +229,25 @@ struct RoadPage: View {
         }
     }
 
+    private var noteTexts: [String] {
+        [isPlain ? RoadWords.noSignal : nil, model.isPositionOld ? RoadWords.old : nil, way.shown.showsAdvice ? WayThere.advice : nil].compactMap { $0 }
+    }
+
     /// Along the top, because Apple's logo and the Legal link have the bottom.
     @ViewBuilder
     private var notes: some View {
-        let texts = [isPlain ? RoadWords.noSignal : nil, model.isPositionOld ? RoadWords.old : nil,
-                     way.shown.showsAdvice ? WayThere.advice : nil].compactMap { $0 }
+        let texts = noteTexts
         if !texts.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(texts, id: \.self) { Words($0, Blade.Size.roadNote, .medium, Blade.white) }
             }
-            .environment(\.wordScale, min(scale, 1.6))
+            .environment(\.wordScale, min(scale, RoadGrid.mostNote))
             .environment(\.wordsWrap, true)
             .padding(.horizontal, Blade.margin)
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(.black)
+            .onGeometryChange(for: Double.self) { Double($0.size.height) } action: { noteHeight = $0 }
             .allowsHitTesting(false)
         }
     }

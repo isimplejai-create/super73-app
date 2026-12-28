@@ -18,6 +18,8 @@ struct BikeMap: UIViewRepresentable {
     let pin: Spot?
     /// Goes up by one each time there is something new to see as a whole: the bike, the place and the route.
     let looks: Int
+    /// Points at the top of the map that words lie on.
+    let covered: Double
     let isSatellite: Bool
     /// The colour of the level.
     let accent: SIMD3<Float>
@@ -110,6 +112,7 @@ final class MapDriver: MapBase {
         if new.centers != old.centers { follow.center() }
         // Somebody chose a place, or a route to it is there. Also when the page opens again, standing.
         if new.looks != old.looks || (placed == nil && !new.isMoving && (new.pin != nil || !new.route.isEmpty)) { lookAtAll() }
+        if new.covered != old.covered && follow.isWide { lookAtAll() }
         follow.update(now: time, isMoving: new.isMoving)
         tellFollow()
         heading.heard(new.fix, now: time)
@@ -168,7 +171,7 @@ final class MapDriver: MapBase {
         isFar = true
         let size = box.bounds.size
         guard let frame = MapFrame([now.fix.spot] + [now.pin].compactMap { $0 } + now.route,
-                                   in: .init(width: Double(size.width), height: Double(size.height), top: 56, side: 44, bottom: 44)) else { return }
+                                   in: .init(width: Double(size.width), height: Double(size.height), top: now.covered + 34, side: 40, bottom: Blade.Road.legal + 30)) else { return }
         let camera = MKMapCamera(lookingAtCenter: CLLocationCoordinate2D(frame.center), fromDistance: frame.distance, pitch: 0, heading: 0)
         let change = { [self] in
             map.camera = camera
