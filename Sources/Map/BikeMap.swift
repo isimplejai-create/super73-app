@@ -171,7 +171,7 @@ final class MapDriver: MapBase {
         isFar = true
         let size = box.bounds.size
         guard let frame = MapFrame([now.fix.spot] + [now.pin].compactMap { $0 } + now.route,
-                                   in: .init(width: Double(size.width), height: Double(size.height), top: now.covered + 34, side: 40, bottom: Blade.Road.legal + 30)) else { return }
+                                   in: .init(width: Double(size.width), height: Double(size.height), top: now.covered + 40, side: 40, bottom: Blade.Road.legal + 26)) else { return }
         let camera = MKMapCamera(lookingAtCenter: CLLocationCoordinate2D(frame.center), fromDistance: frame.distance, pitch: 0, heading: 0)
         let change = { [self] in
             map.camera = camera

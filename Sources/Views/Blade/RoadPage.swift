@@ -49,7 +49,8 @@ struct RoadPage: View {
     }
 
     private func page(_ layout: BladeLayout) -> some View {
-        let turn = model.guide?.turn
+        // On a small phone the whole route needs the room of the next turn, while somebody who stands looks at it.
+        let turn = hasSheet && !layout.isTall ? nil : model.guide?.turn
         let g = RoadGrid(layout, hasTurn: turn != nil, hasLegend: !model.path.runs.isEmpty && !isLocationOff && model.position != nil)
         return ZStack {
             // Whatever lies between the parts takes the touch and does nothing with it: the bike is under this page.
