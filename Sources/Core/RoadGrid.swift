@@ -113,6 +113,8 @@ struct RoadTouches: Equatable {
 
     /// The one second counts.
     var isHold: Bool { down == [.numbers] && !isMixed }
+    /// Half a second on the map picks a spot, but not with a hand on something else.
+    var isMapAlone: Bool { down == [.map] }
 
     mutating func set(_ zone: Zone, isDown: Bool) {
         if isDown { down.insert(zone) } else { down.remove(zone) }

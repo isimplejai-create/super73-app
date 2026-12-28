@@ -49,10 +49,13 @@ struct MapFollow: Equatable {
     static let ahead = 0.1
 
     private(set) var isOn = true
+    /// All of a route is in sight, which somebody who stands wants to see.
+    private(set) var isWide = false
     private var isTouched = false
     private var since: Double?
 
-    mutating func moved(at now: Double) { (isOn, isTouched, since) = (false, true, now) }
+    mutating func moved(at now: Double) { (isOn, isWide, isTouched, since) = (false, false, true, now) }
+    mutating func look(at now: Double) { (isOn, isWide, isTouched, since) = (false, true, false, now) }
 
     mutating func lifted(at now: Double) {
         isTouched = false
@@ -63,7 +66,7 @@ struct MapFollow: Equatable {
 
     mutating func update(now: Double, isMoving: Bool) {
         guard !isOn, let since else { return }
-        if now < since { self.since = now } else if isMoving && !isTouched && now - since >= Self.back { center() }
+        if now < since { self.since = now } else if isMoving && !isTouched && (isWide || now - since >= Self.back) { center() }
     }
 
     /// Two fingers choose how much is seen. From too near or too far it goes back to the usual, or the road would be lost.
@@ -71,6 +74,33 @@ struct MapFollow: Equatable {
 
     static func center(_ spot: Spot, heading: Double?, distance: Double) -> Spot {
         heading.map { spot.moved(distance * ahead, toward: $0) } ?? spot
+    }
+}
+
+/// Where to look from so that all of these places are in sight, with north at the top.
+struct MapFrame: Equatable {
+    /// The part of the screen that has the map, and what to keep free around the places.
+    struct View { var width, height, top, side, bottom: Double }
+    /// Metres that the map shows from top to bottom, for each metre of distance. Measured in pictures of two heights.
+    static let sees = 0.546
+    /// Metres from top to bottom at least.
+    private static let least = 250.0
+
+    let center: Spot
+    let distance: Double
+
+    init?(_ spots: [Spot], in v: View) {
+        guard let first = spots.first, v.width > 0, v.height > 0 else { return nil }
+        var low = first, high = first
+        for s in spots {
+            low = Spot(lat: min(low.lat, s.lat), lon: min(low.lon, s.lon))
+            high = Spot(lat: max(high.lat, s.lat), lon: max(high.lon, s.lon))
+        }
+        let middle = Spot(lat: (low.lat + high.lat) / 2, lon: (low.lon + high.lon) / 2)
+        let up = low.meters(to: Spot(lat: high.lat, lon: low.lon)), wide = Spot(lat: middle.lat, lon: low.lon).meters(to: Spot(lat: middle.lat, lon: high.lon))
+        let scale = max(up / max(20, v.height - v.top - v.bottom), wide / max(20, v.width - 2 * v.side), Self.least / v.height)   // metres in a point
+        distance = scale * v.height / Self.sees
+        center = middle.moved((v.top - v.bottom) / 2 * scale, toward: 0)
     }
 }
 

@@ -245,6 +245,53 @@ final class RoadMapTests: XCTestCase {
         XCTAssertEqual(board.steps, Board.steps(line.runs))
     }
 
+    // MARK: All of a route or a path
+
+    func testTheWholeRouteWhileStandingAndTheBikeAgainWhenItMoves() {
+        var follow = MapFollow()
+        follow.look(at: 10)
+        XCTAssertFalse(follow.isOn)
+        follow.update(now: 500, isMoving: false)
+        XCTAssertFalse(follow.isOn, "it stays for as long as the bike stands")
+        follow.update(now: 501, isMoving: true)
+        XCTAssertTrue(follow.isOn, "and not for ten seconds more when it rides")
+        // A finger on it makes it a map that somebody moved.
+        follow.look(at: 510)
+        follow.moved(at: 511)
+        follow.lifted(at: 512)
+        follow.update(now: 513, isMoving: true)
+        XCTAssertFalse(follow.isOn)
+        follow.update(now: 522, isMoving: true)
+        XCTAssertTrue(follow.isOn)
+    }
+
+    func testAFrameHoldsAllOfIt() {
+        let view = MapFrame.View(width: 402, height: 294, top: 40, side: 50, bottom: 60)
+        let sets = [[MadeUp.spot(0), MadeUp.spot(4000, 300), MadeUp.spot(2000, -700)], [MadeUp.spot(0), MadeUp.spot(100, 6000)],
+                    [MadeUp.spot(-900, 20), MadeUp.spot(900, -20)]]
+        for spots in sets {
+            let frame = MapFrame(spots, in: view)!
+            let scale = view.height / (frame.distance * MapFrame.sees)   // points in a metre
+            for s in spots {
+                let up = MadeUp.start.meters(to: Spot(lat: s.lat, lon: MadeUp.start.lon)) * (s.lat < MadeUp.start.lat ? -1 : 1)
+                    - MadeUp.start.meters(to: Spot(lat: frame.center.lat, lon: MadeUp.start.lon)) * (frame.center.lat < MadeUp.start.lat ? -1 : 1)
+                let side = Spot(lat: frame.center.lat, lon: s.lon).meters(to: frame.center)
+                XCTAssertLessThanOrEqual(side * scale, view.width / 2 - view.side + 1)
+                let y = view.height / 2 - up * scale
+                XCTAssertTrue(y >= view.top - 1 && y <= view.height - view.bottom + 1, "\(y)")
+            }
+        }
+    }
+
+    func testAFrameOfOnePlaceIsNotATinyOne() {
+        let view = MapFrame.View(width: 402, height: 294, top: 0, side: 0, bottom: 0)
+        XCTAssertGreaterThanOrEqual(MapFrame([MadeUp.start], in: view)!.distance, 400)
+        XCTAssertNil(MapFrame([], in: view))
+        XCTAssertNil(MapFrame([MadeUp.start], in: .init(width: 0, height: 0, top: 0, side: 0, bottom: 0)))
+        // A view too small for its own margins still gets something sane.
+        XCTAssertTrue(MapFrame([MadeUp.start, MadeUp.spot(500)], in: .init(width: 80, height: 60, top: 40, side: 50, bottom: 60))!.distance.isFinite)
+    }
+
     // MARK: Colours
 
     /// Blue, light blue-green, yellow, orange, red: more amps look hotter.
