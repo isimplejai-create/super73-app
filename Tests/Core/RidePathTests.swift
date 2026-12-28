@@ -89,10 +89,15 @@ final class RidePathTests: XCTestCase {
     }
 
     func testWordsForARideWithoutAPath() {
-        XCTAssertEqual(RidePath.note(hasFile: false, path: nil), "This ride is from before the app recorded paths.")
-        XCTAssertEqual(RidePath.note(hasFile: true, path: nil), "The path of this ride cannot be read.")
-        XCTAssertEqual(RidePath.note(hasFile: true, path: path([])), "No path: location was off, or GPS found no good signal.")
-        XCTAssertNil(RidePath.note(hasFile: true, path: path([MadeUp.point(0, 0)])))
+        // When this app was first started, and rides around that moment. A ride that began later should have a file: the disk was
+        // full, or the rides came from a backup, which has no paths. The app cannot know which.
+        let since = Date(timeIntervalSince1970: 1_780_000_000)
+        XCTAssertEqual(RidePath.note(hasFile: false, path: nil, start: since - 60, since: since), "This ride is from before the app recorded paths.")
+        XCTAssertEqual(RidePath.note(hasFile: false, path: nil, start: since + 60, since: since), "No path was saved for this ride.")
+        XCTAssertEqual(RidePath.note(hasFile: false, path: nil, start: since - 60, since: nil), "No path was saved for this ride.")
+        XCTAssertEqual(RidePath.note(hasFile: true, path: nil, start: since, since: since), "The path of this ride cannot be read.")
+        XCTAssertEqual(RidePath.note(hasFile: true, path: path([]), start: since, since: since), "No path: location was off, or GPS found no good signal.")
+        XCTAssertNil(RidePath.note(hasFile: true, path: path([MadeUp.point(0, 0)]), start: since, since: since))
     }
 
     func testFiveHoursAreQuick() {

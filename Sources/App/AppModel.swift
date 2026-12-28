@@ -47,6 +47,11 @@ final class AppModel: NSObject, ObservableObject {
 
     /// A ride that ended by itself because nobody ended it. Rides says so once.
     @Published var endedByItself: UUID? = nil
+    /// All rides that ended by themselves. Their files go on after their end, and their pages do not (`PastRide`). trips.json has no
+    /// room for that, because build 8 reads it too.
+    private(set) var selfEnded: Set<UUID> = []
+    /// When the first version that keeps this date was started on this phone. No app that was given to anybody recorded paths before.
+    private(set) var pathsSince: Date?
     /// When the bike was last ridden in the running ride.
     private var rest: ForgottenRide?
 
@@ -136,7 +141,7 @@ final class AppModel: NSObject, ObservableObject {
         static let deviceName = "device.name"
         static let energy = "energy.estimator"
         /// Beside build 8's keys, which stay as they are.
-        static let rest = "trip.ridden", endedByItself = "trip.endedByItself"
+        static let rest = "trip.ridden", endedByItself = "trip.endedByItself", selfEnded = "trips.endedByItself", pathsSince = "path.since"
     }
 
     override init() {
@@ -171,6 +176,9 @@ final class AppModel: NSObject, ObservableObject {
         connectLock()
         way.onGuide = { [weak self] in self?.guide = $0 }
         endedByItself = d.string(forKey: Keys.endedByItself).flatMap { UUID(uuidString: $0) }
+        selfEnded = Set((d.stringArray(forKey: Keys.selfEnded) ?? []).compactMap { UUID(uuidString: $0) })
+        if d.object(forKey: Keys.pathsSince) == nil { d.set(Date(), forKey: Keys.pathsSince) }
+        pathsSince = d.object(forKey: Keys.pathsSince) as? Date
         if let t = currentTrip {
             rest = ForgottenRide(t, saved: d.data(forKey: Keys.rest), now: clock(), wall: Date(), sinceBoot: RideClock.sinceBoot)
         }
@@ -397,8 +405,12 @@ final class AppModel: NSObject, ObservableObject {
         guard let over else { return }
         endedByItself = over.id
         UserDefaults.standard.set(over.id.uuidString, forKey: Keys.endedByItself)
+        selfEnded.insert(over.id)
+        saveSelfEnded()
         end(over)
     }
+
+    private func saveSelfEnded() { UserDefaults.standard.set(selfEnded.map(\.uuidString), forKey: Keys.selfEnded) }
 
     /// Somebody has read that it ended by itself.
     func putEndedAway() {
@@ -448,6 +460,10 @@ final class AppModel: NSObject, ObservableObject {
         let gone = bin.empty()
         trips.removeAll { gone.contains($0.id) }
         unsaved.forget(gone)
+        if !selfEnded.isDisjoint(with: gone) {
+            selfEnded.subtract(gone)
+            saveSelfEnded()
+        }
         saveTrips()
         persist()
     }

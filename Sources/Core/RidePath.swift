@@ -32,9 +32,13 @@ struct RidePath: Codable, Equatable {
     var tripID: UUID
     var points: [PathPoint]
 
-    /// What a person reads in place of a path. Nil when there is one.
-    static func note(hasFile: Bool, path: RidePath?) -> String? {
-        guard hasFile else { return "This ride is from before the app recorded paths." }
+    /// What a person reads in place of a path. Nil when there is one. `since`: when an app that records paths was first started here.
+    /// Every ride after that gets a file. If one has none, the disk was full, or the phone was set up from a backup, where no paths
+    /// are. Nobody knows which, so the words do not say.
+    static func note(hasFile: Bool, path: RidePath?, start: Date, since: Date?) -> String? {
+        guard hasFile else {
+            return since.map { start < $0 } == true ? "This ride is from before the app recorded paths." : "No path was saved for this ride."
+        }
         guard let path else { return "The path of this ride cannot be read." }
         return path.points.isEmpty ? "No path: location was off, or GPS found no good signal." : nil
     }

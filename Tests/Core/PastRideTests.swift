@@ -64,12 +64,29 @@ final class PastRideTests: XCTestCase {
         let ride = trip(600)
         let times: [Double] = (0...9000).map { Double($0) * 10 }
         let points: [PathPoint] = times.map { t in MadeUp.point(t, t * 8, mps: t > 50_000 ? 30 : 8) }
-        let past = PastRide(ride, samples: times.map { t in reading(t, 1) }, path: path(ride, points))
-        XCTAssertEqual(past.seconds, 600, accuracy: 61)
+        let past = PastRide(ride, samples: times.map { t in reading(t, 1) }, path: path(ride, points), endedByItself: true)
+        XCTAssertEqual(past.seconds, 600)
         XCTAssertEqual(past.top, MadeUp.spot(0), "the first with the ride's own top speed")
-        XCTAssertLessThanOrEqual(past.end!.meters(to: MadeUp.spot(4800)), 500)
-        // A few minutes too long is a clock that was set, and nothing is left out.
-        XCTAssertEqual(PastRide(trip(600), samples: [reading(700, 1)], path: nil).seconds, 700)
+        XCTAssertEqual(past.end, MadeUp.spot(4800))
+        XCTAssertEqual(past.samples.last?.t, 600)
+    }
+
+    func testTheWalkHomeAfterAForgottenRideIsNotPartOfIt() {
+        let ride = trip(3600)
+        let points: [PathPoint] = (0...5400).map { i in MadeUp.point(Double(i), Double(i), mps: 1) }
+        let past = PastRide(ride, samples: [reading(3599, 2), reading(3601, 0)], path: path(ride, points), endedByItself: true)
+        XCTAssertEqual(past.seconds, 3600)
+        XCTAssertEqual(past.end, MadeUp.spot(3600))
+        XCTAssertEqual(past.samples.count, 1)
+    }
+
+    /// Its file can still be longer than the ride: the clock on the wall was set back meanwhile. Nothing is left out.
+    func testARideThatWasEndedByHandIsNeverCut() {
+        for long in [700.0, 9000] {
+            let ride = trip(600), past = PastRide(ride, samples: [reading(long, 1)], path: path(ride, [MadeUp.point(long, 50)]))
+            XCTAssertEqual(past.seconds, long)
+            XCTAssertTrue(past.hasPath)
+        }
     }
 
     // MARK: The chart

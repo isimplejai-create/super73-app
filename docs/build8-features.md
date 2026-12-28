@@ -87,7 +87,7 @@ are byte for byte the same (`ci/frozen.sh`).
 | Section "In progress" | `RideLogView.swift:12-14` | First in "All rides", and large on the place itself | `RidesPlace.swift:93`, `RidesPlace.swift:64` |
 | Section "Rides", newest first | `RideLogView.swift:15` | "All rides" | `RidesPlace.swift:40` |
 | "No rides yet. Start one on the Ride tab." | `RideLogView.swift:16-18` | "No rides yet", with "Start ride" under it | `RidesPlace.swift:59` |
-| Swipe to delete | `RideLogView.swift:19-20` | Tap a ride, then "Delete". "Undo" stays for 5 s | `RidePage.swift:214`, `RidesPlace.swift:140` |
+| Swipe to delete | `RideLogView.swift:19-20` | Tap a ride, then "Delete". "Undo" stays for 5 s | `RidePage.swift:215`, `RidesPlace.swift:140` |
 | Energy by assist level, 0 to +4, or "not enough data" | `RideLogView.swift:23-30` | "Energy by level" | `RidesPlace.swift:176`, `RidesPlace.swift:178` |
 | "Reset energy estimate" | `RideLogView.swift:31` | The same | `RidesPlace.swift:194` |
 | Heading "Energy by assist level (estimate)" | `RideLogView.swift:33` | The same | `RidesPlace.swift:174` |

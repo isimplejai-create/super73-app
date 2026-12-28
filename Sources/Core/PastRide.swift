@@ -16,11 +16,10 @@ struct PastRide {
     var hasReadings: Bool { !samples.isEmpty }
     var hasPath: Bool { start != nil }
 
-    init(_ ride: Trip, samples: [PowerSample], path: RidePath?) {
+    init(_ ride: Trip, samples: [PowerSample], path: RidePath?, endedByItself: Bool = false) {
         // A ride that ended by itself went on recording for a day after the last riding. That stays in its files, but it is not
-        // what somebody wants to see. A little too long is only a clock that was set meanwhile.
-        let long = ride.duration, last = max(samples.last?.t ?? 0, path?.points.last?.t ?? 0)
-        let until = last > long + 3600 ? long + 60 : .infinity
+        // what somebody wants to see. A file of another ride that is longer than the ride only says that the clock was set meanwhile.
+        let long = ride.duration, until = endedByItself ? long : .infinity
         self.samples = samples.filter { $0.t <= until }
         self.path = path.map { RidePath(tripID: $0.tripID, points: $0.points.filter { $0.t <= until }) }
         runs = self.path?.runs(samples: self.samples) ?? []

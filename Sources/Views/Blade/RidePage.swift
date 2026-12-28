@@ -57,8 +57,9 @@ struct RidePage: View {
         let samples = model.ridesWithPower.contains(ride.id) ? await model.recorder.load(ride.id) : nil
         let path = hasPath ? await model.recorder.loadPath(ride.id) : nil
         // Hours of points: not on the thread that draws.
-        let read = await Task.detached { PastRide(ride, samples: samples?.samples ?? [], path: path) }.value
-        note = RidePath.note(hasFile: hasPath, path: path)
+        let isCut = model.selfEnded.contains(ride.id)
+        let read = await Task.detached { PastRide(ride, samples: samples?.samples ?? [], path: path, endedByItself: isCut) }.value
+        note = RidePath.note(hasFile: hasPath, path: path, start: ride.start, since: model.pathsSince)
         past = read
         #if targetEnvironment(simulator)
         if let t = MapProof.finger { moment = read.moment(at: t) }
