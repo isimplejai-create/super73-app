@@ -65,6 +65,19 @@ roadSatellite  90  -demo roadSatellite
 roadOld  90  -demo roadOld
 roadGoing  90  -demo roadGoing
 roadNoSignal  90  -demo roadNoSignal
+roadRoute  90  -demo roadRoute
+roadCentre  90  -demo roadCentre
+roadNoReading  90  -demo roadNoReading
+spot  90  -demo spot
+search  60  -demo search
+largeRoadRoute  90  -demo roadRoute -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+# A ride from the list. The three with a path have a map too.
+ridePath  90  -demo ridePath
+ridePathGap  90  -demo ridePathGap
+ridePathDot  90  -demo ridePathDot
+largeRidePath  90  -demo ridePathDot -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+ridePathOld  60  -demo ridePathOld
+rideEnded  60  -demo rideEnded
 oldRides  60  -demo oldRides
 roadTouched  90  -demo roadTouched
 oldController  60  -demo oldController

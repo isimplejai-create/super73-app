@@ -95,6 +95,14 @@ roadGoing roadMoving
 roadTouched roadMoving
 roadSatellite roadParked
 roadNoSignal roadParked
+roadRoute roadParked
+roadNoReading roadParked
+spot roadParked
+roadCentre roadMoving
+ridePathGap ridePath
+ridePathDot ridePath
+largeRidePath ridePathDot
+largeRoadRoute roadRoute
 '
 status=0
 [ "$only" = small ] || large=$(pick 'iPhone 16 Pro' 'iPhone 17 Pro' 'iPhone 17' 'iPhone 16')
@@ -117,8 +125,8 @@ for phone in "$large" "$small"; do
     case "$file" in ''|'#'*) continue ;; esac
     n=$((n + 1))
     case "$part/$file" in
-      /*|road/road*|road/largeRoad) ;;
-      road/*|*/road*|*/largeRoad) continue ;;
+      /*|road/road*|road/largeRoad*|road/spot|road/ridePath|road/ridePathGap|road/ridePathDot|road/largeRidePath) ;;
+      road/*|*/road*|*/largeRoad*|*/spot|*/ridePath|*/ridePathGap|*/ridePathDot|*/largeRidePath) continue ;;
       *) [ $((n % 3)) = $((part % 3)) ] || continue ;;
     esac
     rm -f "$stuck"
@@ -141,6 +149,15 @@ for phone in "$large" "$small"; do
     sim launch "$udid" local.super73.rx -demo timing -ready "$ready" > /dev/null
     for _ in $(seq 180); do [ -s "$ready" ] && break; sleep 1; done
     if [ -s "$ready" ]; then cp "$ready" "$out/timing-$name.txt"; cat "$ready"; else echo "the loop timing was not measured"; status=1; fi
+  fi
+  # Not a picture either: what Apple answers to two real questions about ways, once. It says whether a bike route can be asked for by
+  # its number, and how Apple's sentences look. Without an answer from Apple this is no failure.
+  if [ "$part" = road ] && [ ! -f "$out/routes.txt" ]; then
+    ready="${TMPDIR:-/tmp}/ready-routes"; rm -f "$ready"
+    sim terminate "$udid" local.super73.rx 2>/dev/null
+    sim launch "$udid" local.super73.rx -demo routeCheck -ready "$ready" > /dev/null
+    for _ in $(seq 90); do [ -s "$ready" ] && break; sleep 1; done
+    if [ -s "$ready" ]; then cp "$ready" "$out/routes.txt"; cat "$ready"; else echo "Apple's routes were not looked at"; fi
   fi
   within "$longest" xcrun simctl shutdown "$udid"
   while read -r one other <&3; do

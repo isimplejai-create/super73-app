@@ -11,6 +11,16 @@ enum Demo: String {
     /// The riding page: opened standing, riding, with a turn ahead, from above, without a network, without location, with a
     /// finger on the numbers, and in a tunnel.
     case roadParked, roadMoving, roadGoing, roadSatellite, roadNoSignal, roadDenied, roadTouched, roadOld
+    /// A destination that is set while standing, a map that was dragged away, and a bike that says nothing.
+    case roadRoute, roadCentre, roadNoReading
+    /// A picked spot, and a search with made-up answers.
+    case spot, search
+    /// A ride from the list: with its path, from before there were paths, with a finger in a tunnel, and with a finger on its amps.
+    case ridePath, ridePathOld, ridePathGap, ridePathDot
+    /// The last ride ended by itself.
+    case rideEnded
+    /// No picture: what Apple answers to real questions about ways, in words. RouteCheck runs.
+    case routeCheck
     /// A long answer from the bike.
     case notice
     case controller, rides, wheelie
@@ -36,7 +46,7 @@ enum Demo: String {
     private static let now = 117.6
 
     func fill(_ model: AppModel) {
-        let silence = self == .noReading ? 5.0 : 0
+        let silence = self == .noReading || self == .roadNoReading ? 5.0 : 0
         var time = 0.0
         model.clock = { time }
         model.settings.acknowledgedR341 = [.wheelieMain, .wheelieArmed, .wheelieFaulted, .wheelieSettings, .timing].contains(self)
@@ -84,6 +94,11 @@ enum Demo: String {
             model.handle(.record(.unknown(id: 0x0401), raw: Self.record(0x0401, mV, -given)))
         }
         time = Self.now + silence
+        if self == .roadNoReading {
+            model.handle(.phase(.connecting))
+            fillRoad(model, now: time)
+            return
+        }
         if self != .noReading {
             let percent = self == .lowBattery ? 12 : self == .charging ? 71 : 96
             model.handle(.record(.battery(percent: percent), raw: []))
@@ -111,6 +126,7 @@ enum Demo: String {
         }
         if [.lockReady, .lockRunning, .lockSent, .lockStopped, .lockRefused, .lockLost].contains(self) { showLock(model) { time = $0 } }
         if self == .locationDenied { model.locationStatus = .denied }
+        if self == .rideEnded { model.endedByItself = model.trips[0].id }
         if self == .undo { model.deleteTrip(model.trips[1].id) }
         if let snap = running {
             // What the controller has said so far, "not armed", is still on its way to the main queue. It says no more
@@ -128,24 +144,34 @@ enum Demo: String {
         }
     }
 
-    var isRoad: Bool { rawValue.hasPrefix("road") }
+    var isRoad: Bool { rawValue.hasPrefix("road") || self == .spot || self == .search }
     /// It moves, so the riding page comes by itself.
-    private var rides: Bool { isRoad && self != .roadParked && self != .roadSatellite }
+    private var rides: Bool { isRoad && ![.roadParked, .roadSatellite, .roadRoute, .roadNoReading, .spot, .search].contains(self) }
+    private var isPath: Bool { [.ridePath, .ridePathGap, .ridePathDot].contains(self) }
     /// There is a map to wait for.
-    var drawsMap: Bool { isRoad && self != .roadDenied }
+    var drawsMap: Bool { isRoad && self != .roadDenied || isPath }
 
-    /// A ride that nobody rode, on the straight avenue through Phoenix Park in Dublin, toward the
-    /// monument in the middle. A large public park, where nobody lives along the way.
+    /// The roundabout at the monument in the middle of Phoenix Park in Dublin, a large public park where nobody lives along the
+    /// way, and the course of the straight avenue there.
+    private static let monument = Spot(lat: 53.36021, lon: -6.32591), course = 304.9
+
+    /// Metres to the right of the avenue and along it, from the roundabout: the avenue up to it, around its left side, as one
+    /// rides there, and then Acres Road. Read off a picture of Apple's map, so that the line lies on the drawn road.
+    private static let bends: [(Double, Double)] = [(-4.0, -700.0), (-4, -60), (-7, -40), (-14, -18), (-19, -6), (-24, -1), (-33, 0), (-53, -7), (-70, -20), (-127, -81),
+                                       (-195, -159), (-260, -232), (-314, -304), (-336, -322), (-377, -334)]
+    private static let road: [Spot] = bends.map { monument.moved($0.1, toward: course).moved($0.0, toward: course + 90) }
+
+    /// A ride that nobody rode, on that avenue.
     private func fillRoad(_ model: AppModel, now: Double) {
         UserDefaults.standard.set(self == .roadSatellite, forKey: RoadKeys.satellite)
         model.locationStatus = self == .roadDenied ? .denied : .authorizedWhenInUse
         MapProof.hasNoNetwork = self == .roadNoSignal
+        MapProof.isDragged = self == .roadCentre
         guard self != .roadDenied else { return }
-        // The roundabout at the monument, and the way of the avenue there.
-        let monument = Spot(lat: 53.36021, lon: -6.32591), course = 304.9, mps = 12.4
-        let spot = monument.moved(300, toward: course + 180)
+        let course = Self.course, mps = 12.4
+        let spot = Self.monument.moved(-300, toward: course).moved(-4, toward: course + 90)
         let readings = Self.recording.map { PowerSample(t: $0.0, mV: $0.1, mA: -$0.2) }
-        for i in 0...140 {
+        for i in 0...140 where self != .roadNoReading {
             let t = now - Double(140 - i), at = spot.moved(Double(140 - i) * mps, toward: course + 180)
             let amps = readings.last { $0.t <= t && t - $0.t <= PowerLog.gap }?.amps
             model.path.add(PathPoint(t: t, lat: at.lat, lon: at.lon, mps: mps), amps: amps)
@@ -153,16 +179,29 @@ enum Demo: String {
         // Standing, somebody has turned the bike around, so the way it came is in sight. Only the compass knows that.
         model.position = GPSFix(t: self == .roadOld ? now - 12 : now, spot: spot, accuracy: 5, mps: rides ? mps : 0, course: rides ? course : nil)
         if !rides { model.compass.heard(course - 180) }
-        if self == .roadGoing {
-            // Metres to the right of the avenue and along it, from the roundabout: around its left side and into Acres Road.
-            let bends = [(-3.0, -54.0), (-19, -16), (-47, -6), (-81, -30), (-135, -86), (-258, -228), (-319, -305), (-358, -331), (-441, -347)]
-            let road = bends.map { monument.moved($0.1, toward: 304).moved($0.0, toward: 34) }
-            let line = [spot.moved(400, toward: course + 180)] + road
-            var walk = RouteWalk(steps: [.init(words: "Acres Road", at: road[1])], line: line)
-            let state = walk.update(lat: spot.lat, lon: spot.lon, now: now)
-            model.guide = RoadGuide(line: line, turn: state.next.map { NextTurn(way: .left, words: walk.steps[$0].words, meters: state.meters) })
+        let there = Destination(name: "Acres Road Gate", address: "Phoenix Park, Dublin", spot: Self.road[Self.road.count - 1])
+        model.way.askRoute = { ask, answer in
+            answer(.found(.init(kind: ask.kind, steps: [.init(words: "At the roundabout, take the first exit onto Acres Road", at: Self.road[3]),
+                                                        .init(words: "The destination is on your right", at: there.spot)], line: Self.road)))
+        }
+        model.way.askPlaces = { _, _, answer in
+            // Names and streets that do not exist, around the made-up place.
+            let places: [(String, String, Double, Double)] = [("Made-up Tea Rooms", "2 Long Avenue, Dublin", 420.0, 90.0), ("Tea and Tyres, bicycle workshop", "11 Mill Way, Dublin", 1350, 200),
+                           ("The Tea House at the Pond", "Pond Walk, Dublin", 2600, 20), ("Teapot Lane", "Dublin", 5200, 260)]
+            answer(.found(places.map { Destination(name: $0.0, address: $0.1, spot: spot.moved($0.2, toward: $0.3)) }))
         }
         if !rides { model.openRoad() }
+        switch self {
+        // Set while standing. The bike rides off with it after that.
+        case .roadGoing, .roadRoute:
+            model.openRoad()
+            model.way.go(to: there)
+        case .spot: model.way.choose(Destination(spot: Self.monument.moved(-450, toward: course).moved(-110, toward: course + 90)), isInSight: true)
+        case .search:
+            model.way.openSearch()
+            model.way.find("tea")
+        default: break
+        }
     }
 
     /// What WheelieController would say while the assist runs.
@@ -196,7 +235,7 @@ enum Demo: String {
         case .battery, .charging: return .battery
         case .controller, .oldController, .key, .wheelieSettings, .parkLock, .diagnostics, .lockReady, .lockRunning, .lockSent, .lockStopped,
              .lockRefused, .lockLost: return .controller
-        case .rides, .oldRides, .noRides, .underway: return .rides
+        case .rides, .oldRides, .noRides, .underway, .rideEnded: return .rides
         case .wheelie, .wheelieMain, .wheelieArmed, .wheelieFaulted, .timing: return .wheelie
         default: return .bike
         }
@@ -208,6 +247,7 @@ enum Demo: String {
         switch self {
         case .ridesList, .undo: pit.openList(.rides)
         case .energy: pit.openList(.energy)
+        case .ridePath, .ridePathOld, .ridePathGap, .ridePathDot: pit.openList(.rides)
         case .settings, .locationDenied: pit.openList(.settings)
         case .key: pit.open(.key)
         case .wheelieSettings: pit.open(.wheelieSettings)
@@ -294,6 +334,37 @@ enum Demo: String {
         model.ridesWithPower = Set(model.trips.prefix(3).map(\.id))
     }
 
+    /// The ride whose page is shown, with files of its own like those of a real one. Then the page opens.
+    @MainActor
+    func openRide(_ model: AppModel, _ pit: Cockpit) {
+        guard isPath || self == .ridePathOld else { return }
+        let ride = model.trips[0]
+        UserDefaults.standard.set(false, forKey: RoadKeys.satellite)
+        // The file begins now: the made-up day of this ride is long ago, and would be in every time.
+        var fresh = ride
+        fresh.start = Date()
+        model.recorder.begin(fresh, clock: 0)
+        for (t, mV, mA) in Self.recording + Self.recording.map({ ($0.0 + 90, $0.1, $0.2) }) where t - 28 < 144 {
+            model.recorder.add(PowerSample(t: t - 28, mV: mV, mA: -mA))
+        }
+        if self != .ridePathOld {
+            // Along the made-up road, a point each second: slow at the start, at the roundabout and at the end.
+            var gone = 0.0
+            let bends = RouteBends(Self.road), long = zip(Self.road, Self.road.dropFirst()).reduce(0) { $0 + $1.0.meters(to: $1.1) }
+            for i in 0...144 {
+                let t = Double(i), toCircle: Double = abs(gone - 690) / 12 + 4, toEnd: Double = max(1, (144 - t) * 1.1)
+                let mps: Double = min(13.4, min(2 + t * 0.8, min(toCircle, toEnd)))
+                gone = min(long, gone + mps)
+                let isTunnel = self == .ridePathGap && i > 36 && i < 58, spot = bends.spot(gone)
+                if !isTunnel { model.recorder.add(PathPoint(t: t, lat: spot.lat, lon: spot.lon, mps: mps, brk: i == 0 || self == .ridePathGap && i == 58)) }
+            }
+            model.ridesWithPath.insert(ride.id)
+        }
+        model.recorder.end()
+        MapProof.finger = self == .ridePathDot ? 74.5 : self == .ridePathGap ? 47 : nil
+        pit.open(ride: ride.id)
+    }
+
     private static func record(_ id: UInt16, _ a: Int, _ b: Int) -> [UInt8] {
         [UInt8(id >> 8), UInt8(id & 255)] + [a, b].flatMap { v in (0..<4).map { UInt8(truncatingIfNeeded: v >> (8 * $0)) } }
     }
@@ -343,6 +414,7 @@ struct DemoView: View {
                 pit.skipOpening()
                 if demo.place != .bike { pit.go(demo.place) }
                 demo.open(pit)
+                demo.openRide(model, pit)
                 if demo == .apart { pit.toggleApart() }
             }
             // The build machine's simulator is too slow to wait for a flight to end.
@@ -362,6 +434,13 @@ struct DemoView: View {
             guard isActive && active >= 5 && demo.isTrue(of: model) else { return report(to: file, active: isActive ? active + 1 : 0) }
             // The tiles come over the network. After a while there is a picture without them, and somebody will see that.
             if demo.drawsMap && !MapProof.isDrawn && active < 45 { return report(to: file, active: active + 1) }
+            if demo == .routeCheck {
+                Task { @MainActor in
+                    let text = await RouteCheck.run()
+                    try? Data(text.utf8).write(to: URL(fileURLWithPath: file), options: .atomic)
+                }
+                return
+            }
             guard demo == .timing else {
                 try? Data().write(to: URL(fileURLWithPath: file))
                 return
