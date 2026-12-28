@@ -265,6 +265,8 @@ private struct TurnBand: View {
                 }
                 Text(turn.words).font(Blade.font(Blade.Size.turnWords, .semiBold)).foregroundStyle(Blade.white).lineLimit(1)
             }
+            // The font's own lines are higher than the band.
+            .frame(height: 40)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, Blade.margin)

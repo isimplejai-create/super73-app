@@ -32,8 +32,8 @@ enum BladeInk {
         case .over40: return white
         }
     }
-    /// About what Apple's dark, muted map has for land. Only the test needs it.
-    static let mapDark = hex(0x2A2C30)
+    /// The lightest ground of Apple's dark, muted map, as measured in a picture. Only the test needs it.
+    static let mapDark = hex(0x1C3E43)
     /// The ground when the map cannot load.
     static let mapPlain = hex(0x121518)
 

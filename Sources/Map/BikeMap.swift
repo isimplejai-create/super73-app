@@ -74,6 +74,9 @@ final class MapDriver: NSObject, MKMapViewDelegate {
     private var hasPath = false
     private var routeLines: [MKOverlay] = []
     private var ground: PlainGround?
+    /// Over the names of streets: the bike rides along one all the time, and its name would lie on the path's colours. The
+    /// plain ground covers what is left of the names too.
+    private static let level = MKOverlayLevel.aboveLabels
     private let network = NWPathMonitor()
 
     init(_ first: BikeMap) {
@@ -247,7 +250,7 @@ final class MapDriver: NSObject, MKMapViewDelegate {
         if isPlain && ground == nil {
             let tiles = PlainGround(Blade.Road.groundTile())
             ground = tiles
-            map.insertOverlay(tiles, at: 0, level: .aboveRoads)
+            map.insertOverlay(tiles, at: 0, level: Self.level)
         } else if !isPlain, let tiles = ground {
             map.removeOverlay(tiles)
             ground = nil
@@ -269,7 +272,7 @@ final class MapDriver: NSObject, MKMapViewDelegate {
         strokes[ObjectIdentifier(line)] = Stroke(color: Blade.ui(BladeInk.white), width: Blade.Road.rails, cap: .round)
         strokes[ObjectIdentifier(inside)] = Stroke(color: .black, width: Blade.Road.betweenRails, cap: .round)
         routeLines = [line, inside]
-        for (i, one) in routeLines.enumerated() { map.insertOverlay(one, at: (ground == nil ? 0 : 1) + i, level: .aboveRoads) }
+        for (i, one) in routeLines.enumerated() { map.insertOverlay(one, at: (ground == nil ? 0 : 1) + i, level: Self.level) }
     }
 
     private func drawPath() {
@@ -296,7 +299,7 @@ final class MapDriver: NSObject, MKMapViewDelegate {
             strokes[ObjectIdentifier(line)] = Stroke(color: Blade.ui(BladeInk.band(band)), width: Blade.Road.path, cap: .round)
             lines.append(line)
         }
-        map.addOverlays(lines, level: .aboveRoads)
+        map.addOverlays(lines, level: Self.level)
         return lines
     }
 
