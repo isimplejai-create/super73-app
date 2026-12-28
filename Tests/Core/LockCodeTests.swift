@@ -927,7 +927,7 @@ final class LockCodeTests: XCTestCase {
         XCTAssertTrue(report(.unlock, .noAnswer(3)).lines.contains("The level control stays off until the bike answers. To get it back sooner, "
             + "tap Disconnect, then Reconnect."))
         XCTAssertEqual(LockCode.Stop.changed.words, "The bike reported another level than the one sent.")
-        XCTAssertEqual(LockCode.Block.power.words, "The battery gives too much power for a standing bike. It has to be 1 A or less. "
+        XCTAssertEqual(LockCode.Block.power.words, "The battery gives too much power for a standing bike. It has to be 1\u{00A0}A or less. "
             + "Switch the lights off if they are on.")
         XCTAssertTrue(report(.unlock, .cancelled, capped: true).lines.contains { $0.contains("20 mph cap") })
     }

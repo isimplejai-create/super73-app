@@ -100,6 +100,12 @@ for phone in "$large" "$small"; do
   start_phone
   longest=300 sim install "$udid" "$app" || status=1
   for service in location bluetooth-peripheral; do sim privacy "$udid" grant "$service" local.super73.rx 2>/dev/null; done
+  # The first start of the app on a fresh simulator took more than a minute once, while the Mac was too busy even to look at
+  # it. That start is not a picture, and nothing depends on it.
+  warm="${TMPDIR:-/tmp}/ready-warm"; rm -f "$warm"
+  sim launch "$udid" local.super73.rx -demo bike -ready "$warm" > /dev/null
+  for _ in $(seq 180); do [ -f "$warm" ] && break; sleep 1; done
+  [ -f "$warm" ] && echo "$(date +%T) the app starts" || echo "$(date +%T) the first start took more than 180 s"
   while read -r file wait args <&3; do   # on its own channel: simctl reads the usual one
     case "$file" in ''|'#'*) continue ;; esac
     n=$((n + 1))

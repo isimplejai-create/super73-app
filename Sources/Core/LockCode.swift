@@ -510,7 +510,7 @@ extension LockCode {
             case .moving: return "The bike moves, or did less than 3 s ago."
             case .settling: return "The bike has to stand still for 3 s."
             case .batteryUnknown: return "No battery amps in the last 3 s."
-            case .power: return "The battery gives too much power for a standing bike. It has to be 1 A or less. "
+            case .power: return "The battery gives too much power for a standing bike. It has to be 1\u{00A0}A or less. "
                 + "Switch the lights off if they are on."
             case .rise: return "The battery began to give more power than at the start."
             case .charging: return "The battery is charging."
