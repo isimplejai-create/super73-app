@@ -151,15 +151,19 @@ enum Demo: String {
     /// There is a map to wait for.
     var drawsMap: Bool { isRoad && self != .roadDenied || isPath }
 
-    /// The roundabout at the monument in the middle of Phoenix Park in Dublin, a large public park where nobody lives along the
-    /// way, and the course of the straight avenue there.
-    private static let monument = Spot(lat: 53.36021, lon: -6.32591), course = 304.9
-
-    /// Metres to the right of the avenue and along it, from the roundabout: the avenue up to it, around its left side, as one
-    /// rides there, and then Acres Road. Read off a picture of Apple's map, so that the line lies on the drawn road.
-    private static let bends: [(Double, Double)] = [(-4.0, -700.0), (-4, -60), (-7, -40), (-14, -18), (-19, -6), (-24, -1), (-33, 0), (-53, -7), (-70, -20), (-127, -81),
-                                       (-195, -159), (-260, -232), (-314, -304), (-336, -322), (-377, -334)]
-    private static let road: [Spot] = bends.map { monument.moved($0.1, toward: course).moved($0.0, toward: course + 90) }
+    /// From the Wellington Monument in Phoenix Park in Dublin along the straight avenue, around the roundabout in the middle, and down
+    /// Acres Road. A large public park, where nobody lives along the way. It is the line that Apple itself gave for this way
+    /// (RouteCheck), so it lies on the drawn road.
+    private static let line: [(Double, Double)] = [
+        (53.351602, -6.305381), (53.355640, -6.315068), (53.359609, -6.324573), (53.359739, -6.324903), (53.359752, -6.325020),
+        (53.359896, -6.325368), (53.359940, -6.325516), (53.359957, -6.325660), (53.359984, -6.325895), (53.360005, -6.325960),
+        (53.359957, -6.326007), (53.359827, -6.326096), (53.359673, -6.326152), (53.359484, -6.326154), (53.359358, -6.326115),
+        (53.358351, -6.325709), (53.357135, -6.325176), (53.356228, -6.324713), (53.356108, -6.324713), (53.355945, -6.324766),
+        (53.355226, -6.325299), (53.354871, -6.325599),
+    ]
+    private static let road: [Spot] = line.map { Spot(lat: $0.0, lon: $0.1) }
+    /// Metres along it to the roundabout, and the course of the avenue.
+    private static let circle = 1600.0, course = 304.96
 
     /// A ride that nobody rode, on that avenue.
     private func fillRoad(_ model: AppModel, now: Double) {
@@ -169,10 +173,12 @@ enum Demo: String {
         MapProof.isDragged = self == .roadCentre
         guard self != .roadDenied else { return }
         let course = Self.course, mps = 12.4
-        let spot = Self.monument.moved(-300, toward: course).moved(-4, toward: course + 90)
+        let road = RouteBends(Self.road), spot = road.spot(Self.circle - 300)
         let readings = Self.recording.map { PowerSample(t: $0.0, mV: $0.1, mA: -$0.2) }
         for i in 0...140 where self != .roadNoReading {
-            let t = now - Double(140 - i), at = spot.moved(Double(140 - i) * mps, toward: course + 180)
+            // The avenue goes on straight before the monument.
+            let t = now - Double(140 - i), back = Double(140 - i) * mps, along = Self.circle - 300 - back
+            let at = along >= 0 ? road.spot(along) : Self.road[0].moved(-along, toward: course + 180)
             let amps = readings.last { $0.t <= t && t - $0.t <= PowerLog.gap }?.amps
             model.path.add(PathPoint(t: t, lat: at.lat, lon: at.lon, mps: mps), amps: amps)
         }
@@ -181,8 +187,10 @@ enum Demo: String {
         if !rides { model.compass.heard(course - 180) }
         let there = Destination(name: "Acres Road Gate", address: "Phoenix Park, Dublin", spot: Self.road[Self.road.count - 1])
         model.way.askRoute = { ask, answer in
-            answer(.found(.init(kind: ask.kind, steps: [.init(words: "At the roundabout, take the first exit onto Acres Road", at: Self.road[3]),
-                                                        .init(words: "The destination is on your right", at: there.spot)], line: Self.road)))
+            answer(.found(.init(kind: ask.kind, steps: [.init(words: "At the roundabout, turn left onto Acres Road", at: road.spot(Self.circle + 57)),
+                                                        .init(words: "The destination is on your left", at: there.spot)],
+                                 // From where the bike is.
+                                 line: [spot] + Self.road.dropFirst(2))))
         }
         model.way.askPlaces = { _, _, answer in
             // Names and streets that do not exist, around the made-up place.
@@ -196,7 +204,7 @@ enum Demo: String {
         case .roadGoing, .roadRoute:
             model.openRoad()
             model.way.go(to: there)
-        case .spot: model.way.choose(Destination(spot: Self.monument.moved(-450, toward: course).moved(-110, toward: course + 90)), isInSight: true)
+        case .spot: model.way.choose(Destination(spot: spot.moved(150, toward: course + 180).moved(110, toward: course - 90)), isInSight: true)
         case .search:
             model.way.openSearch()
             model.way.find("tea")
@@ -349,13 +357,13 @@ enum Demo: String {
         }
         if self != .ridePathOld {
             // Along the made-up road, a point each second: slow at the start, at the roundabout and at the end.
+            let bends = RouteBends(Self.road), begin = Self.circle - 650, long = 1240.0
             var gone = 0.0
-            let bends = RouteBends(Self.road), long = zip(Self.road, Self.road.dropFirst()).reduce(0) { $0 + $1.0.meters(to: $1.1) }
             for i in 0...144 {
-                let t = Double(i), toCircle: Double = abs(gone - 690) / 12 + 4, toEnd: Double = max(1, (144 - t) * 1.1)
+                let t = Double(i), toCircle: Double = abs(gone - 680) / 12 + 4, toEnd: Double = max(1, (144 - t) * 1.1)
                 let mps: Double = min(13.4, min(2 + t * 0.8, min(toCircle, toEnd)))
                 gone = min(long, gone + mps)
-                let isTunnel = self == .ridePathGap && i > 36 && i < 58, spot = bends.spot(gone)
+                let isTunnel = self == .ridePathGap && i > 36 && i < 58, spot = bends.spot(begin + gone)
                 if !isTunnel { model.recorder.add(PathPoint(t: t, lat: spot.lat, lon: spot.lon, mps: mps, brk: i == 0 || self == .ridePathGap && i == 58)) }
             }
             model.ridesWithPath.insert(ride.id)

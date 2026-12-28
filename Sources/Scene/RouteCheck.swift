@@ -12,10 +12,13 @@ enum RouteCheck {
         ("Dublin, Phoenix Park, Wellington Monument to Acres Road", Spot(lat: 53.3515, lon: -6.3055), Spot(lat: 53.3546, lon: -6.3247)),
     ]
 
+    /// In a city where Apple may have no bike routes: what does it answer then?
+    private static let elsewhere = (name: "Cairo, Tower to Egyptian Museum", from: Spot(lat: 30.0459, lon: 31.2243), to: Spot(lat: 30.0478, lon: 31.2336))
+
     static func run() async -> String {
         var lines: [String] = []
         let kinds: [(String, MKDirectionsTransportType)] = [("bike", MKDirectionsTransportType(rawValue: 1 << 3)), ("car", .automobile)]
-        for way in ways {
+        for way in ways + [elsewhere] {
             for (kind, type) in kinds {
                 lines.append("== \(way.name), \(kind)")
                 let request = MKDirections.Request()
@@ -34,7 +37,7 @@ enum RouteCheck {
             }
         }
         // The app's own way of asking, with its own reading of the answer.
-        for way in ways {
+        for way in ways + [elsewhere] {
             var there = WayThere(), next: WayThere.Ask? = there.go(to: Destination(name: "the end", spot: way.to), from: way.from, now: 0)
             let apple = AppleMaps()
             while let ask = next {
@@ -56,7 +59,7 @@ enum RouteCheck {
         for (i, step) in steps.enumerated() {
             let (a, b) = (along(step.line.first), along(step.line.last))
             out.append("\(i) \"\(step.words)\" from \(Int(a)) to \(Int(b)) m, bends \(Int(bends.degrees(at: a))) and \(Int(bends.degrees(at: b))), "
-                + "short \"\(TurnWords.short(step.words))\", arrow \(bends.way(at: a, said: step.words).rawValue)")
+                + "short \"\(TurnWords.short(step.words))\", arrow \(bends.way(at: b, said: step.words).rawValue)")
         }
         if route.distance < 4000 {
             out.append("line " + line.map { String(format: "%.6f,%.6f", $0.lat, $0.lon) }.joined(separator: " "))
