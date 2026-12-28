@@ -189,6 +189,21 @@ final class WayThereTests: XCTestCase {
         XCTAssertEqual(way.kind, .bike)
     }
 
+    /// Where Apple has no bike routes it answers with a plain error (Cairo, 2026-12-28), which looks like any other. On a car route
+    /// that must not keep the old one for ever.
+    func testOffACarRouteItAsksForACarRoute() {
+        var way = WayThere()
+        let ask = way.go(to: there, from: from, now: 0), car = way.answer(ask.id, .noAnswer, now: 1)!
+        XCTAssertNil(way.answer(car.id, .found(found(.car)), now: 2))
+        _ = way.heard(MadeUp.spot(200, 500), now: 20)
+        let again = way.heard(MadeUp.spot(210, 500), now: 26)
+        XCTAssertEqual(again?.kind, .car)
+        var new = found(.car)
+        new.line = [MadeUp.spot(210, 500), MadeUp.spot(1000, 1000)]
+        XCTAssertNil(way.answer(again!.id, .found(new), now: 27))
+        XCTAssertEqual(way.guide?.line, new.line)
+    }
+
     func testWhereAppleKnowsNoBikeRouteAnyMoreItIsACarRouteAndSaysSo() {
         var way = going()
         _ = way.heard(MadeUp.spot(200, 500), now: 20)

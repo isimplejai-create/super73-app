@@ -43,7 +43,7 @@ final class AppleMaps {
         if let error { return Self.isOffline(error) || !hasNetwork ? .noSignal : Self.isNothing(error) ? .nothing : .noAnswer }
         guard let routes, !routes.isEmpty else { return .nothing }
         // A bike route says of itself that it is for cars (type 1, iOS 18), although it goes over bike paths. So what it is follows from
-        // what was asked for: where Apple has no bike routes, it answers with an error.
+        // what was asked for: where Apple has no bike routes, it answered with an error (Sources/Scene/RouteCheck.swift).
         guard let route = routes.first(where: { kind == .bike || !$0.hasHighways }) else { return .highway }
         let steps = RouteSteps.places(route.steps.map { (words: $0.instructions, line: Self.spots($0.polyline)) })
         return .found(.init(kind: kind, steps: steps, line: Self.spots(route.polyline)))

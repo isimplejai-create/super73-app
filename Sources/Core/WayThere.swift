@@ -139,7 +139,8 @@ struct WayThere {
         state = walk?.update(lat: spot.lat, lon: spot.lon, now: now)
         if state?.isDone == true && doneAt == nil { doneAt = now }
         guard mayAsk, doneAt == nil, ask == nil, walk?.asks(now: now) == true else { return nil }
-        return question(.bike, now)
+        // Where there was no bike route a moment ago, there is none now.
+        return question(kind ?? .bike, now)
     }
 
     // MARK: What the page shows
