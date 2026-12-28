@@ -12,7 +12,8 @@ struct NextTurn: Equatable {
     var way: TurnWay
     /// One line: the arrow says already which way, so the name of the road is enough.
     var words: String
-    var meters: Double
+    /// Nil where there is nothing to count: you are there, or off the route.
+    var meters: Double?
 
     /// As short as it can be read: whole steps, because GPS is not better.
     static func distance(_ meters: Double, isMetric: Bool) -> String {
@@ -31,6 +32,8 @@ struct NextTurn: Equatable {
 /// The arrow of a turn.
 enum TurnWay: String, CaseIterable {
     case straight, slightLeft, slightRight, left, right, sharpLeft, sharpRight, back, arrive
+    /// The bike is not on the route.
+    case off
 
     /// `degrees`: how far the road bends, clockwise.
     init(degrees: Double) {
@@ -61,8 +64,16 @@ enum TurnWay: String, CaseIterable {
         case .sharpLeft: return "sharp left"
         case .sharpRight: return "sharp right"
         case .back: return "turn around"
-        case .arrive: return "you are there"
+        case .arrive: return "to the end"
+        case .off: return "off the route"
         }
+    }
+}
+
+extension NextTurn {
+    /// For VoiceOver.
+    func spoken(isMetric: Bool) -> String {
+        meters.map { "In \(Self.distance($0, isMetric: isMetric)), \(way.spoken), \(words)" } ?? words
     }
 }
 

@@ -35,8 +35,9 @@ struct RouteWalk {
 
     /// How far each spot of the line is from its start.
     private let along: [Double]
-    private let stepAlong: [Double]
-    private var progress = 0.0
+    /// The same for each step.
+    let stepAlong: [Double]
+    private(set) var progress = 0.0
     private var offSince: Double?
     private var isOff = false
 
