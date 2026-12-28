@@ -33,9 +33,13 @@ struct RoadGrid {
     let limit: RoadArea
     /// On the map, when it no longer follows.
     let center: RoadArea
+    /// Beside it, only while standing: to look for a place, or to see the route.
+    let search: RoadArea
+    /// A picked place, in the part of the slider. Only while standing, so the map stays whole.
+    let sheet, sheetClear, sheetGo, sheetMaps: RoadArea
 
     // Baselines.
-    let rowLine, speed, unit, limitTitle, limitNote: Double
+    let rowLine, speed, unit, limitTitle, limitNote, sheetTitle, sheetInfo: Double
     /// Where the three numbers begin, and how much room they have.
     let column, room: Double
     let valueSize: Double
@@ -71,6 +75,15 @@ struct RoadGrid {
         let map = full(turn?.bottom ?? numbers.bottom, legend?.top ?? limitWords.top)
         self.map = map
         center = RoadArea(left: width - 12 - 56, top: map.bottom - Self.legalHeight - 56, right: width - 12, bottom: map.bottom - Self.legalHeight)
+        search = RoadArea(left: 12, top: center.top, right: 12 + 84, bottom: center.bottom)
+
+        sheet = full(limitWords.top, limit.bottom)
+        sheetTitle = sheet.top + 32
+        sheetInfo = sheetTitle + 26
+        sheetClear = RoadArea(left: width - margin - 56, top: sheet.top, right: width, bottom: sheet.top + 48)
+        let line = margin + (width - 2 * margin) * 0.38
+        sheetGo = RoadArea(left: margin, top: sheet.bottom - 56, right: line, bottom: sheet.bottom - 4)
+        sheetMaps = RoadArea(left: line + 12, top: sheetGo.top, right: width - margin, bottom: sheetGo.bottom)
     }
 
     func speedSize(slots: Double) -> Double { TextFit.size(slots: slots, width: speedRoom, height: speedHeight) }

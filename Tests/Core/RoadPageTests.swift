@@ -92,6 +92,61 @@ final class RoadPageTests: XCTestCase {
         }
     }
 
+    // MARK: Picking a place
+
+    func testTheButtonsForStandingLieOnTheMapAndOnNothingElse() {
+        each(phones) { what, _, g in
+            XCTAssertTrue(g.search.width >= 56 && g.search.height >= 56, what)
+            XCTAssertFalse(g.search.overlaps(g.center), what)
+            XCTAssertTrue(g.search.top >= g.map.top && g.search.left >= g.map.left, what)
+            XCTAssertLessThanOrEqual(g.search.bottom, g.map.bottom - RoadGrid.legalHeight, "\(what): Apple's logo and the Legal link stay free")
+            XCTAssertLessThanOrEqual(width("Search", 20 * TextFit.mostPlaced) + 16, g.search.width, what)
+        }
+    }
+
+    func testTheSheetTakesThePlaceOfTheSliderAndNothingOfTheMap() {
+        each(phones) { what, layout, g in
+            XCTAssertFalse(g.sheet.overlaps(g.map), what)
+            if let legend = g.legend { XCTAssertFalse(g.sheet.overlaps(legend), what) }
+            XCTAssertFalse(g.sheet.overlaps(g.numbers), what)
+            XCTAssertLessThanOrEqual(g.sheet.bottom, layout.stageTop + layout.stageHeight, what)
+            let title = box(g.sheetTitle, 26 * TextFit.mostPlaced), info = box(g.sheetInfo, 18 * TextFit.mostPlaced)
+            XCTAssertGreaterThanOrEqual(title.top, g.sheet.top + 4, what)
+            XCTAssertLessThanOrEqual(title.bottom, info.top + 1, what)
+            XCTAssertLessThanOrEqual(info.bottom, g.sheetGo.top - 2, what)
+            for button in [g.sheetGo, g.sheetMaps, g.sheetClear] { XCTAssertTrue(button.height >= 44 && button.width >= 44, what) }
+            XCTAssertFalse(g.sheetGo.overlaps(g.sheetMaps), what)
+            XCTAssertFalse(g.sheetClear.overlaps(g.sheetMaps), what)
+        }
+    }
+
+    func testTheWordsOfTheSheetFit() {
+        for (name, layout) in phones {
+            let g = RoadGrid(layout), k = TextFit.mostPlaced, all = layout.width - 2 * ScreenGrid.margin
+            XCTAssertLessThanOrEqual(width("Try again", 22 * k, "SemiBold") + 16, g.sheetGo.width, name)
+            XCTAssertLessThanOrEqual(width("Open in Apple Maps", 22 * k, "SemiBold") + 16, g.sheetMaps.width, name)
+            XCTAssertLessThanOrEqual(width("Clear", 20 * k) + 8, g.sheetClear.width, name)
+            for info in ["Apple knows no bike route and no car route there.", "No bike route, and every car route has a highway.",
+                         "No bike route. Asking for a car route.", "No signal, so no directions.", "Apple gave no route. Try again.",
+                         "Car route, no highways, 88.8 mi"] {
+                XCTAssertLessThanOrEqual(width(info, 18 * k), all, "\(name): \(info)")
+            }
+            // Over the numbers while riding, where "Hold to leave this screen" can stand too.
+            XCTAssertLessThanOrEqual(width(WayThere.Kind.car.words, 20 * RoadGrid.mostNote), all, name)
+        }
+    }
+
+    /// The band: an arrow, how far, and at least the beginning of a long name in letters of 26 points.
+    func testTheBandHasRoomForAName() {
+        for (name, layout) in phones {
+            let room = layout.width - 2 * ScreenGrid.margin - 40 - 12 - width("0.8 mi", 40, "SemiBold") - 14
+            for road in ["Acres Road", "The Embarcadero", "Golden Gate Ave"] {
+                XCTAssertLessThanOrEqual(width(road, 26, "SemiBold"), room, "\(name): \(road)")
+            }
+            XCTAssertLessThanOrEqual(width("Off the route", 28, "SemiBold"), room + width("0.8 mi", 40, "SemiBold"), name)
+        }
+    }
+
     /// Top and bottom of text on a baseline.
     private func box(_ baseline: Double, _ size: Double) -> (top: Double, bottom: Double) { (baseline - 0.69 * size, baseline + 0.2 * size) }
 
