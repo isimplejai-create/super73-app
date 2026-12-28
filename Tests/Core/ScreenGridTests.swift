@@ -69,21 +69,6 @@ final class ScreenGridTests: XCTestCase {
         }
     }
 
-    func testRidingScreenIsAsLargeAsFits() {
-        for (name, layout) in phones {
-            for slots in [2.0, 3] {
-                let g = RidingGrid(layout, slots: slots)
-                XCTAssertLessThanOrEqual(slots * TextFit.digit * g.speedSize, layout.width - 2 * RidingGrid.margin + 0.01, name)
-                let boxes = [(g.speed - 0.688 * g.speedSize, g.speed), box(g.unit, 28), (g.pair - 0.688 * g.pairSize, g.pair),
-                             box(g.pairCaption, 20), box(g.amps, 34)]
-                for (a, b) in zip(boxes, boxes.dropFirst()) { XCTAssertLessThanOrEqual(a.1, b.0 + 1, "\(name): \(a) \(b)") }
-                XCTAssertGreaterThanOrEqual(boxes[0].0, layout.stageTop)
-                XCTAssertLessThanOrEqual(boxes.last!.1, layout.stageTop + layout.stageHeight, name)
-            }
-            XCTAssertGreaterThan(RidingGrid(layout, slots: 2).speedSize, 380, name)
-        }
-    }
-
     /// Room for the wheelie screen's bar after a fault, and what it needs at the size it gets (WheelieHost).
     func testStopIsWholeAtTheLargestTextOfTheWheelieScreen() {
         // 568 is the small phone with its display zoomed: 320 points wide, so the words need more lines there.

@@ -3,7 +3,7 @@ import Foundation
 /// How warm the phone says it is. The names are iOS's own.
 enum PhoneHeat: Int, CaseIterable { case nominal, fair, serious, critical }
 
-/// What the drawing may ask of the phone. Only the drawing: readings, recording, the riding screen, the wheelie screen and
+/// What the drawing may ask of the phone. Only the drawing: readings, recording, the riding page, the wheelie screen and
 /// Bluetooth never ask here.
 struct DrawLimit: Equatable {
     var heat = PhoneHeat.nominal

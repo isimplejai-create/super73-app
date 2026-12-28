@@ -432,16 +432,6 @@ final class ScreenRuleTests: XCTestCase {
         XCTAssertTrue(w.update(now: 6, linked: true, blocked: false))
     }
 
-    func testTheWordsForAFingerStandBetweenSpeedAndLevel() {
-        for (width, height, top, bottom) in [(375.0, 667.0, 20.0, 0.0), (320, 568, 20, 0), (402, 874, 62, 34)] {
-            let layout = BladeLayout(width: width, height: height, top: top, bottom: bottom)
-            let g = RidingGrid(layout, slots: 2)
-            XCTAssertLessThanOrEqual(FontWidths.width(RideWatch.holdWords, 20, "Medium"), width - 2 * ScreenGrid.margin)
-            XCTAssertGreaterThanOrEqual(g.hold - 0.69 * 20, g.unit + 0.2 * 28 + 12)
-            XCTAssertLessThanOrEqual(g.hold + 0.2 * 20, g.pair - TextFit.cap * g.pairSize - 12)
-        }
-    }
-
     // MARK: The level after a slide
 
     func testJawsWaitForTheBike() {

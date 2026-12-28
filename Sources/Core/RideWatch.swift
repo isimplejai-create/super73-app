@@ -1,6 +1,6 @@
 import Foundation
 
-/// The speeds the phone knows, how old they are, and whether the riding screen shows.
+/// The speeds the phone knows, how old they are, and whether the riding page shows.
 struct RideWatch {
     enum Source { case gps, display }
     struct Speed: Equatable {
@@ -11,16 +11,16 @@ struct RideWatch {
 
     /// An older speed is not shown any more, and does not count.
     static let fresh = 5.0
-    /// The riding screen has no visible controls. If the bike stays connected but nothing tells a speed for this long, it goes.
+    /// The riding page has no visible controls. If the bike stays connected but nothing tells a speed for this long, it goes.
     static let longestSilence = 30.0
-    /// The way out by hand, for a speed that is wrong and stays: a finger that stays down this long, anywhere.
+    /// The way out by hand, for a speed that is wrong and stays: a finger that stays on the numbers this long.
     static let hold = 1.0
     static let holdWords = "Hold to leave this screen"
 
     private var gps: (kmh: Double, t: Double)?
     private var display: (kmh: Double, t: Double)?
     private var gate = RidingGate()
-    /// Since when a finger has been down on the riding screen.
+    /// Since when a finger has been down on the riding page.
     private var touchedAt: Double?
 
     var isRiding: Bool { gate.isRiding }
@@ -44,7 +44,7 @@ struct RideWatch {
         gpsKmh(at: now).map { Speed(kmh: $0, source: .gps) } ?? displayKmh(at: now).map { Speed(kmh: $0, source: .display) }
     }
 
-    /// Call on every reading and once a second. `blocked`: the wheelie screen is open. The riding screen comes only with a
+    /// Call on every reading and once a second. `blocked`: the wheelie screen is open. The riding page comes only with a
     /// bike, or every walk and every drive would be a ride. Once there, it outlasts a lost link.
     @discardableResult
     mutating func update(now: Double, linked: Bool, blocked: Bool) -> Bool {
@@ -58,7 +58,7 @@ struct RideWatch {
         return gate.isRiding
     }
 
-    /// Only the riding screen has touches that count here.
+    /// Only the riding page has touches that count here.
     mutating func touch(isDown: Bool, at now: Double) { touchedAt = isDown && gate.isRiding ? now : nil }
 
     /// It comes back when the bike has stood for as long as it takes to end a ride, and then moves.

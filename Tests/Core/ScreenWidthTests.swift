@@ -177,7 +177,7 @@ final class ScreenWidthTests: XCTestCase {
         }
     }
 
-    // MARK: The line above the caliper, the riding screen
+    // MARK: The line above the caliper
 
     func testWhyTheLevelIsOffIsOneLine() {
         each { what, layout, scale in
@@ -185,17 +185,6 @@ final class ScreenWidthTests: XCTestCase {
                          "The wheelie assist has the level now.", "No level read yet.", "Sending the lock code."] {
                 XCTAssertLessThanOrEqual(width(text, 17 * scale), layout.width - 2 * margin, "\(what): \(text)")
             }
-        }
-    }
-
-    func testRidingScreenKeepsLevelAndBatteryApart() {
-        for (name, layout) in phones {
-            let g = RidingGrid(layout, slots: 2)
-            XCTAssertLessThan(width("+4", g.pairSize, "SemiBold") + width("100%", g.pairSize, "SemiBold") + 24,
-                              layout.width - 2 * 22, name)
-            XCTAssertLessThan(width("Level, no reading", 20, "Medium") + width("Battery, no reading", 20, "Medium") + 16,
-                              layout.width - 2 * 22, name)
-            XCTAssertLessThan(width("km/h, from the display, unverified", 28, "Medium"), layout.width - 2 * 14, name)
         }
     }
 

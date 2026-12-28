@@ -14,7 +14,7 @@ enum AmpLimit {
     static func name(_ step: Int?) -> String { step.map(String.init) ?? "Full" }
 
     static let supported: Set<Int> = []
-    static let needsFirmware = "Needs new bike firmware. The bike gives full power."
+    static let needsFirmware = "Needs new bike firmware. No limit is on."
     static let assistRuns = "Off while the wheelie assist runs."
 
     /// `version`: the controller's build number as the bike reported it on this connection. Nil when it has not.

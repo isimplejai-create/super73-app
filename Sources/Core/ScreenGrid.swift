@@ -95,29 +95,6 @@ struct ScreenGrid {
     var entryNote: Double { entry(3) + 18 }
 }
 
-/// The riding screen: as large as fits.
-struct RidingGrid {
-    static let margin = 14.0
-    let speed, speedSize, unit, pair, pairSize, pairCaption, amps: Double
-    /// What a finger is told while it is down.
-    let hold: Double
-
-    init(_ layout: BladeLayout, slots: Double) {
-        let isTall = layout.isTall, bottom = layout.stageTop + layout.stageHeight
-        speedSize = TextFit.size(slots: slots, width: layout.width - 2 * Self.margin, height: layout.stageHeight * 0.49)
-        // Counted from the size of two digits, so the rest stays where it is when a third one comes.
-        let two = TextFit.size(slots: 2, width: layout.width - 2 * Self.margin, height: layout.stageHeight * 0.49)
-        speed = layout.stageTop + (isTall ? 26 : 16) + TextFit.cap * two
-        unit = speed + (isTall ? 40 : 32)
-        amps = bottom - (isTall ? 40 : 18)
-        // "+4" and "100%" side by side are 2.52 times their size wide, and need air between them.
-        pairSize = min(isTall ? 132 : 108, (layout.width - 2 * ScreenGrid.margin - 8 - 26) / 2.52)
-        pairCaption = amps - (isTall ? 74 : 48)
-        pair = pairCaption - (isTall ? 30 : 26)
-        hold = (unit + pair - TextFit.cap * pairSize) / 2 + 8
-    }
-}
-
 extension BladeLayout {
     /// There is room for larger numbers and a line more.
     var isTall: Bool { stageHeight > 700 }

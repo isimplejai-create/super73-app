@@ -1,6 +1,6 @@
 import Foundation
 
-/// Decides when the calm riding screen shows. Quick to come on, slow to go off,
+/// Decides when the calm riding page shows. Quick to come on, slow to go off,
 /// so a speed that flickers around the line does not make the screen flap.
 /// No speed reading leaves the screen as it is.
 struct RidingGate {

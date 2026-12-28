@@ -12,7 +12,7 @@ enum Page: String {
     case connect, key, wheelieSettings, parkLock, diagnostics
 }
 
-/// Where the person is in the app, and what that means for the drawing and the riding screen.
+/// Where the person is in the app, and what that means for the drawing and the riding page.
 struct Whereabouts: Equatable {
     private(set) var place = Place.bike
     private(set) var panel: Panel?
@@ -42,7 +42,7 @@ struct Whereabouts: Equatable {
     mutating func closePage() { page = nil }
     mutating func closePanel() { panel = nil }
 
-    /// The riding screen comes: what lies over the bike goes, so that the bike is there when the ride ends.
+    /// The riding page comes: what lies over the bike goes, so that the bike is there when the ride ends.
     mutating func clear() {
         panel = nil
         page = nil

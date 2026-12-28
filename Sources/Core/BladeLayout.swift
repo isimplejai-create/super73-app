@@ -66,12 +66,17 @@ struct BladeLayout: Equatable {
         }
     }
 
+    /// "Map" is no place on the bike but the road ahead of it.
+    var mapStation: Double { rulerY(1.4) }
+
     /// The part of the ruler that takes a touch for a place: 44 points, or up to halfway to the next name.
-    func touchBand(_ p: Place) -> (top: Double, bottom: Double) {
-        let at = station(p)
+    func touchBand(_ p: Place) -> (top: Double, bottom: Double) { band(station(p)) }
+    var mapBand: (top: Double, bottom: Double) { band(mapStation) }
+
+    private func band(_ at: Double) -> (top: Double, bottom: Double) {
         var top = at - 22, bottom = at + 22
-        for other in Place.allCases where other != p {
-            let middle = (at + station(other)) / 2
+        for other in Place.allCases.map(station) + [mapStation] where other != at {
+            let middle = (at + other) / 2
             if middle < at { top = max(top, middle) } else { bottom = min(bottom, middle) }
         }
         return (top, bottom)

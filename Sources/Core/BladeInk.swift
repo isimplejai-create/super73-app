@@ -7,7 +7,7 @@ enum BladeInk {
     static let ink = hex(0xEEF3F6)
     static let muted = hex(0xA3ADB4)
     static let white = hex(0xFFFFFF)
-    /// Small words on the riding screen, for direct sun.
+    /// Small words on the riding page, for direct sun.
     static let sun = hex(0xC9CED2)
 
     // Lines. They are never text.
@@ -20,6 +20,22 @@ enum BladeInk {
     static let measureEnd = hex(0xCFD7DC)
     /// The hot end of a mark on the ruler.
     static let spark = SIMD3<Float>(1, 0.98, 0.94)
+
+    // The map. The path goes from dark blue to white hot with the amps, each step lighter than the one before.
+    static func band(_ band: AmpBand) -> SIMD3<Float> {
+        switch band {
+        case .none: return hex(0x8E979D)
+        case .under5: return hex(0x3B7BFF)
+        case .to15: return hex(0xFF5E55)
+        case .to25: return hex(0xFFA02E)
+        case .to40: return hex(0xFFDF5A)
+        case .over40: return white
+        }
+    }
+    /// About what Apple's dark, muted map has for land. Only the test needs it.
+    static let mapDark = hex(0x2A2C30)
+    /// The ground when the map cannot load.
+    static let mapPlain = hex(0x121518)
 
     private static func hex(_ v: Int) -> SIMD3<Float> {
         SIMD3(Float(v >> 16 & 255), Float(v >> 8 & 255), Float(v & 255)) / 255

@@ -9,6 +9,16 @@ struct RoadPageRule {
     /// The bike stands, so there may be something to look for and to choose.
     private(set) var isParked = false
 
+    /// What the page needs to know. Apart from the rule itself, which counts seconds and so changes all the time.
+    struct Shown: Equatable {
+        var isOpen = false, showsBack = false, isParked = false
+    }
+    var shown: Shown { Shown(isOpen: isOpen, showsBack: showsBack, isParked: isParked) }
+
+    /// The phone's screen stays on: the page is there and the bike moves. Standing, the phone's own timer counts, or a page
+    /// that somebody opened and forgot would keep the screen on until the battery is empty.
+    var keepsAwake: Bool { isOpen && !isParked }
+
     /// It does not go by itself.
     private var stays = false
     private var wasLeft = false

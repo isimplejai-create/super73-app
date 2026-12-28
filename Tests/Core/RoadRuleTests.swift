@@ -156,7 +156,7 @@ final class RoadRuleTests: XCTestCase {
             for active in [false, true] {
                 let state = AmpLimit.state(version: version, isAssistActive: active)
                 XCTAssertFalse(state.isOn)
-                XCTAssertEqual(state.note, "Needs new bike firmware. The bike gives full power.")
+                XCTAssertEqual(state.note, "Needs new bike firmware. No limit is on.")
             }
         }
     }
