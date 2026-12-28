@@ -9,8 +9,9 @@ final class RoadWay: ObservableObject {
         var destination: Destination?
         var kind: WayThere.Kind?
         var hasFailed = false
-        var hasRoute = false
         var showsAdvice = false
+        /// While riding, in place of the kind of route.
+        var missing: String?
         var info = ""
     }
 
@@ -22,45 +23,54 @@ final class RoadWay: ObservableObject {
 
     private var way = WayThere()
     private var place: GPSFix?
-    private var isParked = false
+    private var isStill = false
     private var isMetric = false
     private var clock: () -> Double = { RideClock.now }
 
     var onGuide: (RoadGuide?) -> Void = { _ in }
     // Replaced by the simulator's demo, which has no network.
-    private lazy var apple = AppleMaps()
+    private lazy var apple: AppleMaps = {
+        let maps = AppleMaps()
+        maps.onNetworkBack = { [weak self] in self?.way.networkIsBack() }
+        return maps
+    }()
     lazy var askRoute: (WayThere.Ask, @escaping (WayThere.Answer) -> Void) -> Void = { [weak self] in self?.apple.route($0, answer: $1) }
     lazy var askPlaces: (String, Spot, @escaping (PlaceSearch.Answer) -> Void) -> Void = { [weak self] in self?.apple.find($0, near: $1, answer: $2) }
 
     /// From the app's own look, with every reading and once a second. A second time with the same is almost nothing.
-    /// `isSeen`: the riding page is there, in front. `position` is nil while the wheelie screen is open: then nothing of this runs.
-    func look(clock: @escaping () -> Double, isSeen: Bool, isParked: Bool, position: GPSFix?, isMetric: Bool) {
-        (self.clock, self.isParked, self.isMetric) = (clock, isParked, isMetric)
+    /// `isAwake`: the app is in front, and not on the wheelie screen. If not, nothing of the way runs. `isSeen`: the riding page is
+    /// there. `isStill`: `RoadPageRule` has it.
+    func look(clock: @escaping () -> Double, isAwake: Bool, isSeen: Bool, isStill: Bool, position: GPSFix?, isMetric: Bool) {
+        (self.clock, self.isStill, self.isMetric) = (clock, isStill, isMetric)
         let now = clock()
         if pick.shown != .nothing {
-            pick.follow(isParked: isParked)
+            pick.follow(isParked: isStill)
             if pick.shown == .nothing { search.clear() }
         }
         if search.words == PlaceSearch.waiting { search.update(now: now) }
+        guard isAwake else { return rest() }
         guard shown.destination != nil else {
             place = position
             return
         }
         // Somebody who rides has read it, or will not.
-        if !isParked { way.adviceWasRead() }
+        if !isStill { way.adviceWasRead() }
         ask(way.update(now: now))
         if let position, position != place {
             place = position
-            if position.accuracy <= PathFilter.worst && !position.isOld(at: now) { ask(way.heard(position.spot, now: now, mayAsk: isSeen)) }
+            if position.accuracy <= PathFilter.worst && !position.isOld(at: now) { ask(way.heard(position.spot, now: now, mayAsk: isSeen && !isStill)) }
         }
         tell()
     }
+
+    /// The app goes to the back, or the wheelie screen comes. An answer that is on its way finds nobody.
+    func rest() { way.rest() }
 
     // MARK: Picking. All of it only while the bike stands, which `RoadPick` checks once more
 
     func openSearch() {
         search.clear()
-        pick.search(isParked: isParked)
+        pick.search(isParked: isStill)
     }
 
     func find(_ words: String) {
@@ -70,13 +80,13 @@ final class RoadWay: ObservableObject {
 
     /// `isInSight`: it was picked on the map, so the map stays where it is.
     func choose(_ spot: Destination, isInSight: Bool = false) {
-        pick.pick(spot, isParked: isParked)
+        pick.pick(spot, isParked: isStill)
         guard pick.spot == spot else { return }
         search.clear()
         if !isInSight { looks += 1 }
     }
 
-    func showRoute() { pick.route(isParked: isParked) }
+    func showRoute() { pick.route(isParked: isStill) }
     func putAway() {
         pick.putAway()
         search.clear()
@@ -88,7 +98,7 @@ final class RoadWay: ObservableObject {
 
     func go(to there: Destination) {
         guard let place else { return }
-        pick.route(isParked: isParked)
+        pick.route(isParked: isStill)
         ask(way.go(to: there, from: place.spot, now: clock()))
         tell()
     }
@@ -108,15 +118,15 @@ final class RoadWay: ObservableObject {
             let hadRoute = self.way.hasRoute
             self.ask(self.way.answer(next.id, answer, now: self.clock()))
             self.tell()
-            if !hadRoute && self.way.hasRoute && self.isParked { self.looks += 1 }
+            if !hadRoute && self.way.hasRoute && self.isStill { self.looks += 1 }
         }
     }
 
     private var told: RoadGuide?
 
     private func tell() {
-        let new = Shown(destination: way.destination, kind: way.kind, hasFailed: way.hasFailed, hasRoute: way.hasRoute,
-                        showsAdvice: way.showsAdvice, info: way.destination == nil ? "" : way.info(isMetric: isMetric))
+        let new = Shown(destination: way.destination, kind: way.kind, hasFailed: way.hasFailed,
+                        showsAdvice: way.showsAdvice, missing: way.missing, info: way.destination == nil ? "" : way.info(isMetric: isMetric))
         if new != shown { shown = new }
         let guide = way.guide
         guard guide != told else { return }

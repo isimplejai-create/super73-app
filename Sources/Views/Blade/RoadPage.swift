@@ -70,8 +70,8 @@ struct RoadPage: View {
         }
     }
 
-    /// A picked place, or the destination, in the part of the slider. Only while standing.
-    private var hasSheet: Bool { model.road.isParked && (way.pick.spot != nil || way.pick.shown == .route) }
+    /// A picked place, or the destination, in the part of the slider. Only while standing: `RoadPick` takes it away.
+    private var hasSheet: Bool { way.pick.spot != nil || way.pick.shown == .route }
 
     /// The bike again, because there is no place to look at any more. A picked spot goes before the destination does.
     private func clear() {
@@ -116,8 +116,8 @@ struct RoadPage: View {
             Text(RideWatch.holdWords).font(Blade.font(Blade.Size.roadHold * min(scale, RoadGrid.mostNote), .medium)).foregroundStyle(Blade.white)
                 .pinned(g.map.width / 2, g.rowLine, .center)
                 .allowsHitTesting(false)
-        } else if way.shown.hasRoute, let kind = way.shown.kind {
-            Text(kind.words).font(Blade.font(Blade.Size.roadHold * min(scale, RoadGrid.mostNote), .medium)).foregroundStyle(Blade.sun)
+        } else if let words = way.shown.missing ?? way.shown.kind?.words {
+            Text(words).font(Blade.font(Blade.Size.roadHold * min(scale, RoadGrid.mostNote), .medium)).foregroundStyle(Blade.sun)
                 .pinned(Blade.margin, g.rowLine)
                 .allowsHitTesting(false)
         }

@@ -84,5 +84,7 @@ enum RoadWords {
     static let noSignalPast = "The map needs signal. The path is still here."
     static let old = "Old position. GPS has nothing new."
     static let waiting = "Waiting for GPS."
+    /// In the band, until the bike has reached the route for the first time.
+    static let toRoute = "Ride to the route"
     static let off = "Location is off, so there is no map and no GPS speed. The other numbers still work."
 }

@@ -132,7 +132,7 @@ final class RoadPageTests: XCTestCase {
                 XCTAssertLessThanOrEqual(width(info, 18 * k), all, "\(name): \(info)")
             }
             // Over the numbers while riding, where "Hold to leave this screen" can stand too.
-            XCTAssertLessThanOrEqual(width(WayThere.Kind.car.words, 20 * RoadGrid.mostNote), all, name)
+            for words in [WayThere.Kind.car.words, "No route yet"] { XCTAssertLessThanOrEqual(width(words, 20 * RoadGrid.mostNote), all, name) }
         }
     }
 
@@ -143,7 +143,7 @@ final class RoadPageTests: XCTestCase {
             for road in ["Acres Road", "The Embarcadero", "Golden Gate Ave"] {
                 XCTAssertLessThanOrEqual(width(road, 26, "SemiBold"), room, "\(name): \(road)")
             }
-            XCTAssertLessThanOrEqual(width("Off the route", 28, "SemiBold"), room + width("0.8 mi", 40, "SemiBold"), name)
+            for words in ["Off the route", RoadWords.toRoute] { XCTAssertLessThanOrEqual(width(words, 28, "SemiBold"), room + width("0.8 mi", 40, "SemiBold"), "\(name): \(words)") }
         }
     }
 

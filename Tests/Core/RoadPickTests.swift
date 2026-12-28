@@ -36,26 +36,77 @@ final class RoadPickTests: XCTestCase {
         }
     }
 
-    /// With the page's own rule and real speeds: the search closes as soon as the bike rides, however the page was opened.
-    func testWithThePagesRule() {
+    /// The page's own rule with real speeds. The app looks at them more often than they come.
+    private struct Page {
         var watch = RideWatch(), page = RoadPageRule(), pick = RoadPick(), now = 0.0
-        func go(_ seconds: Int, mph: Double) {
-            for _ in 0..<seconds {
-                now += 1
-                watch.gps(mps: mph / 2.236936, at: now)
-                watch.update(now: now, linked: false, blocked: false)
-                page.update(now: now, mph: watch.speed(at: now)?.mph, isRiding: watch.isRiding, isLeft: watch.isLeft, hasDestination: false, isBlocked: false)
-                pick.follow(isParked: page.isParked)
+        var linked = false
+
+        mutating func hear(_ mph: Double?, after seconds: Double = 1) {
+            for i in 1...5 {
+                now += seconds / 5
+                if i == 5, let mph { watch.gps(mps: mph / 2.236936, at: now) }
+                watch.update(now: now, linked: linked, blocked: false)
+                page.update(now: now, mph: watch.speed(at: now)?.mph, readAt: watch.readAt(now), isRiding: watch.isRiding, isLeft: watch.isLeft,
+                            hasDestination: false, isBlocked: false)
+                pick.follow(isParked: page.isStill)
             }
         }
-        page.open()
-        go(5, mph: 0)
-        pick.search(isParked: page.isParked)
-        go(60, mph: 1)
-        XCTAssertEqual(pick.shown, .search)
-        go(1, mph: 4)
-        XCTAssertEqual(pick.shown, .nothing, "also without the bike's Bluetooth")
-        XCTAssertTrue(page.isOpen)
+        mutating func search() {
+            page.open()
+            for _ in 0..<5 { hear(0) }
+            pick.search(isParked: page.isStill)
+        }
+    }
+
+    /// The search closes as soon as the bike rides, however the page was opened.
+    func testWithThePagesRule() {
+        var road = Page()
+        road.search()
+        for _ in 0..<60 { road.hear(1) }
+        XCTAssertEqual(road.pick.shown, .search)
+        road.hear(4)
+        road.hear(5)
+        XCTAssertEqual(road.pick.shown, .nothing, "also without the bike's Bluetooth")
+        XCTAssertTrue(road.page.isOpen)
+        // A short stop does not make it a place to stand.
+        road.hear(0)
+        road.pick.search(isParked: road.page.isStill)
+        XCTAssertEqual(road.pick.shown, .nothing)
+        for _ in 0..<4 { road.hear(0) }
+        road.pick.search(isParked: road.page.isStill)
+        XCTAssertEqual(road.pick.shown, .search)
+    }
+
+    /// GPS jumps while the bike stands. One reading is looked at several times until the next one comes.
+    func testOneSpeedAloneClosesNothing() {
+        for linked in [false, true] {
+            var road = Page()
+            road.linked = linked
+            road.search()
+            for _ in 0..<10 {
+                road.hear(9)
+                XCTAssertTrue(road.page.isOpen)
+                XCTAssertFalse(road.page.isParked, "everything else on the page is as quick as before")
+                XCTAssertEqual(road.watch.isRiding, linked, "and so is the riding page")
+                road.hear(0.4)
+                road.hear(0)
+            }
+            road.hear(9)
+            for _ in 0..<20 { road.hear(nil) }
+            XCTAssertEqual(road.pick.shown, .search)
+            road.hear(3.2)
+            XCTAssertEqual(road.pick.shown, .search, "the last one before the silence is not the one before this")
+        }
+    }
+
+    func testTwoSpeedsInARowHaveToBeASecondApart() {
+        var road = Page()
+        road.search()
+        road.hear(4)
+        road.hear(4, after: 0.5)
+        XCTAssertEqual(road.pick.shown, .search)
+        road.hear(4, after: 0.5)
+        XCTAssertEqual(road.pick.shown, .nothing)
     }
 
     // MARK: Search

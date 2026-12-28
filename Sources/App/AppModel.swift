@@ -252,6 +252,7 @@ final class AppModel: NSObject, ObservableObject {
             lock.stop(.left)
         case .background:
             active = false
+            way.rest()
             runCompass()
             emptyBin()
             wheelie.setForeground(false)
@@ -520,11 +521,12 @@ final class AppModel: NSObject, ObservableObject {
         let isBlocked = isWheelieOpen || wheelieSnap.mode.isActive
         set(\.isRiding, watch.update(now: now, linked: phase.isReady, blocked: isBlocked))
         set(\.isRidingTouched, watch.isTouched)
-        page.update(now: now, mph: watch.speed(at: now)?.mph, isRiding: watch.isRiding, isLeft: watch.isLeft,
+        page.update(now: now, mph: watch.speed(at: now)?.mph, readAt: watch.readAt(now), isRiding: watch.isRiding, isLeft: watch.isLeft,
                     hasDestination: guide != nil, isBlocked: isBlocked)
         set(\.road, page.shown)
         runCompass()
-        way.look(clock: clock, isSeen: page.isOpen && active, isParked: page.isParked, position: isBlocked ? nil : position, isMetric: settings.unit == .kmh)
+        way.look(clock: clock, isAwake: active && !isBlocked, isSeen: page.isOpen, isStill: page.isStill, position: position,
+                 isMetric: settings.unit == .kmh)
         if isRiding && phase.isReady { set(\.hasRidden, true) }
         endForgotten(now: now)
         lock.look()

@@ -39,6 +39,9 @@ struct RideWatch {
     func gpsKmh(at now: Double) -> Double? { Self.value(gps, now) }
     func displayKmh(at now: Double) -> Double? { Self.value(display, now) }
 
+    /// When the one that `speed` gives was measured.
+    func readAt(_ now: Double) -> Double? { gpsKmh(at: now) != nil ? gps?.t : displayKmh(at: now) != nil ? display?.t : nil }
+
     /// GPS first, then the display.
     func speed(at now: Double) -> Speed? {
         gpsKmh(at: now).map { Speed(kmh: $0, source: .gps) } ?? displayKmh(at: now).map { Speed(kmh: $0, source: .display) }

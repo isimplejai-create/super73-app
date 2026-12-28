@@ -53,6 +53,34 @@ final class RouteWalkTests: XCTestCase {
         XCTAssertTrue(go(&walk, 200, 60, at: 7).isOff)
     }
 
+    /// A car park or a school yard: the line begins on the road, and the bike is not there yet.
+    func testARouteThatWasNeverReachedIsNotLeft() {
+        let from = MadeUp.spot(200, 60)
+        var walk = RouteWalk(steps: steps, line: line, from: from)
+        for t in 0...120 {
+            XCTAssertFalse(go(&walk, 200, 60 + Double(t % 7), at: Double(t)).isOff, "\(t) s")
+            XCTAssertFalse(walk.isReached)
+        }
+        // Around the building first: 150 m away from where it was asked for, and the line was 60 m away.
+        for t in 121...140 { XCTAssertFalse(go(&walk, 200, 210, at: Double(t)).isOff) }
+        XCTAssertFalse(go(&walk, 200, 38, at: 150).isOff)
+        XCTAssertTrue(walk.isReached)
+        _ = go(&walk, 200, 60, at: 151)
+        XCTAssertTrue(go(&walk, 200, 60, at: 156).isOff, "from now on 40 m count")
+        XCTAssertTrue(walk.isReached)
+    }
+
+    func testRidingAwayFromARouteThatWasNeverReachedIsOff() {
+        var walk = RouteWalk(steps: steps, line: line, from: MadeUp.spot(200, 60))
+        XCTAssertFalse(go(&walk, 200, 225, at: 0).isOff, "165 m: 60 to the line, and 100 more, are passed")
+        XCTAssertFalse(go(&walk, 200, 235, at: 4.9).isOff)
+        XCTAssertTrue(go(&walk, 200, 245, at: 5).isOff)
+        // A line that begins far away takes longer to get to.
+        var far = RouteWalk(steps: steps, line: line, from: MadeUp.spot(200, -400))
+        for t in 0...62 { XCTAssertFalse(go(&far, 200, -400 + 6 * Double(t), at: Double(t)).isOff) }
+        XCTAssertTrue(far.isReached)
+    }
+
     func testAsksForANewRouteAtMostEvery20Seconds() {
         var walk = RouteWalk(steps: steps, line: line)
         _ = go(&walk, 200, 90, at: 0)

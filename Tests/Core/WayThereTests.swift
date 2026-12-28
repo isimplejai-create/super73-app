@@ -65,6 +65,22 @@ final class WayThereTests: XCTestCase {
         XCTAssertEqual(end(.noAnswer, .noAnswer), "Apple gave no route. Try again.")
     }
 
+    /// A route with a highway is not for a bike, whatever Apple calls it.
+    func testABikeRouteWithAHighwayIsRefused() {
+        XCTAssertNil(WayThere.usable([1, 2], hasHighways: { _ in true }))
+        XCTAssertEqual(WayThere.usable([1, 2, 3], hasHighways: { $0 == 1 }), 2)
+        XCTAssertNil(WayThere.usable([Int](), hasHighways: { _ in false }))
+        var way = WayThere()
+        let ask = way.go(to: there, from: from, now: 0)
+        XCTAssertEqual(way.answer(ask.id, .highway, now: 1)?.kind, .car)
+        // Also on the way, where the old route stays until the new one is there.
+        var on = going()
+        _ = on.heard(MadeUp.spot(200, 500), now: 20)
+        let again = on.heard(MadeUp.spot(210, 500), now: 26)!
+        XCTAssertEqual(on.answer(again.id, .highway, now: 27)?.kind, .car)
+        XCTAssertTrue(on.hasRoute)
+    }
+
     func testNobodyWaitsForEver() {
         var way = WayThere()
         let ask = way.go(to: there, from: from, now: 0)
@@ -177,6 +193,131 @@ final class WayThereTests: XCTestCase {
         XCTAssertNil(way.heard(MadeUp.spot(200, 500), now: 20, mayAsk: false))
         XCTAssertNil(way.heard(MadeUp.spot(210, 500), now: 60, mayAsk: false))
         XCTAssertNotNil(way.heard(MadeUp.spot(220, 500), now: 61), "but at once when somebody does")
+    }
+
+    /// The rider stands 60 m from where Apple's line begins, and looks at the phone for two minutes.
+    func testStandingAwayFromTheRoadNothingIsAskedAgainAndTheBandIsSteady() {
+        var way = WayThere()
+        let yard = MadeUp.spot(-60, 0), ask = way.go(to: there, from: yard, now: 0)
+        XCTAssertNil(way.answer(ask.id, .found(found()), now: 1))
+        let band = NextTurn(way: .off, words: "Ride to the route", meters: nil)
+        for t in 2...120 {
+            XCTAssertNil(way.heard(MadeUp.spot(-60 - Double(t % 5), Double(t % 3)), now: Double(t)), "\(t) s")
+            XCTAssertEqual(way.guide?.turn, band, "\(t) s")
+        }
+        XCTAssertNil(way.heard(MadeUp.spot(-30, 10), now: 130))
+        XCTAssertEqual(way.guide?.turn?.words, "East Way")
+        // Now that it has been there, 40 m count.
+        _ = way.heard(MadeUp.spot(-80, 100), now: 140)
+        XCTAssertNotNil(way.heard(MadeUp.spot(-90, 100), now: 146))
+        XCTAssertEqual(way.guide?.turn?.words, "Off the route")
+    }
+
+    /// The answer takes a while. How far the bike has come counts from where the question was asked.
+    func testRidingAwayBeforeTheRouteWasReachedAsksAgain() {
+        var way = WayThere()
+        let ask = way.go(to: there, from: MadeUp.spot(-60, 0), now: 0)
+        _ = way.heard(MadeUp.spot(-150, 0), now: 5)
+        XCTAssertNil(way.answer(ask.id, .found(found()), now: 6))
+        XCTAssertNil(way.heard(MadeUp.spot(-240, 0), now: 10))
+        XCTAssertEqual(way.heard(MadeUp.spot(-270, 0), now: 15)?.from, MadeUp.spot(-270, 0))
+    }
+
+    // MARK: Behind the wheelie screen, a locked phone, and without a network
+
+    func testAQuestionRestsWhileNobodyIsThere() {
+        var way = WayThere()
+        let ask = way.go(to: there, from: from, now: 0)
+        way.rest()
+        XCTAssertNil(way.answer(ask.id, .nothing, now: 2), "or the car question would go out now")
+        XCTAssertFalse(way.hasFailed)
+        XCTAssertFalse(way.hasRoute)
+        // A minute later somebody looks again.
+        let again = way.update(now: 60)
+        XCTAssertEqual(again?.kind, .bike)
+        XCTAssertNil(way.update(now: 61), "once")
+        XCTAssertNil(way.answer(again!.id, .found(found()), now: 62))
+        XCTAssertTrue(way.hasRoute)
+        way.rest()
+        XCTAssertNil(way.update(now: 63), "nothing was open")
+    }
+
+    func testTheCarQuestionRestsAsWell() {
+        var way = WayThere()
+        let ask = way.go(to: there, from: from, now: 0)
+        _ = way.answer(ask.id, .nothing, now: 1)
+        way.rest()
+        XCTAssertEqual(way.update(now: 2)?.kind, .car)
+        way.rest()
+        way.clear()
+        XCTAssertNil(way.update(now: 50), "it was cleared")
+    }
+
+    func testAQuestionOnTheWayIsNotKept() {
+        var way = going()
+        _ = way.heard(MadeUp.spot(200, 500), now: 20)
+        let ask = way.heard(MadeUp.spot(210, 500), now: 26)!
+        way.rest()
+        XCTAssertNil(way.answer(ask.id, .nothing, now: 27))
+        XCTAssertNil(way.update(now: 60), "the old route is still there, and being off it asks again")
+        XCTAssertNotNil(way.heard(MadeUp.spot(210, 500), now: 60))
+    }
+
+    func testWhenTheNetworkComesBackItIsAskedOnceMore() {
+        for answer in [WayThere.Answer.noSignal, .noAnswer] {
+            var way = WayThere()
+            var ask: WayThere.Ask? = way.go(to: there, from: from, now: 0)
+            while let one = ask { ask = way.answer(one.id, answer, now: 1) }
+            XCTAssertTrue(way.hasFailed)
+            XCTAssertNil(way.update(now: 300), "not by itself")
+            _ = way.heard(MadeUp.spot(0, 90), now: 300)
+            way.networkIsBack()
+            let again = way.update(now: 301)
+            XCTAssertEqual(again?.kind, .bike)
+            XCTAssertEqual(again?.from, MadeUp.spot(0, 90), "from where the bike is now")
+            XCTAssertFalse(way.hasFailed)
+            _ = way.answer(again!.id, .noSignal, now: 302)
+            XCTAssertNil(way.update(now: 330), "once")
+            // A network that comes and goes: at most every 20 s, like every other question.
+            way.networkIsBack()
+            XCTAssertNotNil(way.update(now: 331))
+        }
+        var way = WayThere()
+        let ask = way.go(to: there, from: from, now: 0)
+        _ = way.answer(ask.id, .noSignal, now: 0)
+        way.networkIsBack()
+        XCTAssertNil(way.update(now: 19))
+        XCTAssertNotNil(way.update(now: 20))
+    }
+
+    func testTheNetworkAsksNothingThatAppleHasAnswered() {
+        for answer in [WayThere.Answer.nothing, .highway] {
+            var way = WayThere()
+            var ask: WayThere.Ask? = way.go(to: there, from: from, now: 0)
+            while let one = ask { ask = way.answer(one.id, answer, now: 1) }
+            way.networkIsBack()
+            XCTAssertNil(way.update(now: 100))
+        }
+        var way = going()
+        way.networkIsBack()
+        XCTAssertNil(way.update(now: 100), "there is a route")
+        var none = WayThere()
+        none.networkIsBack()
+        XCTAssertNil(none.update(now: 100))
+    }
+
+    func testThePageSaysThatThereIsNoRoute() {
+        var way = WayThere()
+        XCTAssertNil(way.missing)
+        let ask = way.go(to: there, from: from, now: 0)
+        XCTAssertEqual(way.missing, "No route yet")
+        _ = way.answer(ask.id, .noSignal, now: 1)
+        XCTAssertEqual(way.missing, "No route")
+        let again = way.go(to: there, from: from, now: 30)
+        _ = way.answer(again.id, .found(found()), now: 31)
+        XCTAssertNil(way.missing)
+        way.clear()
+        XCTAssertNil(way.missing)
     }
 
     func testAMissingAnswerOnTheWayDoesNotTurnABikeRouteIntoACarRoute() {

@@ -56,6 +56,8 @@ struct WayThere {
 
     private var failure: Answer?
     private var ask: Ask?
+    /// What `update` is to ask, and not before when.
+    private var later: (kind: Kind, at: Double)?
     private var askedAt = 0.0
     private var count = 0
     private var walk: RouteWalk?
@@ -68,6 +70,9 @@ struct WayThere {
     /// There is no route, and nobody is asking for one.
     var hasFailed: Bool { failure != nil }
     var hasRoute: Bool { walk != nil }
+
+    /// A route with a highway is not for a bike, also when a bike route was asked for. Then the answer is `highway`.
+    static func usable<R>(_ routes: [R], hasHighways: (R) -> Bool) -> R? { routes.first { !hasHighways($0) } }
 
     // MARK: Asking
 
@@ -89,7 +94,7 @@ struct WayThere {
     private mutating func question(_ kind: Kind, _ now: Double) -> Ask {
         count += 1
         let new = Ask(id: count, kind: kind, from: last ?? destination!.spot, to: destination!.spot)
-        (ask, askedAt, failure) = (new, now, nil)
+        (ask, askedAt, failure, later) = (new, now, nil, nil)
         return new
     }
 
@@ -98,7 +103,7 @@ struct WayThere {
         guard let old = ask, old.id == id else { return nil }
         ask = nil
         if case let .found(found) = answer, found.line.count > 1 {
-            take(found)
+            take(found, from: old.from)
             return nil
         }
         if old.kind == .bike {
@@ -113,8 +118,8 @@ struct WayThere {
         return nil
     }
 
-    private mutating func take(_ found: Found) {
-        let new = RouteWalk(steps: found.steps, line: found.line, askedAt: walk?.askedAt), bends = RouteBends(found.line)
+    private mutating func take(_ found: Found, from: Spot) {
+        let new = RouteWalk(steps: found.steps, line: found.line, askedAt: walk?.askedAt, from: from), bends = RouteBends(found.line)
         ways = zip(found.steps, new.stepAlong).map { bends.way(at: $1, said: $0.words) }
         (walk, kind, failure, doneAt) = (new, found.kind, nil, nil)
         if needsAdvice { (showsAdvice, needsAdvice) = (true, false) }
@@ -128,11 +133,27 @@ struct WayThere {
     /// Once a second.
     mutating func update(now: Double) -> Ask? {
         if let doneAt, now - doneAt >= Self.farewell || now < doneAt { clear() }
+        if ask == nil, let later, now >= later.at || now < askedAt { return question(later.kind, now) }
         guard let ask, now - askedAt >= Self.patience || now < askedAt else { return nil }
         return answer(ask.id, .noAnswer, now: now)
     }
 
-    /// With every good fix. `mayAsk`: somebody can see the page. A new route for a locked phone would only cost battery.
+    /// Behind the wheelie screen or a locked phone nothing is asked. A question that is open is given up, and `update`, which is
+    /// not called meanwhile, asks it again afterwards. Its answer would be old, and it can lead to the next question.
+    mutating func rest() {
+        guard let ask else { return }
+        self.ask = nil
+        // On the way the old route is still there, and being off it asks again.
+        if walk == nil { later = (ask.kind, -.infinity) }
+    }
+
+    /// If there is no route because Apple could not be asked, it is asked once more.
+    mutating func networkIsBack() {
+        guard destination != nil, walk == nil, failure == .noSignal || failure == .noAnswer else { return }
+        later = (.bike, askedAt + RouteWalk.askEvery)
+    }
+
+    /// With every good fix. `mayAsk`: somebody can see the page, and the bike moves. Standing, a new answer would be the same again.
     mutating func heard(_ spot: Spot, now: Double, mayAsk: Bool = true) -> Ask? {
         last = spot
         guard walk != nil else { return nil }
@@ -152,11 +173,15 @@ struct WayThere {
         guard let walk, let state else { return nil }
         if doneAt != nil { return NextTurn(way: .arrive, words: "You are there", meters: nil) }
         if state.isOff { return NextTurn(way: .off, words: "Off the route", meters: nil) }
+        if !walk.isReached { return NextTurn(way: .off, words: RoadWords.toRoute, meters: nil) }
         if let next = state.next, next < walk.steps.count - 1 || walk.length - walk.stepAlong[next] > Self.end {
             return NextTurn(way: ways[next], words: TurnWords.short(walk.steps[next].words), meters: state.meters)
         }
         return NextTurn(way: .arrive, words: there.title, meters: walk.length - walk.progress)
     }
+
+    /// For somebody who rides: a route was asked for, and there is none. Nil when there is nothing to say.
+    var missing: String? { destination == nil || walk != nil ? nil : failure == nil ? "No route yet" : "No route" }
 
     /// One line for somebody who stands: which kind of route it is and how long, or why there is none.
     func info(isMetric: Bool) -> String {

@@ -12,11 +12,17 @@ final class AppleMaps {
     private let network = NWPathMonitor()
     /// Until iOS has said something, a question is worth a try.
     private var hasNetwork = true
+    var onNetworkBack: () -> Void = {}
     private var directions: MKDirections?
     private var search: MKLocalSearch?
 
     init() {
-        network.pathUpdateHandler = { [weak self] path in self?.hasNetwork = path.status == .satisfied }
+        network.pathUpdateHandler = { [weak self] path in
+            guard let self else { return }
+            let had = self.hasNetwork
+            self.hasNetwork = path.status == .satisfied
+            if self.hasNetwork && !had { self.onNetworkBack() }
+        }
         network.start(queue: .main)
     }
 
@@ -44,7 +50,8 @@ final class AppleMaps {
         guard let routes, !routes.isEmpty else { return .nothing }
         // A bike route says of itself that it is for cars (type 1, iOS 18), although it goes over bike paths. So what it is follows from
         // what was asked for: where Apple has no bike routes, it answered with an error (Sources/Scene/RouteCheck.swift).
-        guard let route = routes.first(where: { kind == .bike || !$0.hasHighways }) else { return .highway }
+        // A highway is refused for both.
+        guard let route = WayThere.usable(routes, hasHighways: { $0.hasHighways }) else { return .highway }
         let steps = RouteSteps.places(route.steps.map { (words: $0.instructions, line: Self.spots($0.polyline)) })
         return .found(.init(kind: kind, steps: steps, line: Self.spots(route.polyline)))
     }
