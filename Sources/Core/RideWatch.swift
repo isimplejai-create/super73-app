@@ -24,6 +24,8 @@ struct RideWatch {
     private var touchedAt: Double?
 
     var isRiding: Bool { gate.isRiding }
+    /// Somebody left it by hand, and the bike has not stood since.
+    var isLeft: Bool { gate.isLeft }
     var isTouched: Bool { touchedAt != nil }
 
     /// `age` is how long ago the phone measured it. One that comes late does not replace a newer one.
