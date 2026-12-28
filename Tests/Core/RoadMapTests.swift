@@ -247,23 +247,59 @@ final class RoadMapTests: XCTestCase {
 
     // MARK: Colours
 
-    func testTheColoursGoFromDarkBlueToWhiteHot() {
-        let heat = AmpBand.allCases.filter { $0 != .none }.map(BladeInk.band)
-        let light = heat.map { Contrast.ratio($0, SIMD3(0, 0, 0)) }
-        XCTAssertEqual(light, light.sorted(), "more amps are lighter, so it can be read without seeing colours")
-        for (a, b) in zip(light, light.dropFirst()) { XCTAssertGreaterThan(b / a, 1.2) }
-        XCTAssertEqual(heat.last, SIMD3(1, 1, 1))
-        XCTAssertGreaterThan(heat[0].z, heat[0].x)
+    /// Blue, light blue-green, yellow, orange, red: more amps look hotter.
+    func testMoreAmpsLookHotter() {
+        func hue(_ c: SIMD3<Float>) -> Double {
+            let (r, g, b) = (Double(c.x), Double(c.y), Double(c.z))
+            let high = max(r, g, b), wide = high - min(r, g, b)
+            let h = high == r ? (g - b) / wide : high == g ? 2 + (b - r) / wide : 4 + (r - g) / wide
+            return (h * 60 + 360).truncatingRemainder(dividingBy: 360)
+        }
+        let hues = heat.map(hue)
+        for (h, want) in zip(hues, [205.0...230, 165...185, 45...60, 22...36, 0...8]) { XCTAssertTrue(want.contains(h), "\(h)") }
+        XCTAssertEqual(hues, hues.sorted(by: >))
+        // No reading is grey, and nothing else is.
+        for band in AmpBand.allCases {
+            let c = BladeInk.band(band), spread = max(c.x, c.y, c.z) - min(c.x, c.y, c.z)
+            if band == .none { XCTAssertLessThan(spread, 0.1) } else { XCTAssertGreaterThan(spread, 0.4) }
+        }
+    }
+
+    func testThePathIsSeenOnBothMaps() {
         for c in AmpBand.allCases.map(BladeInk.band) {
             XCTAssertGreaterThanOrEqual(Contrast.ratio(c, BladeInk.mapDark), 3, "on the dark map")
             XCTAssertGreaterThanOrEqual(Contrast.ratio(c, SIMD3(0, 0, 0)), 4.5, "beside its black edge, on satellite too")
         }
-        // No reading is grey, and nothing else is.
-        for band in AmpBand.allCases {
-            let c = BladeInk.band(band), spread = max(c.x, c.y, c.z) - min(c.x, c.y, c.z)
-            if band == .none { XCTAssertLessThan(spread, 0.1) } else if band != .over40 { XCTAssertGreaterThan(spread, 0.5) }
+    }
+
+    func testNeighboursDifferAlsoWithoutRedAndGreen() {
+        for (a, b) in zip(heat, heat.dropFirst()) { XCTAssertGreaterThanOrEqual(Contrast.ratio(a, b), 1.5, "in brightness") }
+        // How it looks without the cones for red, or for green (Machado and others, 2009, at full strength).
+        let without: [[SIMD3<Double>]] = [
+            [SIMD3(0.152286, 1.052583, -0.204868), SIMD3(0.114503, 0.786281, 0.099216), SIMD3(-0.003882, -0.048116, 1.051998)],
+            [SIMD3(0.367322, 0.860646, -0.227968), SIMD3(0.280085, 0.672501, 0.047413), SIMD3(-0.011820, 0.042940, 0.968881)],
+        ]
+        func seen(_ c: SIMD3<Float>, _ m: [SIMD3<Double>]) -> SIMD3<Double> {
+            func linear(_ v: Float) -> Double { let v = Double(v); return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+            let l = SIMD3(linear(c.x), linear(c.y), linear(c.z))
+            func gamma(_ r: SIMD3<Double>) -> Double {
+                let v = min(1, max(0, (r * l).sum()))
+                return v <= 0.0031308 ? v * 12.92 : 1.055 * pow(v, 1 / 2.4) - 0.055
+            }
+            return SIMD3(gamma(m[0]), gamma(m[1]), gamma(m[2]))
+        }
+        let all = heat + [BladeInk.band(.none)]
+        for m in without {
+            for (i, a) in all.enumerated() {
+                for (j, b) in all.enumerated() where j > i {
+                    let d = seen(a, m) - seen(b, m)
+                    XCTAssertGreaterThan((d * d).sum().squareRoot(), j == i + 1 && j < 5 ? 0.25 : 0.15, "\(i) and \(j)")
+                }
+            }
         }
     }
+
+    private var heat: [SIMD3<Float>] { AmpBand.allCases.filter { $0 != .none }.map(BladeInk.band) }
 
     // MARK: The next turn
 

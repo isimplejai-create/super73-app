@@ -21,15 +21,16 @@ enum BladeInk {
     /// The hot end of a mark on the ruler.
     static let spark = SIMD3<Float>(1, 0.98, 0.94)
 
-    // The map. The path goes from dark blue to white hot with the amps, each step lighter than the one before.
+    // The map. The path gets hotter with the amps: blue, light blue-green, yellow, orange, red. Two that follow each other also
+    // differ in brightness, for eyes that do not tell red from green.
     static func band(_ band: AmpBand) -> SIMD3<Float> {
         switch band {
         case .none: return hex(0x8E979D)
         case .under5: return hex(0x3B7BFF)
-        case .to15: return hex(0xFF5E55)
-        case .to25: return hex(0xFFA02E)
-        case .to40: return hex(0xFFDF5A)
-        case .over40: return white
+        case .to15: return hex(0x3FC8BC)
+        case .to25: return hex(0xFFEB52)
+        case .to40: return hex(0xFFA733)
+        case .over40: return hex(0xFF3B30)
         }
     }
     /// The lightest ground of Apple's dark, muted map, as measured in a picture. Only the test needs it.
