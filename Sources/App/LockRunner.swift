@@ -21,6 +21,9 @@ final class LockRunner: ObservableObject {
     var onRunning: (Bool) -> Void = { _ in }
     var onEnd: (_ report: LockCode.Report, _ isPageOpen: Bool) -> Void = { _, _ in }
 
+    /// In the background nobody looks at the page. A ride keeps the app running there, so its clock has to stop by itself.
+    var isInFront = true { didSet { if isInFront != oldValue { keepTime() } } }
+
     private var code = LockCode()
     private var isLevelOpen = false
     private var pages = 0
@@ -96,7 +99,7 @@ final class LockRunner: ObservableObject {
     private func keepTime() {
         timer?.invalidate()
         timer = nil
-        guard code.isRunning || visit.isOpen else { return }
+        guard code.isRunning || (visit.isOpen && isInFront) else { return }
         let isRunning = code.isRunning
         let timer = Timer(timeInterval: isRunning ? 0.05 : 0.25, repeats: true) { [weak self] _ in
             if !isRunning { self?.ask() }

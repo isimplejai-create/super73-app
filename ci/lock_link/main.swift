@@ -35,4 +35,10 @@ MainActor.assumeIsolated {
     l = fresh(); let a = l.newPage(), b = l.newPage(); l.openPage(a); pass(l, 6); l.leavePage(a); l.openPage(b); l.leavePage(a)
     _ = l.start(.unlock); pass(l, 0.7); l.leavePage(b); pass(l, 5); check(l.report?.stop == .cancelled && level == 0, "Back on the new page cancels, although the old one said goodbye late")
 }
+MainActor.assumeIsolated {
+    let l = fresh(); var asked = 0; l.askLink = { asked += 1; $0(false) }
+    l.openPage(l.newPage()); spin(0.6); check(asked > 1, "an open page asks the link again and again")
+    l.isInFront = false; asked = 0; spin(0.6); check(asked == 0, "not in the background, where a ride keeps the app running")
+    l.isInFront = true; spin(0.6); check(asked > 0, "and again in front")
+}
 print(bad == 0 ? "ALL OK" : "\(bad) WRONG"); exit(bad == 0 ? 0 : 1)

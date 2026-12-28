@@ -49,6 +49,14 @@ final class AppModel: NSObject, ObservableObject {
     @Published private(set) var bin = RideBin()
     /// The rides whose battery readings were kept.
     @Published var ridesWithPower: Set<UUID> = []
+    /// The rides that have a file for their path. It can be empty; `RidePath.note` has the words for all cases.
+    @Published var ridesWithPath: Set<UUID> = []
+
+    // For the map. All of it comes from the location updates that GPS speed uses, and none of it is ever logged.
+    /// The path of the running ride so far, in the colours of its amps. Empty without a ride.
+    @Published var path = PathLine()
+    /// Where the phone was last. It has no age limit here: `t` is on `clock`.
+    @Published var position: GPSFix? = nil
 
     // What the Blade screens show. The battery reading is nil after 3 s and a speed after 5 s. Battery, level, lights and
     // the display's range have no age limit: they are what the bike said last on this connection, and go with it.
@@ -93,11 +101,14 @@ final class AppModel: NSObject, ObservableObject {
     private(set) var rememberedID: UUID?
     private let location = CLLocationManager()
     private var distance = DistanceAccumulator()
+    private lazy var gps = RideGPS(usualPauses: location.pausesLocationUpdatesAutomatically)
+    /// Only during a ride.
+    private var filter: PathFilter?
     private var tripTimer: Timer?
     private var active = true
     private var tripFile = TripFile(folder: AppModel.documents)
     private var unsaved = UnsavedRides()
-    let recorder = RideRecorder(folder: AppModel.documents.appendingPathComponent("power", isDirectory: true))
+    let recorder = RideRecorder(folder: AppModel.documents)
     private static let documents = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
 
     private enum Keys {
@@ -153,14 +164,19 @@ final class AppModel: NSObject, ObservableObject {
         }
         #endif
 
-        recorder.onRides = { [weak self] in self?.ridesWithPower = $0 }
-        if let t = currentTrip { recorder.begin(t, clock: clock()) }
+        recorder.onRides = { [weak self] power, path in
+            self?.ridesWithPower = power
+            self?.ridesWithPath = path
+        }
+        if let t = currentTrip { record(t) }
         recorder.look(known: tripFile.isWhole ? Set((trips + [currentTrip].compactMap { $0 }).map(\.id)) : nil)
 
         NotificationCenter.default.addObserver(self, selector: #selector(willResignActive),
                                                name: UIApplication.willResignActiveNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(willResignActive),
                                                name: UIApplication.protectedDataWillBecomeUnavailableNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(didBecomeActive),
+                                               name: UIApplication.didBecomeActiveNotification, object: nil)
 
         link.start(rememberedID: rememberedID, key: currentKey())
     }
@@ -179,12 +195,21 @@ final class AppModel: NSObject, ObservableObject {
         persist()
     }
 
+    /// For a ride from before, when the app starts and is in front before SwiftUI has a change to tell.
+    @MainActor @objc private func didBecomeActive() {
+        if currentTrip != nil { startLocationInFront() }
+    }
+
     func scenePhaseChanged(_ p: ScenePhase) {
         switch p {
         case .active:
             active = true
+            lock.isInFront = true
             wheelie.setForeground(true)
-            startLocationIfAllowed()
+            // Its sensor was put to rest in the background.
+            if isWheelieOpen { wheelie.startMotion() }
+            startLocationInFront()
+            look()
             if !phase.isReady { link.reconnect() }
         case .inactive:
             wheelie.setForeground(false)
@@ -194,6 +219,9 @@ final class AppModel: NSObject, ObservableObject {
             emptyBin()
             wheelie.setForeground(false)
             lock.stop(.left)
+            // A ride keeps the app running now. Nobody sees the angle, and STOP, which is on its way, does not need it.
+            if isWheelieOpen { wheelie.leaveScreen() }
+            lock.isInFront = false
             if currentTrip == nil { location.stopUpdatingLocation() }
             persist()
         @unknown default:
@@ -311,9 +339,10 @@ final class AppModel: NSObject, ObservableObject {
         guard currentTrip == nil else { return }
         let ride = Trip(start: Date(), socStart: batteryPct)
         currentTrip = ride
-        recorder.begin(ride, clock: clock())
+        record(ride)
         distance.reset()
         startTripTimer()
+        followRide()
         startLocationIfAllowed()
         persist()
     }
@@ -327,6 +356,11 @@ final class AppModel: NSObject, ObservableObject {
         currentTrip = nil
         saveTrips()
         recorder.end()
+        filter = nil
+        path = PathLine()
+        followRide()
+        // As it is when the app goes to the back without a ride.
+        if !active { location.stopUpdatingLocation() }
         tripTimer?.invalidate()
         tripTimer = nil
         persist()
@@ -366,6 +400,7 @@ final class AppModel: NSObject, ObservableObject {
 
     private func startTripTimer() {
         tripTimer?.invalidate()
+        var ticks = 0
         let timer = Timer(timeInterval: 1, repeats: true) { [weak self] _ in
             guard let self = self, var t = self.currentTrip else { return }
             if self.phase.isReady, let a = self.control?.assist, (0...4).contains(a) { t.secondsByAssist[a] += 1 }
@@ -374,6 +409,9 @@ final class AppModel: NSObject, ObservableObject {
                 t.socEnd = b
             }
             self.currentTrip = t
+            // iOS can close the app in the background without a word, and the ride may have been there for an hour.
+            ticks += 1
+            if !self.active && ticks % 30 == 0 { self.persist() }
         }
         RunLoop.main.add(timer, forMode: .common)
         tripTimer = timer
@@ -414,7 +452,9 @@ final class AppModel: NSObject, ObservableObject {
     private func keepAwake() {
         MainActor.assumeIsolated {
             let phone = UIApplication.shared
-            if let change = StayAwake.change(from: phone.isIdleTimerDisabled, isRiding: isRiding, isWheelieOpen: isWheelieOpen) {
+            // In the background the screen is not this app's.
+            if let change = StayAwake.change(from: phone.isIdleTimerDisabled, isRiding: isRiding && active,
+                                             isWheelieOpen: isWheelieOpen && active) {
                 phone.isIdleTimerDisabled = change
             }
         }
@@ -553,6 +593,51 @@ final class AppModel: NSObject, ObservableObject {
         location.requestWhenInUseAuthorization()
     }
 
+    private static let declaresBackgroundLocation =
+        (Bundle.main.object(forInfoDictionaryKey: "UIBackgroundModes") as? [String])?.contains("location") == true
+
+    /// After every change of the ride, the permission, and front or back. True when background location was just switched on.
+    @discardableResult
+    private func followRide() -> Bool {
+        let isAllowed = [.authorizedWhenInUse, .authorizedAlways].contains(location.authorizationStatus)
+        let isInFront = active && MainActor.assumeIsolated { UIApplication.shared.applicationState != .background }
+        let new = gps.update(hasRide: currentTrip != nil, isAllowed: isAllowed && Self.declaresBackgroundLocation, isInFront: isInFront)
+        if location.pausesLocationUpdatesAutomatically != new.pauses { location.pausesLocationUpdatesAutomatically = new.pauses }
+        guard location.allowsBackgroundLocationUpdates != new.isInBackground else { return false }
+        location.allowsBackgroundLocationUpdates = new.isInBackground
+        return new.isInBackground
+    }
+
+    /// A ride from before may have asked for its updates while the app was in the background, where iOS does not give them to
+    /// an app with permission for its use only. So they are asked for again.
+    private func startLocationInFront() {
+        if followRide() { location.stopUpdatingLocation() }
+        startLocationIfAllowed()
+    }
+
+    private func record(_ ride: Trip) {
+        let now = clock()
+        filter = PathFilter(from: now)
+        path = PathLine()
+        recorder.begin(ride, clock: now) { [weak self] old, samples in
+            guard let self, self.currentTrip?.id == old.tripID else { return }
+            self.path.put(before: old, samples: samples)
+        }
+    }
+
+    /// The place, for the map and for the path of a running ride. Speed, distance and energy have had this update already
+    /// and know nothing of this.
+    private func follow(_ loc: CLLocation, age: Double) {
+        let now = clock()
+        let fix = GPSFix(t: now - max(0, age), spot: Spot(lat: loc.coordinate.latitude, lon: loc.coordinate.longitude),
+                         accuracy: loc.horizontalAccuracy, mps: loc.speed >= 0 ? loc.speed : nil,
+                         course: loc.course >= 0 ? loc.course : nil)
+        if fix.accuracy >= 0 && now - fix.t < RideWatch.fresh { position = fix }
+        guard currentTrip != nil, let point = filter?.accept(fix, now: now) else { return }
+        path.add(point, amps: power.nearest(to: point.t, from: point.t - PowerLog.gap, to: point.t)?.amps)
+        recorder.add(point)
+    }
+
     private func startLocationIfAllowed() {
         switch location.authorizationStatus {
         case .authorizedWhenInUse, .authorizedAlways:
@@ -568,6 +653,7 @@ final class AppModel: NSObject, ObservableObject {
 extension AppModel: CLLocationManagerDelegate {
     func locationManagerDidChangeAuthorization(_ manager: CLLocationManager) {
         locationStatus = manager.authorizationStatus
+        followRide()
         if active { startLocationIfAllowed() }
     }
 
@@ -586,6 +672,7 @@ extension AppModel: CLLocationManagerDelegate {
             if d > 0, let a = currentAssist {
                 energy.addDistance(level: a, miles: Units.metersToMiles(d))
             }
+            follow(loc, age: age)
         }
     }
 

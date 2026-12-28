@@ -45,8 +45,10 @@ targets:
           - UIInterfaceOrientationPortrait
         UIBackgroundModes:
           - bluetooth-central
+          # Only used while a ride runs (RideGPS). Without this entry the app would end when a ride starts.
+          - location
         NSBluetoothAlwaysUsageDescription: "Connects to your SUPER73 RX display to read the bike's state, change the assist level and the lights, and run the +4 wheelie assist."
-        NSLocationWhenInUseUsageDescription: "GPS speed and ride distance, used for the ride log and the energy and range estimate."
+        NSLocationWhenInUseUsageDescription: "GPS speed, distance and the path of your rides. While a ride runs, also with the phone locked. The path stays on this iPhone."
         NSMotionUsageDescription: "Measures the bike's pitch from the phone's motion sensors for the +4 wheelie assist."
     settings:
       base:

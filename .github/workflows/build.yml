@@ -35,6 +35,7 @@ jobs:
           swift --version
           ci/linux_tests.sh
           ci/lock_link.sh
+          ci/gps_same.sh
 
   ipa:
     name: Unsigned IPA
@@ -81,6 +82,8 @@ jobs:
                      NSBluetoothAlwaysUsageDescription NSLocationWhenInUseUsageDescription NSMotionUsageDescription; do
             /usr/libexec/PlistBuddy -c "Print :$key" "$APP/Info.plist"
           done
+          # Starting a ride in an app without this entry ends the app.
+          /usr/libexec/PlistBuddy -c "Print :UIBackgroundModes" "$APP/Info.plist" | grep -qw location
           test -f "$APP/Super73"
           # The Settings tab shows this number, and the release is named after the run number.
           N="${{ github.run_number }}"

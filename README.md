@@ -33,6 +33,10 @@ or talked to the bike yet.** See "What is verified" before riding.
 - **Rides**: start and end a ride; each ride stores time, GPS distance, top speed, battery at start and end, the assist level
   used most, and its battery readings, which can be shared as a CSV file. To delete one, tap it in "All rides" and then
   "Delete". "Undo" stays below the list for 5 s, or until you leave the list.
+- **The path of a ride** is recorded from the same GPS readings as the speed, also with the phone locked, and only while a ride
+  runs. iOS shows its location sign meanwhile. Bad readings are left out, and where the signal was gone there is a gap. The path
+  stays on the phone, in a file of its own that is kept out of backups, and goes when the ride is deleted. There is no page that
+  shows it yet.
 - **Controller**: controller version, variant and display build, the sign-in key (40 hex digits, empty = factory key), the park
   lock and the 20 mph cap, wheelie settings, mph or km/h, forgetting the display, and diagnostics (every record the display
   sent, raw hex, write times, log).
@@ -166,7 +170,7 @@ the Apple-silicon runners did not pick the job up when this was set up; either k
    sideloaded apps (AltStore is one of them) and 10 new app IDs per week.
 
 The app needs no paid capabilities: no App Groups, no push notifications, no iCloud, no entitlements beyond the
-default ones. It only uses the Bluetooth background mode, which a free personal team can sign.
+default ones. It uses the Bluetooth and location background modes, which a free personal team can sign.
 
 ## First use
 
@@ -183,9 +187,10 @@ Run on Linux, before every push:
 - `python3 reference/test_protocol_ref.py`: 36 tests of the Python reference, which follows `Sources/Protocol` step by
   step, and of the app's message texts. Nine of them replay `reference/page_trace.json`: about 3,500 control-law steps,
   2,000 sending polls, 22 calibrations, every packet the page can write, and the page's own `wz_codes.json`.
-- `ci/linux_tests.sh`: 353 tests of `Sources/Core`: the bike and its movement against the approved mockup, the chart, the ride
+- `ci/linux_tests.sh`: 412 tests of `Sources/Core`: the bike and its movement against the approved mockup, the chart, the ride
   log, the riding screen, the slide, the lock codes against a stand-in for the controller, the limits for a warm phone, and
   whether words and numbers fit on small and large iPhones.
+- `ci/gps_same.sh`: GPS speed, distance, top speed and energy come out the same, to the last bit, as before the app recorded paths.
 - `ci/frozen.sh`: `Sources/Protocol`, `Sources/Motion`, `Sources/BLE` and the wheelie screen are build 8's, byte for byte, with one
   reviewed addition at the end of `BikeLink.swift`, for the lock codes.
 
@@ -217,8 +222,8 @@ Never run:
   has not been seen on the bike.
 - **Real link timing.** The connection interval iOS grants and the write-acknowledge times in the mount are not
   known. The app measures and logs them.
-- **GPS with the screen locked.** Only Bluetooth has a background mode, so GPS distance pauses while the app is in
-  the background.
+- **GPS with the screen locked.** During a ride the app asks iOS to keep GPS going in the background. How well that works in a
+  pocket, and what it costs in battery, has not been tried on a phone. A ride that nobody ends keeps GPS on.
 
 ## Layout
 
