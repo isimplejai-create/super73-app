@@ -267,33 +267,91 @@ final class RoadPageTests: XCTestCase {
 
     // MARK: The phone's screen
 
-    func testThePageKeepsThePhoneAwakeOnlyWhileMoving() {
+    /// The page together with the speeds that move it, as the app joins them.
+    private struct Road {
         var watch = RideWatch(), page = RoadPageRule(), now = 0.0
-        func go(_ seconds: Double, mph: Double?) {
+        var destination = false, blocked = false
+
+        mutating func go(_ seconds: Double, mph: Double?) {
             for _ in 0..<Int(seconds * 2) {
                 now += 0.5
                 if let mph { watch.gps(mps: mph / 2.236936, at: now) }
-                watch.update(now: now, linked: true, blocked: false)
+                watch.update(now: now, linked: true, blocked: blocked)
                 page.update(now: now, mph: watch.speed(at: now)?.mph, isRiding: watch.isRiding, isLeft: watch.isLeft,
-                            hasDestination: false, isBlocked: false)
+                            hasDestination: destination, isBlocked: blocked)
             }
         }
-        go(4, mph: 0)
-        page.open()
-        go(1, mph: 0)
-        XCTAssertTrue(page.shown.isOpen)
-        XCTAssertFalse(page.keepsAwake, "opened standing: the phone's own timer counts")
-        go(1, mph: 15)
-        XCTAssertTrue(page.keepsAwake)
-        XCTAssertEqual(page.shown, RoadPageRule.Shown(isOpen: true, showsBack: false, isParked: false))
-        go(5, mph: 0)
-        XCTAssertFalse(page.keepsAwake)
-        page.leave()
-        XCTAssertEqual(page.shown, RoadPageRule.Shown())
-        // By itself: exactly as long as the riding screen did.
+    }
+
+    func testOpenedByHandWithoutRidingThePhonesOwnTimerCounts() {
+        var road = Road()
+        road.go(4, mph: 0)
+        road.page.open()
+        road.go(1, mph: 0)
+        XCTAssertTrue(road.page.shown.isOpen)
+        XCTAssertFalse(road.page.keepsAwake)
+        // A ride that was over before it was opened does not count.
+        var later = Road()
+        later.go(10, mph: 15)
+        later.go(10, mph: 0)
+        XCTAssertFalse(later.page.isOpen)
+        later.page.open()
+        later.go(1, mph: 0)
+        XCTAssertFalse(later.page.keepsAwake)
+    }
+
+    func testAtARedLightTheScreenStaysOnForFiveMinutes() {
+        for isByHand in [true, false] {
+            var road = Road()
+            road.destination = !isByHand
+            if isByHand { road.page.open() }
+            road.go(20, mph: 15)
+            XCTAssertTrue(road.page.keepsAwake)
+            XCTAssertEqual(road.page.shown, RoadPageRule.Shown(isOpen: true, showsBack: false, isParked: false))
+            road.go(299, mph: 0)
+            XCTAssertTrue(road.page.isParked)
+            XCTAssertTrue(road.page.keepsAwake, "4 min 59 s after it last moved")
+            road.go(5, mph: 0)
+            XCTAssertTrue(road.page.isOpen)
+            XCTAssertFalse(road.page.keepsAwake, "after that the phone's own timer counts")
+            road.go(2, mph: 15)
+            XCTAssertTrue(road.page.keepsAwake, "and from the start again with the next light")
+            road.go(200, mph: 0)
+            XCTAssertTrue(road.page.keepsAwake)
+            road.page.leave()
+            XCTAssertFalse(road.page.keepsAwake)
+            road.page.open()
+            road.go(1, mph: 0)
+            XCTAssertFalse(road.page.keepsAwake, "opened again, standing")
+        }
+    }
+
+    func testTheWheeliePageHasItsOwnRule() {
+        var road = Road()
+        road.destination = true
+        road.go(20, mph: 15)
+        road.blocked = true
+        road.go(1, mph: 0)
+        XCTAssertFalse(road.page.keepsAwake)
+    }
+
+    func testAClockThatGoesBackDoesNotKeepItOnForHours() {
+        var road = Road()
+        road.page.open()
+        road.now = 5000
+        road.go(20, mph: 15)
+        road.go(10, mph: 0)
+        road.now = 0
+        road.watch = RideWatch()
+        road.go(310, mph: 0)
+        XCTAssertFalse(road.page.keepsAwake)
+    }
+
+    func testByItselfThePageKeepsAwakeExactlyAsLongAsItShows() {
+        var road = Road()
         for mph in [15.0, 15, 0, 0, 0, 0, 0, 0, 0, 15, 0] {
-            go(0.5, mph: mph)
-            XCTAssertEqual(page.keepsAwake, watch.isRiding)
+            road.go(0.5, mph: mph)
+            XCTAssertEqual(road.page.keepsAwake, road.watch.isRiding)
         }
     }
 }

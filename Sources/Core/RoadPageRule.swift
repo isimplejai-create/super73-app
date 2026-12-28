@@ -15,9 +15,13 @@ struct RoadPageRule {
     }
     var shown: Shown { Shown(isOpen: isOpen, showsBack: showsBack, isParked: isParked) }
 
-    /// The phone's screen stays on: the page is there and the bike moves. Standing, the phone's own timer counts, or a page
-    /// that somebody opened and forgot would keep the screen on until the battery is empty.
-    var keepsAwake: Bool { isOpen && !isParked }
+    /// Seconds that the screen stays on after the bike has last moved.
+    static let awake = 300.0
+    /// The phone's screen stays on: the page is there, and the bike moves or did a moment ago, as at a red light. Then the phone's
+    /// own timer counts, or a page that somebody opened and forgot would keep the screen on until the battery is empty.
+    private(set) var keepsAwake = false
+    /// When the bike last moved while the page was there.
+    private var movedAt: Double?
 
     /// It does not go by itself.
     private var stays = false
@@ -29,7 +33,10 @@ struct RoadPageRule {
     mutating func open() { (isOpen, stays) = (true, true) }
 
     /// One tap on "Back to the bike".
-    mutating func leave() { (isOpen, stays, showsBack, isParked) = (false, false, false, false) }
+    mutating func leave() {
+        (isOpen, stays, showsBack, isParked) = (false, false, false, false)
+        (movedAt, keepsAwake) = (nil, false)
+    }
 
     /// Call it after every `RideWatch.update`, with what that says. `isBlocked`: the wheelie screen is open or the assist runs.
     mutating func update(now: Double, mph: Double?, isRiding: Bool, isLeft: Bool, hasDestination: Bool, isBlocked: Bool) {
@@ -45,5 +52,9 @@ struct RoadPageRule {
         if !isRiding && !stays { isOpen = false }
         showsBack = isOpen && !isRiding
         isParked = isOpen && !motion.isRiding
+        if !isOpen { movedAt = nil } else if !isParked { movedAt = now }
+        // The clock never goes back. If it did, the wait would begin again.
+        if let at = movedAt, now < at { movedAt = now }
+        keepsAwake = movedAt.map { now - $0 < Self.awake } ?? false
     }
 }
