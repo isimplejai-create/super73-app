@@ -101,6 +101,11 @@ final class WayThereTests: XCTestCase {
         XCTAssertNil(way.answer(ask.id, .found(found()), now: 1), "the answer comes after it was cleared")
         XCTAssertNil(way.guide)
         XCTAssertNil(way.update(now: 60))
+        // Another place was picked before the answer for the first one came.
+        let other = way.go(to: Destination(name: "Elsewhere", spot: MadeUp.spot(-900)), from: from, now: 61)
+        XCTAssertNil(way.answer(ask.id, .found(found()), now: 62))
+        XCTAssertEqual(way.guide?.line, [], "that is the way to somewhere else")
+        XCTAssertNotEqual(other.id, ask.id)
     }
 
     func testAnotherPlaceTakesItsPlace() {

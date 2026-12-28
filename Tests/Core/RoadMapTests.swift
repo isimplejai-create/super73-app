@@ -254,6 +254,9 @@ final class RoadMapTests: XCTestCase {
         follow.update(now: 500, isMoving: false)
         XCTAssertFalse(follow.isOn, "it stays for as long as the bike stands")
         follow.update(now: 501, isMoving: true)
+        XCTAssertTrue(follow.isOn)
+        follow.look(at: 505)
+        follow.update(now: 506, isMoving: true)
         XCTAssertTrue(follow.isOn, "and not for ten seconds more when it rides")
         // A finger on it makes it a map that somebody moved.
         follow.look(at: 510)
