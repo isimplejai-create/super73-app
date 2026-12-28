@@ -9,9 +9,14 @@ struct GapStats {
 
     /// Nil when there is no gap to measure.
     init?(sends times: [Double]) {
-        guard times.count > 1 else { return nil }
-        sends = times.count
-        gaps = zip(times.dropFirst(), times).map { $0 - $1 }.sorted()
+        self.init(waits: zip(times.dropFirst(), times).map { $0 - $1 })
+    }
+
+    /// The same for times that somebody had to wait.
+    init?(waits: [Double]) {
+        guard !waits.isEmpty else { return nil }
+        sends = waits.count + 1
+        gaps = waits.sorted()
         let n = gaps.count
         median = (gaps[(n - 1) / 2] + gaps[n / 2]) / 2
         // The shortest gap that at least 99 of 100 do not pass.

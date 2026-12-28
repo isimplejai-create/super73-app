@@ -13,6 +13,8 @@ enum Demo: String {
     case roadParked, roadMoving, roadGoing, roadSatellite, roadNoSignal, roadDenied, roadTouched, roadOld
     /// A destination that is set while standing, a map that was dragged away, and a bike that says nothing.
     case roadRoute, roadCentre, roadNoReading
+    /// A route that begins further on, and one that never came.
+    case roadJoin, roadNoRoute
     /// A picked spot, and a search with made-up answers.
     case spot, search
     /// A ride from the list: with its path, from before there were paths, with a finger in a tunnel, and with a finger on its amps.
@@ -30,7 +32,7 @@ enum Demo: String {
     case wheelieMain, failed
     /// As it looks while the assist runs, and after a fault. Nothing is armed: there is no bike and no sensor here.
     case wheelieArmed, wheelieFaulted
-    /// No picture: LoopTiming runs, on the wheelie screen and then on the bike.
+    /// No picture: LoopTiming runs, on the wheelie screen, on the bike, and on the riding page.
     case timing
     case noRides, underway, ridesList, undo, energy
     case settings, locationDenied, key, wheelieSettings, parkLock, diagnostics
@@ -110,7 +112,11 @@ enum Demo: String {
         if isRoad { fillRoad(model, now: time) }
         model.handle(.record(.speed(kmh: mps * 3.6 + 0.2), raw: []))
         // Without GPS the speed is the display's.
-        if self != .roadDenied && self != .roadOld { model.heardGPS(mps: mps) }
+        if self != .roadDenied && self != .roadOld {
+            // One alone is not riding for everything on the page.
+            if rides { model.heardGPS(mps: mps, age: 1.2) }
+            model.heardGPS(mps: mps)
+        }
         // The clock stands still, so the second of the hold is never over.
         if self == .roadTouched { model.touchRiding(isDown: true) }
         if self != .under && self != .noReading {
@@ -146,7 +152,7 @@ enum Demo: String {
 
     var isRoad: Bool { rawValue.hasPrefix("road") || self == .spot || self == .search }
     /// It moves, so the riding page comes by itself.
-    private var rides: Bool { isRoad && ![.roadParked, .roadSatellite, .roadRoute, .roadNoReading, .spot, .search].contains(self) }
+    private var rides: Bool { isRoad && ![.roadParked, .roadSatellite, .roadRoute, .roadNoReading, .roadJoin, .spot, .search].contains(self) }
     private var isPath: Bool { [.ridePath, .ridePathGap, .ridePathDot].contains(self) }
     /// There is a map to wait for.
     var drawsMap: Bool { isRoad && self != .roadDenied || isPath }
@@ -163,7 +169,15 @@ enum Demo: String {
     ]
     private static let road: [Spot] = line.map { Spot(lat: $0.0, lon: $0.1) }
     /// Metres along it to the roundabout, and the course of the avenue.
-    private static let circle = 1600.0, course = 304.96
+    private static let circle = 1600.0
+    static let course = 304.96
+    /// For LoopTiming, which rides here: a place so many metres along the road, and one battery reading after the other.
+    static func onTheRoad(_ meters: Double) -> Spot { bends.spot(meters) }
+    static func reading(_ i: Int) -> [UInt8] {
+        let r = recording[i % recording.count]
+        return record(0x0401, r.1, -r.2)
+    }
+    private static let bends = RouteBends(road)
 
     /// A ride that nobody rode, on that avenue.
     private func fillRoad(_ model: AppModel, now: Double) {
@@ -186,11 +200,13 @@ enum Demo: String {
         model.position = GPSFix(t: self == .roadOld ? now - 12 : now, spot: spot, accuracy: 5, mps: rides ? mps : 0, course: rides ? course : nil)
         if !rides { model.compass.heard(course - 180) }
         let there = Destination(name: "Acres Road Gate", address: "Phoenix Park, Dublin", spot: Self.road[Self.road.count - 1])
+        // From where the bike is, or from a place that it has to get to first.
+        let first = self == .roadJoin ? road.spot(Self.circle - 130) : spot
         model.way.askRoute = { ask, answer in
+            if self == .roadNoRoute { return answer(.noSignal) }
             answer(.found(.init(kind: ask.kind, steps: [.init(words: "At the roundabout, turn left onto Acres Road", at: road.spot(Self.circle + 57)),
                                                         .init(words: "The destination is on your left", at: there.spot)],
-                                 // From where the bike is.
-                                 line: [spot] + Self.road.dropFirst(2))))
+                                 line: [first] + Self.road.dropFirst(2))))
         }
         model.way.askPlaces = { _, _, answer in
             // Names and streets that do not exist, around the made-up place.
@@ -201,9 +217,12 @@ enum Demo: String {
         if !rides { model.openRoad() }
         switch self {
         // Set while standing. The bike rides off with it after that.
-        case .roadGoing, .roadRoute:
+        case .roadGoing, .roadRoute, .roadNoRoute:
             model.openRoad()
             model.way.go(to: there)
+        case .roadJoin:
+            model.way.go(to: there)
+            model.way.putAway()
         case .spot: model.way.choose(Destination(spot: spot.moved(150, toward: course + 180).moved(110, toward: course - 90)), isInSight: true)
         case .search:
             model.way.openSearch()
@@ -455,7 +474,7 @@ struct DemoView: View {
             }
             Task { @MainActor in
                 // Whole or not at all, because somebody waits for it.
-                if let text = await LoopTiming.run(pit) { try? Data(text.utf8).write(to: URL(fileURLWithPath: file), options: .atomic) }
+                if let text = await LoopTiming.run(pit, model) { try? Data(text.utf8).write(to: URL(fileURLWithPath: file), options: .atomic) }
             }
         }
     }

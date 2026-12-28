@@ -81,3 +81,5 @@ rideEnded  60  -demo rideEnded
 oldRides  60  -demo oldRides
 roadTouched  90  -demo roadTouched
 oldController  60  -demo oldController
+roadJoin  90  -demo roadJoin
+roadNoRoute  90  -demo roadNoRoute

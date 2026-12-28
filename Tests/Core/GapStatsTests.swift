@@ -19,6 +19,13 @@ final class GapStatsTests: XCTestCase {
         XCTAssertEqual(try XCTUnwrap(GapStats(sends: [0, 50, 110])).median, 55)
     }
 
+    func testTimesThatSomebodyWaited() throws {
+        let stats = try XCTUnwrap(GapStats(waits: [3, 1, 2]))
+        XCTAssertEqual(stats.median, 2)
+        XCTAssertEqual(stats.worst, 3)
+        XCTAssertNil(GapStats(waits: []))
+    }
+
     func testNothingMeasuredIsNoNumbers() {
         XCTAssertNil(GapStats(sends: []))
         XCTAssertNil(GapStats(sends: [5]))

@@ -99,6 +99,8 @@ roadRoute roadParked
 roadNoReading roadParked
 spot roadParked
 roadCentre roadMoving
+roadJoin roadParked
+roadNoRoute roadMoving
 ridePathGap ridePath
 ridePathDot ridePath
 largeRidePath ridePathDot
@@ -142,13 +144,14 @@ for phone in "$large" "$small"; do
     echo "$(date +%T) $file"
   done 3< "$here/demo_states.txt"
   # Not a picture: how evenly the wheelie loop's timer runs, once per phone. The numbers never fail the run, because this
-  # is a shared, virtual Mac. Two times 20 s, and the start of the app.
-  if [ -z "$part" ] || [ "$part" = 1 ]; then
+  # is a shared, virtual Mac. Three times 20 s, the start of the app, and the ground of the map. The machine that takes the maps
+  # measures too, because only there the map is as it is on a phone.
+  if [ -z "$part" ] || [ "$part" = 1 ] || [ "$part" = road ]; then
     ready="${TMPDIR:-/tmp}/ready-timing"; rm -f "$ready"
     sim terminate "$udid" local.super73.rx 2>/dev/null
     sim launch "$udid" local.super73.rx -demo timing -ready "$ready" > /dev/null
-    for _ in $(seq 180); do [ -s "$ready" ] && break; sleep 1; done
-    if [ -s "$ready" ]; then cp "$ready" "$out/timing-$name.txt"; cat "$ready"; else echo "the loop timing was not measured"; status=1; fi
+    for _ in $(seq 240); do [ -s "$ready" ] && break; sleep 1; done
+    if [ -s "$ready" ]; then cp "$ready" "$out/timing-$name${part:+-$part}.txt"; cat "$ready"; else echo "the loop timing was not measured"; status=1; fi
   fi
   # Not a picture either: what Apple answers to two real questions about ways, once. It says whether a bike route can be asked for by
   # its number, and how Apple's sentences look. Without an answer from Apple this is no failure.
