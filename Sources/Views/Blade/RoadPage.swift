@@ -11,8 +11,7 @@ struct RoadPage: View {
     @Environment(\.openURL) private var openURL
     let accent: Color
     /// The same on the next start.
-    @AppStorage(RoadPage.satelliteKey) private var isSatellite = false
-    static let satelliteKey = "map.satellite"
+    @AppStorage(RoadKeys.satellite) private var isSatellite = false
 
     @State private var touches = RoadTouches()
     @State private var follows = true
@@ -233,6 +232,9 @@ struct RoadPage: View {
         .accessibilityLabel("Center the map on the bike")
     }
 }
+
+/// What the page remembers from one start to the next.
+enum RoadKeys { static let satellite = "map.satellite" }
 
 /// The bike's mark on the map, for a button.
 private struct BladeMark: Shape {

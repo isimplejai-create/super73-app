@@ -137,7 +137,7 @@ enum Demo: String {
     /// A ride that nobody rode, on the straight avenue through Phoenix Park in Dublin, from inside the gate at one end to the
     /// monument in the middle. A large public park, where nobody lives along the way.
     private func fillRoad(_ model: AppModel, now: Double) {
-        UserDefaults.standard.set(self == .roadSatellite, forKey: RoadPage.satelliteKey)
+        UserDefaults.standard.set(self == .roadSatellite, forKey: RoadKeys.satellite)
         model.locationStatus = self == .roadDenied ? .denied : .authorizedWhenInUse
         MapProof.hasNoNetwork = self == .roadNoSignal
         guard self != .roadDenied else { return }

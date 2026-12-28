@@ -35,8 +35,7 @@ struct BikeMap: UIViewRepresentable {
 }
 
 #if targetEnvironment(simulator)
-/// For the pictures: when there is a map to take one of, and a phone without a network.
-@MainActor
+/// For the pictures: when there is a map to take one of, and a phone without a network. Main thread only.
 enum MapProof {
     static var isDrawn = false
     static var hasNoNetwork = false
@@ -72,6 +71,7 @@ final class MapDriver: NSObject, MKMapViewDelegate {
     /// Each piece is two lines, its black edge and its colour.
     private var sheets: [MKOverlay] = []
     private var tail: [[MKOverlay]] = []
+    private var hasPath = false
     private var routeLines: [MKOverlay] = []
     private var ground: PlainGround?
     private let network = NWPathMonitor()
@@ -119,7 +119,8 @@ final class MapDriver: NSObject, MKMapViewDelegate {
         let time = new.clock()
         if new.isSatellite != old.isSatellite { dress() }
         if new.route != old.route || (routeLines.isEmpty && !new.route.isEmpty) { drawRoute() }
-        drawPath()
+        // Every reading of the bike comes by here. The same path is seen at once, because it is the same piece of memory.
+        if new.runs != old.runs || !hasPath { drawPath() }
         signal.update(now: time)
         showGround()
         if new.centers != old.centers { follow.center() }
@@ -272,6 +273,7 @@ final class MapDriver: NSObject, MKMapViewDelegate {
     }
 
     private func drawPath() {
+        hasPath = true
         let change = drawing.update(now.runs)
         if change.isAll {
             remove(sheets + tail.flatMap { $0 })
