@@ -109,9 +109,22 @@ private struct SettingsList: View {
             }
             Blade.rule.frame(height: 1)
 
+            VStack(alignment: .leading, spacing: 8) {
+                Words("Rides and maps", Blade.Size.row)
+                ForEach(Self.maps, id: \.self) { Words($0) }
+            }
+            Blade.rule.frame(height: 1)
+
             Words(AppBuild.label(info: Bundle.main.infoDictionary), Blade.Size.note)
         } foot: {}
     }
+
+    private static let maps = [
+        "The app records the path of a ride only while the ride runs, also with the phone locked. The path stays on this iPhone, is kept out of backups, and goes when you delete the ride.",
+        "Maps, search and directions come from Apple. Apple gets the part of the map you look at, the words you search for, and the two ends of a route. It never gets your path.",
+        "Maps that you downloaded in Apple Maps cannot be used here. Without signal you still see your path and position.",
+        "A ride that you forget to end is over by itself 24 hours after the bike was last ridden.",
+    ]
 
     private var locationText: String {
         switch model.locationStatus {

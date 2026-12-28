@@ -37,6 +37,7 @@ struct PageView<Content: View, Side: View>: View {
 /// Whichever page is open.
 struct PageHost: View {
     let page: Page
+    let ride: UUID?
     let accent: Color
     let onBack: () -> Void
 
@@ -47,6 +48,7 @@ struct PageHost: View {
         case .wheelieSettings: WheelieSettingsPage(accent: accent, onBack: onBack)
         case .parkLock: ParkLockPage(onBack: onBack)
         case .diagnostics: DiagnosticsPage(onBack: onBack)
+        case .ride: RidePage(id: ride, accent: accent, onBack: onBack)
         }
     }
 }

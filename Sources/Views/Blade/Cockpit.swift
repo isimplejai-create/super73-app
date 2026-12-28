@@ -20,6 +20,8 @@ final class Cockpit: ObservableObject {
     @Published private(set) var handLevel: Int?
     /// The connection's own buttons are out, although it is connected.
     @Published var showsLink = false
+    /// The ride whose page is open, or was last.
+    @Published private(set) var ride: UUID?
     /// What the drawing may do while the phone is warm or saves power.
     @Published private(set) var limit = DrawLimit()
 
@@ -82,6 +84,12 @@ final class Cockpit: ObservableObject {
         move { $0.open(p) }
         tilt.stop()
         Feel.tap()
+    }
+
+    /// One ride, from the list.
+    func open(ride: UUID) {
+        self.ride = ride
+        open(.ride)
     }
 
     func closePage() {

@@ -109,3 +109,18 @@ final class TurnWordsTests: XCTestCase {
         XCTAssertEqual(bends.way(at: at, said: "At the roundabout, take the third exit onto Bay St"), .right)
     }
 }
+
+/// Where each of Apple's steps is to be done.
+final class RouteStepsTests: XCTestCase {
+    private func line(_ xy: [(Double, Double)]) -> [Spot] { xy.map { MadeUp.spot($0.0, $0.1) } }
+
+    func testAStepIsDoneWhereItsLineBegins() {
+        let steps = RouteSteps.places([
+            (words: "", line: line([(0, 0), (0, 10)])),
+            (words: "Turn right onto East Way", line: line([(0, 100), (50, 100)])),
+            (words: "Turn left onto North Way", line: []),
+            (words: "Arrive at the destination", line: line([(200, 100)])),
+        ])
+        XCTAssertEqual(steps, [.init(words: "Turn right onto East Way", at: MadeUp.spot(0, 100)), .init(words: "Arrive at the destination", at: MadeUp.spot(200, 100))])
+    }
+}

@@ -16,7 +16,7 @@ struct RidesPlace: View {
     var body: some View {
         Group {
             switch pit.here.panel {
-            case .rides: RideList(layout: layout, end: end, onBack: { pit.closePanel() })
+            case .rides: RideList(pit: pit, layout: layout, end: end, onBack: { pit.closePanel() })
             case .energy: EnergyList(layout: layout, end: end, onBack: { pit.closePanel() })
             default: front
             }
@@ -70,7 +70,7 @@ struct RidesPlace: View {
     }
 }
 
-private extension Trip {
+extension Trip {
     /// Nil when GPS never told a speed.
     func topSpeed(_ unit: SpeedUnit) -> Double? { maxSpeedMps > 0 ? unit.speed(kmh: Units.mpsToKmh(maxSpeedMps)) : nil }
 }
@@ -79,16 +79,11 @@ private extension Trip {
 
 private struct RideList: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.wordScale) private var scale
+    let pit: Cockpit
     let layout: BladeLayout
     let end: ColumnEnd
     let onBack: () -> Void
-    /// The ride whose actions are out.
-    @State private var picked: UUID?
-    /// Rides whose file turned out to be damaged.
-    @State private var unreadable: Set<UUID> = []
-    @State private var shared: SharedFile?
-    /// The ride whose CSV could not be written.
-    @State private var unwritten: UUID?
 
     private var unit: SpeedUnit { model.settings.unit }
 
@@ -104,20 +99,27 @@ private struct RideList: View {
             }
             ForEach(model.shownTrips) { ride in
                 VStack(alignment: .leading, spacing: 0) {
-                    Button { withAnimation(Blade.Motion.shift) { picked = picked == ride.id ? nil : ride.id } } label: { words(ride) }
+                    Button { pit.open(ride: ride.id) } label: {
+                        HStack(spacing: 8) {
+                            words(ride)
+                            Pointer().fill(Blade.ink).frame(width: 7 * scale, height: 9 * scale)
+                        }
+                    }
                         .buttonStyle(EngravedStyle())
-                        .accessibilityHint("Shows what you can do with this ride")
-                    if picked == ride.id { actions(ride) }
+                        .accessibilityHint("Its map, its amps, and what you can do with it")
+                        .accessibilityAction(named: "Delete") { withAnimation(Blade.Motion.shift) { model.deleteTrip(ride.id) } }
+                    if model.endedByItself == ride.id { Words(ForgottenRide.words, Blade.Size.caption, .medium, Blade.ink).padding(.top, 4) }
                     Blade.rule.frame(height: 1).padding(.top, 10)
                 }
             }
         } foot: {
             if !model.bin.rides.isEmpty { undo }
         }
-        .sheet(item: $shared) { ShareSheet(url: $0.url).presentationDetents([.medium, .large]) }
-        .onChange(of: model.road.isOpen) { _, isOpen in if isOpen { shared = nil } }
-        // "Undo" is out of sight now.
-        .onDisappear { model.emptyBin() }
+        // "Undo" is out of sight now, and what the list had to say was read.
+        .onDisappear {
+            model.emptyBin()
+            model.putEndedAway()
+        }
     }
 
     private func words(_ ride: Trip) -> some View {
@@ -130,23 +132,6 @@ private struct RideList: View {
         .accessibilityElement(children: .combine)
     }
 
-    @ViewBuilder
-    private func actions(_ ride: Trip) -> some View {
-        let hasAmps = model.ridesWithPower.contains(ride.id) && !unreadable.contains(ride.id)
-        Acts {
-            if hasAmps { Act("Share amps, CSV") { share(ride) } } else { Words("No amps for this ride.") }
-            Act("Delete") {
-                Feel.click()
-                withAnimation(Blade.Motion.shift) {
-                    picked = nil
-                    model.deleteTrip(ride.id)
-                }
-                UIAccessibility.post(notification: .announcement, argument: "Ride deleted. Undo is below the list.")
-            }
-        }
-        if unwritten == ride.id { Words(RideSamples.notWritten, Blade.Size.caption, .medium, Blade.ink) }
-    }
-
     private var undo: some View {
         VStack(alignment: .leading, spacing: 0) {
             Blade.line.frame(height: 1)
@@ -157,18 +142,6 @@ private struct RideList: View {
                     withAnimation(Blade.Motion.shift) { model.undoDelete() }
                 }
             }
-        }
-    }
-
-    private func share(_ ride: Trip) {
-        Task {
-            guard let samples = await model.recorder.load(ride.id) else {
-                unreadable.insert(ride.id)
-                return
-            }
-            shared = SharedFile(csv: samples.csv(), name: ride.csvName())
-            unwritten = shared == nil ? ride.id : nil
-            if shared == nil { UIAccessibility.post(notification: .announcement, argument: RideSamples.notWritten) }
         }
     }
 

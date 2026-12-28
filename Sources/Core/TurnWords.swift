@@ -123,7 +123,7 @@ struct RouteBends {
         way != .straight ? way : said.lowercased().contains("turn ") ? turn : slight
     }
 
-    private func spot(_ meters: Double) -> Spot {
+    func spot(_ meters: Double) -> Spot {
         let m = min(max(0, meters), along[along.count - 1])
         let i = max(1, along.firstIndex { $0 >= m } ?? along.count - 1), a = along[i - 1], b = along[i]
         let k = b > a ? (m - a) / (b - a) : 0
@@ -134,5 +134,16 @@ struct RouteBends {
         let a = spot(from), b = spot(to)
         let north = b.lat - a.lat, east = (b.lon - a.lon) * cos(a.lat * .pi / 180)
         return north == 0 && east == 0 ? nil : atan2(east, north) * 180 / .pi
+    }
+}
+
+enum RouteSteps {
+    /// Apple gives each step a sentence and a piece of the route. The sentence is about the place where that piece begins. A step
+    /// without words or without a line has nothing to say.
+    static func places(_ steps: [(words: String, line: [Spot])]) -> [RouteWalk.Step] {
+        steps.compactMap { step in
+            guard let at = step.line.first, step.words.contains(where: { !$0.isWhitespace }) else { return nil }
+            return RouteWalk.Step(words: step.words, at: at)
+        }
     }
 }

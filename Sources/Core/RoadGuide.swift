@@ -79,7 +79,9 @@ extension NextTurn {
 
 /// What the map's part of the page says when it is not only a map.
 enum RoadWords {
+    static let back = "Back to the map"
     static let noSignal = "The map needs signal. Your path and position still work."
+    static let noSignalPast = "The map needs signal. The path is still here."
     static let old = "Old position. GPS has nothing new."
     static let waiting = "Waiting for GPS."
     static let off = "Location is off, so there is no map and no GPS speed. The other numbers still work."

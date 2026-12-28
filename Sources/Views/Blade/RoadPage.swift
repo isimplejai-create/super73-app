@@ -9,6 +9,7 @@ struct RoadPage: View {
     @Environment(\.wordScale) private var scale
     @Environment(\.drawLimit) private var limit
     @Environment(\.openURL) private var openURL
+    @ObservedObject var way: RoadWay
     let accent: Color
     /// The same on the next start.
     @AppStorage(RoadKeys.satellite) private var isSatellite = false
@@ -24,6 +25,18 @@ struct RoadPage: View {
     private var isLocationOff: Bool { model.locationStatus == .denied || model.locationStatus == .restricted }
 
     var body: some View {
+        ZStack {
+            whole
+                // The keyboard of the search must not squeeze it.
+                .ignoresSafeArea(.keyboard)
+                .accessibilityHidden(way.pick.shown == .search)
+            if way.pick.shown == .search { SearchPage(way: way, from: model.position?.spot, isMetric: unit == .kmh).transition(.opacity) }
+        }
+        .animation(Blade.Motion.swap, value: way.pick)
+        .background(Color.black.ignoresSafeArea())
+    }
+
+    private var whole: some View {
         GeometryReader { space in
             let safe = space.safeAreaInsets
             page(BladeLayout(width: space.size.width, height: space.size.height + safe.top + safe.bottom,
@@ -31,7 +44,6 @@ struct RoadPage: View {
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
                 .ignoresSafeArea()
         }
-        .background(Color.black.ignoresSafeArea())
     }
 
     private func page(_ layout: BladeLayout) -> some View {
@@ -49,8 +61,19 @@ struct RoadPage: View {
                         onTouch: { touch(.limit, $0) },
                         // Part 3 sends it from here. Until then the slider is grey and never says anything.
                         onSet: { _ in })
+                .accessibilityHidden(hasSheet)
+            if hasSheet { PlaceSheet(way: way, grid: g, from: model.position?.spot, isMetric: unit == .kmh, accent: accent, onClear: clear).transition(.opacity) }
             row(g)
         }
+    }
+
+    /// A picked place, or the destination, in the part of the slider. Only while standing.
+    private var hasSheet: Bool { model.road.isParked && (way.pick.spot != nil || way.pick.shown == .route) }
+
+    /// The bike again, because there is no place to look at any more. A picked spot goes before the destination does.
+    private func clear() {
+        if way.pick.spot != nil { way.putAway() } else { way.clear() }
+        centers += 1
     }
 
     private func touch(_ zone: RoadTouches.Zone, _ isDown: Bool) {
@@ -89,6 +112,10 @@ struct RoadPage: View {
         } else if model.isRidingTouched {
             Text(RideWatch.holdWords).font(Blade.font(Blade.Size.roadHold * min(scale, RoadGrid.mostNote), .medium)).foregroundStyle(Blade.white)
                 .pinned(g.map.width / 2, g.rowLine, .center)
+                .allowsHitTesting(false)
+        } else if way.shown.hasRoute, let kind = way.shown.kind {
+            Text(kind.words).font(Blade.font(Blade.Size.roadHold * min(scale, RoadGrid.mostNote), .medium)).foregroundStyle(Blade.sun)
+                .pinned(Blade.margin, g.rowLine)
                 .allowsHitTesting(false)
         }
     }
@@ -182,13 +209,15 @@ struct RoadPage: View {
                 .filling(g.map, alignment: .leading)
             } else if let fix = model.position {
                 BikeMap(fix: fix, isOld: model.isPositionOld, isMoving: !model.road.isParked, runs: model.path.runs, route: model.guide?.line ?? [],
+                        pin: way.pick.spot?.spot ?? way.shown.destination?.spot, looks: way.looks,
                         isSatellite: isSatellite, accent: Blade.accentInk(level ?? 0), centers: centers,
                         glides: limit.tilts && !Blade.Motion.isReduced, compass: model.compass, clock: model.clock,
-                        onFollow: { follows = $0 }, onPlain: { isPlain = $0 }, onTouch: { touch(.map, $0) })
+                        onFollow: { follows = $0 }, onPlain: { isPlain = $0 }, onTouch: { touch(.map, $0) }, onHold: held)
                     .accessibilityLabel("Map")
                     .filling(g.map)
                 notes.filling(g.map, alignment: .top)
                 if !follows { center.filling(g.center) }
+                if model.road.isParked && !hasSheet { look.filling(g.search) }
             } else {
                 Words(RoadWords.waiting, Blade.Size.action, .medium, Blade.sun).environment(\.wordScale, min(scale, 1.6)).filling(g.map)
             }
@@ -201,7 +230,8 @@ struct RoadPage: View {
     /// Along the top, because Apple's logo and the Legal link have the bottom.
     @ViewBuilder
     private var notes: some View {
-        let texts = [isPlain ? RoadWords.noSignal : nil, model.isPositionOld ? RoadWords.old : nil].compactMap { $0 }
+        let texts = [isPlain ? RoadWords.noSignal : nil, model.isPositionOld ? RoadWords.old : nil,
+                     way.shown.showsAdvice ? WayThere.advice : nil].compactMap { $0 }
         if !texts.isEmpty {
             VStack(alignment: .leading, spacing: 2) {
                 ForEach(texts, id: \.self) { Words($0, Blade.Size.roadNote, .medium, Blade.white) }
@@ -214,6 +244,32 @@ struct RoadPage: View {
             .background(.black)
             .allowsHitTesting(false)
         }
+    }
+
+    /// Half a second on the map, with nothing else touched.
+    private func held(_ spot: Spot) {
+        guard model.road.isParked, touches.isMapAlone, spot.isValid else { return }
+        Feel.click()
+        way.choose(Destination(spot: spot), isInSight: true)
+    }
+
+    /// To look for a place, or to see the route that is set.
+    private var look: some View {
+        let isSet = way.shown.destination != nil
+        return Button {
+            Feel.tap()
+            if isSet { way.showRoute() } else { way.openSearch() }
+        } label: {
+            HStack(spacing: 7) {
+                if !isSet { Glass().stroke(accent, style: StrokeStyle(lineWidth: 2.5, lineCap: .square)).frame(width: 15, height: 15) }
+                Text(isSet ? "Route" : "Search").font(Blade.font(Blade.Size.action * min(scale, TextFit.mostPlaced), .medium)).foregroundStyle(Blade.white).fixedSize()
+            }
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .background { CutPlate().fill(.black) }
+            .overlay { CutPlate().stroke(Blade.line, lineWidth: 1) }
+        }
+        .buttonStyle(EngravedStyle(alignment: .center))
+        .accessibilityLabel(isSet ? "The route" : "Search for a place")
     }
 
     private var center: some View {
@@ -237,6 +293,18 @@ struct RoadPage: View {
 /// What the page remembers from one start to the next.
 enum RoadKeys { static let satellite = "map.satellite" }
 
+/// A looking glass.
+private struct Glass: Shape {
+    func path(in r: CGRect) -> Path {
+        Path { p in
+            let d = r.width * 0.7
+            p.addEllipse(in: CGRect(x: r.minX, y: r.minY, width: d, height: d))
+            p.move(to: CGPoint(x: r.minX + d * 0.87, y: r.minY + d * 0.87))
+            p.addLine(to: CGPoint(x: r.maxX, y: r.maxY))
+        }
+    }
+}
+
 /// The bike's mark on the map, for a button.
 private struct BladeMark: Shape {
     func path(in r: CGRect) -> Path {
@@ -256,14 +324,15 @@ private struct TurnBand: View {
     let isMetric: Bool
 
     var body: some View {
-        let far = NextTurn.distance(turn.meters, isMetric: isMetric)
         HStack(spacing: 12) {
             TurnArrow(way: turn.way).stroke(Blade.white, style: StrokeStyle(lineWidth: 6, lineJoin: .miter)).frame(width: 40, height: 40)
             HStack(alignment: .firstTextBaseline, spacing: 14) {
-                if turn.way != .arrive {
-                    Text(far).font(Blade.font(Blade.Size.turnFar, .semiBold)).foregroundStyle(Blade.white).fixedSize()
+                if let meters = turn.meters {
+                    Text(NextTurn.distance(meters, isMetric: isMetric)).font(Blade.font(Blade.Size.turnFar, .semiBold)).foregroundStyle(Blade.white).fixedSize()
                 }
+                // A name that is too long is cut at its end. It never gets smaller than 26 points.
                 Text(turn.words).font(Blade.font(Blade.Size.turnWords, .semiBold)).foregroundStyle(Blade.white).lineLimit(1)
+                    .minimumScaleFactor(26 / Blade.Size.turnWords)
             }
             // The font's own lines are higher than the band.
             .frame(height: 40)
@@ -275,7 +344,7 @@ private struct TurnBand: View {
         .overlay(alignment: .top) { Blade.line.frame(height: 1) }
         .allowsHitTesting(false)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel(turn.way == .arrive ? turn.words : "In \(far), \(turn.way.spoken), \(turn.words)")
+        .accessibilityLabel(turn.spoken(isMetric: isMetric))
     }
 }
 
@@ -301,6 +370,11 @@ private struct TurnArrow: Shape {
             case .arrive:
                 p.addEllipse(in: r.insetBy(dx: 0.14 * s, dy: 0.14 * s))
                 p.addEllipse(in: r.insetBy(dx: 0.42 * s, dy: 0.42 * s))
+            case .off:
+                // Beside the line, and not on it.
+                p.move(to: at(0.24, 0.02))
+                p.addLine(to: at(0.24, 0.98))
+                p.addEllipse(in: CGRect(x: left + 0.52 * s, y: top + 0.32 * s, width: 0.36 * s, height: 0.36 * s))
             case .back:
                 p.move(to: at(0.74, 0.96))
                 p.addLine(to: at(0.74, 0.20))
@@ -335,7 +409,7 @@ private struct TurnArrow: Shape {
 // MARK: - The colours of the path
 
 /// Five steps of battery amps, as a scale, and grey for no reading. It stands under the map and not on it.
-private struct AmpLegend: View {
+struct AmpLegend: View {
     private static let bar = 5.0
 
     var body: some View {

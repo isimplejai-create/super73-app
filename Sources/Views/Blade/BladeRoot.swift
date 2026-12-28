@@ -67,12 +67,12 @@ struct BladeRoot: View {
         .ignoresSafeArea(.keyboard)
         .accessibilityHidden(isRoad || pit.here.page != nil)
         if let page = pit.here.page {
-            PageHost(page: page, accent: accent, onBack: { pit.closePage() })
+            PageHost(page: page, ride: pit.ride, accent: accent, onBack: { pit.closePage() })
                 .environment(\.wordScale, TextFit.scale(wordScale, atMost: 2.4))
                 .transition(.opacity)
         }
         if isRoad {
-            RoadPage(accent: accent)
+            RoadPage(way: model.way, accent: accent)
                 .environment(\.wordScale, TextFit.scale(wordScale, atMost: 2.4))
                 .transition(.opacity)
         }
@@ -125,7 +125,9 @@ struct BladeRoot: View {
                     LevelCaliper(pit: pit, layout: layout, level: model.currentAssist, offReason: levelOff,
                                  refusals: model.notices.count, isCovered: isRoad || pit.here.sceneRests, clock: model.clock,
                                  levelNow: { model.currentAssist }, onStep: { if !pit.here.sceneRests { model.stepAssist(up: $0) } }, hint: $hint)
-                    if !column { LevelLine(hint: hint, notice: model.notices.shown, offReason: levelOff, layout: layout) { model.putNoticeAway() } }
+                    if !column { LevelLine(hint: hint, notice: model.notices.shown ?? endedNote, offReason: levelOff, layout: layout) {
+                        if model.notices.shown != nil { model.putNoticeAway() } else { model.putEndedAway() }
+                    } }
                 }
                 .environment(\.wordScale, TextFit.scale(wordScale, atMost: column ? 2.4 : TextFit.mostPlaced))
                 .transition(.opacity)
@@ -141,7 +143,7 @@ struct BladeRoot: View {
 
     @ViewBuilder
     private func place(_ layout: BladeLayout, column: Bool) -> some View {
-        let line = ColumnEnd(hint: hint, notice: model.notices.words, offReason: levelOff)
+        let line = ColumnEnd(hint: hint, notice: model.notices.words ?? endedNote, offReason: levelOff)
         Group {
             switch pit.place {
             case .power:
@@ -163,6 +165,12 @@ struct BladeRoot: View {
 
     private var apartButton: ApartButton {
         ApartButton(isApart: pit.isApart) { pit.toggleApart() }
+    }
+
+    /// At Rides, until somebody has read it: the last ride ended by itself. In the list it stands with that ride.
+    private var endedNote: String? {
+        pit.place == .rides && pit.here.panel == nil && model.endedByItself != nil && model.endedByItself == model.shownTrips.first?.id
+            && model.currentTrip == nil ? ForgottenRide.words : nil
     }
 
     /// Why the level control does nothing.

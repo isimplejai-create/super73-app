@@ -69,6 +69,8 @@ enum Blade {
         static let roadHold = 20.0
         /// The next turn: how far, and where.
         static let turnFar = 40.0, turnWords = 28.0
+        /// A picked place.
+        static let sheetTitle = 26.0, sheetInfo = 18.0, sheetAct = 22.0
         static let limitTitle = 22.0
         static let limitAmps = 34.0
         static let limitStep = 30.0
@@ -80,6 +82,8 @@ enum Blade {
         static let path = 5.0, edge = 8.0, rails = 11.0, betweenRails = 8.0
         /// The bike on the map.
         static let mark = 46.0
+        /// A picked place, and a point of a past ride.
+        static let pin = 48.0, dot = 18.0
         /// Around Apple's logo and the Legal link.
         static let mapMargins = UIEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
 

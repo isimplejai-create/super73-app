@@ -31,10 +31,13 @@ struct PlaceSearch: Equatable {
     enum Answer: Equatable { case found([Destination]), noSignal, noAnswer }
 
     static let hint = "A place, a shop or an address. The words go to Apple."
+    static let waiting = "Searching."
 
     private(set) var found: [Destination] = []
     /// In place of the list.
     private(set) var words: String? = Self.hint
+    /// What was asked for last.
+    private(set) var text = ""
     private var id = 0
     private var askedAt: Double?
 
@@ -42,7 +45,8 @@ struct PlaceSearch: Equatable {
     mutating func ask(_ text: String, now: Double) -> Int? {
         guard text.contains(where: { !$0.isWhitespace }) else { return nil }
         id += 1
-        (found, words, askedAt) = ([], "Searching.", now)
+        self.text = text
+        (found, words, askedAt) = ([], Self.waiting, now)
         return id
     }
 
@@ -61,7 +65,7 @@ struct PlaceSearch: Equatable {
         if let askedAt, now - askedAt >= WayThere.patience || now < askedAt { answer(id, .noAnswer) }
     }
 
-    mutating func clear() { (found, words, askedAt) = ([], Self.hint, nil) }
+    mutating func clear() { (found, words, askedAt, text) = ([], Self.hint, nil, "") }
 }
 
 /// A finger that stays on the map for half a second picks the spot under it. One that moves the map does not, and neither do two.

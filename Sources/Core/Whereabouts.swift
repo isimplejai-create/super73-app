@@ -9,7 +9,7 @@ enum Panel: String {
 
 /// A page that covers the screen, on black.
 enum Page: String {
-    case connect, key, wheelieSettings, parkLock, diagnostics
+    case connect, key, wheelieSettings, parkLock, diagnostics, ride
 }
 
 /// Where the person is in the app, and what that means for the drawing and the riding page.

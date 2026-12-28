@@ -45,6 +45,11 @@ final class AppModel: NSObject, ObservableObject {
     /// Why the last step did nothing.
     var assistNotice: String? { notices.words }
 
+    /// A ride that ended by itself because nobody ended it. Rides says so once.
+    @Published var endedByItself: UUID? = nil
+    /// When the bike was last ridden in the running ride.
+    private var rest: ForgottenRide?
+
     /// Deleted rides that can still come back. They are in `trips` and on disk until then.
     @Published private(set) var bin = RideBin()
     /// The rides whose battery readings were kept.
@@ -63,6 +68,8 @@ final class AppModel: NSObject, ObservableObject {
     @Published var guide: RoadGuide? = nil {
         didSet { if (guide == nil) != (oldValue == nil) { look() } }
     }
+    /// Picking a place, and the way there. It keeps `guide` up to date.
+    let way = RoadWay()
     /// Runs only while the riding page shows in front.
     let compass = Compass()
     private var isCompassOn = false
@@ -128,6 +135,8 @@ final class AppModel: NSObject, ObservableObject {
         static let deviceID = "device.id"
         static let deviceName = "device.name"
         static let energy = "energy.estimator"
+        /// Beside build 8's keys, which stay as they are.
+        static let rest = "trip.ridden", endedByItself = "trip.endedByItself"
     }
 
     override init() {
@@ -160,6 +169,11 @@ final class AppModel: NSObject, ObservableObject {
         pushVersionGate()
 
         connectLock()
+        way.onGuide = { [weak self] in self?.guide = $0 }
+        endedByItself = d.string(forKey: Keys.endedByItself).flatMap { UUID(uuidString: $0) }
+        if let t = currentTrip {
+            rest = ForgottenRide(t, saved: d.data(forKey: Keys.rest), now: clock(), wall: Date(), sinceBoot: RideClock.sinceBoot)
+        }
 
         location.delegate = self
         location.desiredAccuracy = kCLLocationAccuracyBest
@@ -182,6 +196,8 @@ final class AppModel: NSObject, ObservableObject {
         }
         if let t = currentTrip { record(t) }
         recorder.look(known: tripFile.isWhole ? Set((trips + [currentTrip].compactMap { $0 }).map(\.id)) : nil)
+        // One that was forgotten while the app was closed ends now, before GPS is asked for in front.
+        endForgotten(now: clock())
 
         NotificationCenter.default.addObserver(self, selector: #selector(willResignActive),
                                                name: UIApplication.willResignActiveNotification, object: nil)
@@ -248,6 +264,7 @@ final class AppModel: NSObject, ObservableObject {
         unsaved.write(running: currentTrip) { key, value in
             if let value { d.set(value, forKey: key) } else { d.removeObject(forKey: key) }
         }
+        if let rest, let data = try? JSONEncoder().encode(rest) { d.set(data, forKey: Keys.rest) }
         recorder.save()
     }
 
@@ -352,6 +369,7 @@ final class AppModel: NSObject, ObservableObject {
         guard currentTrip == nil else { return }
         let ride = Trip(start: Date(), socStart: batteryPct)
         currentTrip = ride
+        rest = ForgottenRide(ride, now: clock(), wall: ride.start, sinceBoot: RideClock.sinceBoot)
         record(ride)
         distance.reset()
         startTripTimer()
@@ -364,9 +382,37 @@ final class AppModel: NSObject, ObservableObject {
         guard var t = currentTrip else { return }
         t.end = Date()
         if let b = batteryPct { t.socEnd = b }
+        end(t)
+    }
+
+    /// 24 hours after the bike was last ridden, a ride that nobody ended is over (`ForgottenRide`).
+    private func endForgotten(now: Double) {
+        guard let t = currentTrip, var rest else { return }
+        let over = rest.update(t, now: now, wall: Date(), sinceBoot: RideClock.sinceBoot, isLinked: phase.isReady,
+                               bikeMph: watch.displayKmh(at: now).map { $0 / 1.609344 }, gpsMph: watch.gpsKmh(at: now).map { $0 / 1.609344 },
+                               isBusy: wheelieSnap.mode.isActive || isSendingCode)
+        // A few bytes, twice a minute.
+        if over == nil && rest.isDue(now: now), let data = try? JSONEncoder().encode(rest) { UserDefaults.standard.set(data, forKey: Keys.rest) }
+        self.rest = rest
+        guard let over else { return }
+        endedByItself = over.id
+        UserDefaults.standard.set(over.id.uuidString, forKey: Keys.endedByItself)
+        end(over)
+    }
+
+    /// Somebody has read that it ended by itself.
+    func putEndedAway() {
+        guard endedByItself != nil else { return }
+        endedByItself = nil
+        UserDefaults.standard.removeObject(forKey: Keys.endedByItself)
+    }
+
+    private func end(_ t: Trip) {
         trips.insert(t, at: 0)
         unsaved.add(t)
         currentTrip = nil
+        rest = nil
+        UserDefaults.standard.removeObject(forKey: Keys.rest)
         saveTrips()
         recorder.end()
         filter = nil
@@ -461,7 +507,9 @@ final class AppModel: NSObject, ObservableObject {
                     hasDestination: guide != nil, isBlocked: isBlocked)
         set(\.road, page.shown)
         runCompass()
+        way.look(clock: clock, isParked: page.isParked, position: position, isMetric: settings.unit == .kmh)
         if isRiding && phase.isReady { set(\.hasRidden, true) }
+        endForgotten(now: now)
         lock.look()
         keepAwake()
     }
