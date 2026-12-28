@@ -30,22 +30,36 @@ or talked to the bike yet.** See "What is verified" before riding.
   all of it while moving. It comes by itself above 3 mph with a bike connected and goes 3 s after the bike has stopped. "Map" at
   the top of the ruler opens it by hand; then it stays until "Back to the bike". If a wrong speed keeps it there, hold a finger on
   the numbers for 1 s. It then stays away until the bike has stood for 3 s. It never covers the wheelie screen, and on the
-  wheelie screen no map exists. The phone's screen stays on while the bike moves; standing, the phone's own timer counts.
+  wheelie screen no map exists. The phone's screen stays on while the bike moves and for 5 minutes after it stopped, as long as the
+  page is there; after that, and when it was opened without riding, the phone's own timer counts.
 - **The map** turns with the bike: with the GPS course above 3 mph, with the compass below. A drag stops that until "Center", or for
-  10 s while riding. The path of the running ride is drawn in five colours, from dark blue for little to white for over 40 A, and
-  grey where no reading came. "Map" and "Satellite" can be changed while standing. A position older than 5 s is shown as old. Without
+  10 s while riding. The path of the running ride is drawn in five colours: blue for under 5 A, blue-green to 15, yellow to 25, orange
+  to 40, red for more, and grey where no reading came. "Map" and "Satellite" can be changed while standing. A position older than 5 s is shown as old. Without
   a network the path and the position stand on a plain dark ground. Maps that were downloaded in Apple Maps cannot be used by
-  other apps. The map asks Apple for its tiles, as every map app does. The path is not sent.
+  other apps, so not by this one either. The map asks Apple for its tiles, as every map app does. The path is not sent.
+- **Places**, only while standing: "Search" on the map, or a finger that stays on the map for half a second. A picked place offers "Go
+  here", "Open in Apple Maps" and "Clear". When the bike moves, all of that closes and the riding page is there.
+- **Directions**, a small version: a route from Apple, its line on the map, and the next turn in a band. A bike route is asked for
+  first, and if there is none, a car route without highways. The page says which one it is. Off the route for 5 s, it asks again, at
+  most every 20 s, and keeps the old route if no answer comes. Every question ends after 10 s. No voice, no lanes, no traffic. The band
+  shows the name of the road where Apple's sentence is one the app knows, and Apple's own sentence otherwise. A route is a
+  suggestion: check the way yourself, bikes are not allowed on every road.
 - **Amp limit**: the slider for the most battery amps (10, 15, 20, 30, Full) is there, but grey. It needs a bike firmware that does not
   exist yet, sends nothing, and says so.
 - **Wheelie assist (+4 only, r341, r345 or r346)**: its own section below. The screen is build 8's.
 - **Rides**: start and end a ride; each ride stores time, GPS distance, top speed, battery at start and end, the assist level
-  used most, and its battery readings, which can be shared as a CSV file. To delete one, tap it in "All rides" and then
-  "Delete". "Undo" stays below the list for 5 s, or until you leave the list.
+  used most, and its battery readings, which can be shared as a CSV file. A tap on a ride in "All rides" opens its page: its path on
+  the map with start, end and top speed, and the battery amps of the whole ride. A finger along the amps moves a dot along the path. To
+  delete a ride, tap it and then "Delete". "Undo" stays below the list for 5 s, or until you leave the list. Rides from before the app
+  recorded paths say so, and keep everything else.
+- **A forgotten ride** ends by itself 24 hours after the bike was last ridden, with the numbers and the end it had then. Rides says so
+  once. Ridden is the bike's own speed over 3 mph while it is connected; a phone in a car does not count. A ride without the
+  bike uses GPS speed.
 - **The path of a ride** is recorded from the same GPS readings as the speed, also with the phone locked, and only while a ride
   runs. iOS shows its location sign meanwhile. Bad readings are left out, and where the signal was gone there is a gap. The path
-  stays on the phone, in a file of its own that is kept out of backups, and goes when the ride is deleted. The riding page draws the
-  path of the running ride. There is no page for older ones yet.
+  stays on the phone, in a file of its own that is kept out of backups, and goes when the ride is deleted.
+- **What goes to Apple**: the part of the map you look at, the words you search for with the area around the bike, and the two ends of a
+  route. Never the path of a ride. None of it is in the app's log or in a CSV.
 - **Controller**: controller version, variant and display build, the sign-in key (40 hex digits, empty = factory key), the park
   lock and the 20 mph cap, wheelie settings, mph or km/h, forgetting the display, and diagnostics (every record the display
   sent, raw hex, write times, log).
