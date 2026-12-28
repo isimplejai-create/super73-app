@@ -104,6 +104,7 @@ final class RidePathTests: XCTestCase {
         let ride = path(points), began = Date()
         XCTAssertGreaterThan(ride.runs(samples: samples).count, 1000)
         for t in stride(from: 0.0, to: 18000, by: 10) { XCTAssertNotNil(ride.point(at: t)) }
-        XCTAssertLessThan(Date().timeIntervalSince(began), 0.5)
+        // A debug build on CI's old Mac takes 0.5 s. Work that grew with the square of the ride would take minutes.
+        XCTAssertLessThan(Date().timeIntervalSince(began), 2)
     }
 }
