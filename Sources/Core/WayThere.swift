@@ -132,13 +132,13 @@ struct WayThere {
         return answer(ask.id, .noAnswer, now: now)
     }
 
-    /// With every good fix.
-    mutating func heard(_ spot: Spot, now: Double) -> Ask? {
+    /// With every good fix. `mayAsk`: somebody can see the page. A new route for a locked phone would only cost battery.
+    mutating func heard(_ spot: Spot, now: Double, mayAsk: Bool = true) -> Ask? {
         last = spot
         guard walk != nil else { return nil }
         state = walk?.update(lat: spot.lat, lon: spot.lon, now: now)
         if state?.isDone == true && doneAt == nil { doneAt = now }
-        guard doneAt == nil, ask == nil, walk?.asks(now: now) == true else { return nil }
+        guard mayAsk, doneAt == nil, ask == nil, walk?.asks(now: now) == true else { return nil }
         return question(.bike, now)
     }
 

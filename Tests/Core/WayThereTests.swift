@@ -171,6 +171,14 @@ final class WayThereTests: XCTestCase {
         XCTAssertEqual(way.guide?.turn?.way, .arrive)
     }
 
+    func testNothingIsAskedWhileNobodyLooks() {
+        // The phone is locked, or another page is there.
+        var way = going()
+        XCTAssertNil(way.heard(MadeUp.spot(200, 500), now: 20, mayAsk: false))
+        XCTAssertNil(way.heard(MadeUp.spot(210, 500), now: 60, mayAsk: false))
+        XCTAssertNotNil(way.heard(MadeUp.spot(220, 500), now: 61), "but at once when somebody does")
+    }
+
     func testAMissingAnswerOnTheWayDoesNotTurnABikeRouteIntoACarRoute() {
         var way = going()
         _ = way.heard(MadeUp.spot(200, 500), now: 20)

@@ -507,7 +507,7 @@ final class AppModel: NSObject, ObservableObject {
                     hasDestination: guide != nil, isBlocked: isBlocked)
         set(\.road, page.shown)
         runCompass()
-        way.look(clock: clock, isParked: page.isParked, position: position, isMetric: settings.unit == .kmh)
+        way.look(clock: clock, isSeen: page.isOpen && active, isParked: page.isParked, position: isBlocked ? nil : position, isMetric: settings.unit == .kmh)
         if isRiding && phase.isReady { set(\.hasRidden, true) }
         endForgotten(now: now)
         lock.look()

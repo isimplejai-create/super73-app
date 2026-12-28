@@ -33,7 +33,8 @@ final class RoadWay: ObservableObject {
     lazy var askPlaces: (String, Spot, @escaping (PlaceSearch.Answer) -> Void) -> Void = { [weak self] in self?.apple.find($0, near: $1, answer: $2) }
 
     /// From the app's own look, with every reading and once a second. A second time with the same is almost nothing.
-    func look(clock: @escaping () -> Double, isParked: Bool, position: GPSFix?, isMetric: Bool) {
+    /// `isSeen`: the riding page is there, in front. `position` is nil while the wheelie screen is open: then nothing of this runs.
+    func look(clock: @escaping () -> Double, isSeen: Bool, isParked: Bool, position: GPSFix?, isMetric: Bool) {
         (self.clock, self.isParked, self.isMetric) = (clock, isParked, isMetric)
         let now = clock()
         if pick.shown != .nothing {
@@ -50,7 +51,7 @@ final class RoadWay: ObservableObject {
         ask(way.update(now: now))
         if let position, position != place {
             place = position
-            if position.accuracy <= PathFilter.worst && !position.isOld(at: now) { ask(way.heard(position.spot, now: now)) }
+            if position.accuracy <= PathFilter.worst && !position.isOld(at: now) { ask(way.heard(position.spot, now: now, mayAsk: isSeen)) }
         }
         tell()
     }
