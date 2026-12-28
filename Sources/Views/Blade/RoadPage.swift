@@ -280,18 +280,17 @@ private struct TurnArrow: Shape {
 
     func path(in r: CGRect) -> Path {
         Path { p in
-            let s = r.width
-            func at(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: r.minX + x * s, y: r.minY + y * s) }
-            /// An open arrow head whose tip is at `tip`.
-            func head(_ tip: CGPoint, _ degrees: Double) {
-                let a = degrees * .pi / 180, l = 0.30 * s
-                for side in [-1.0, 1] {
-                    let b = a + .pi + side * 0.72
-                    if side < 0 { p.move(to: CGPoint(x: tip.x + l * sin(b), y: tip.y - l * cos(b))) } else {
-                        p.addLine(to: CGPoint(x: tip.x + l * sin(b), y: tip.y - l * cos(b)))
-                    }
-                    if side < 0 { p.addLine(to: tip) }
+            let s = Double(r.width), left = Double(r.minX), top = Double(r.minY)
+            func at(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: left + x * s, y: top + y * s) }
+            /// An open arrow head with its tip at `x`, `y`.
+            func head(_ x: Double, _ y: Double, _ degrees: Double) {
+                func back(_ side: Double) -> CGPoint {
+                    let b: Double = degrees * .pi / 180 + .pi + side
+                    return at(x + 0.30 * sin(b), y - 0.30 * cos(b))
                 }
+                p.move(to: back(-0.72))
+                p.addLine(to: at(x, y))
+                p.addLine(to: back(0.72))
             }
             switch way {
             case .arrive:
@@ -302,7 +301,7 @@ private struct TurnArrow: Shape {
                 p.addLine(to: at(0.74, 0.20))
                 p.addLine(to: at(0.26, 0.20))
                 p.addLine(to: at(0.26, 0.80))
-                head(at(0.26, 0.84), 180)
+                head(0.26, 0.84, 180)
             default:
                 let degrees: Double
                 switch way {
@@ -314,15 +313,15 @@ private struct TurnArrow: Shape {
                 case .sharpRight: degrees = 135
                 default: degrees = 0
                 }
-                let a = degrees * .pi / 180, side = sin(a)
+                let a: Double = degrees * .pi / 180, side: Double = sin(a)
                 // The shaft stands on the other side of the way out, so the arrow has the width.
                 let x = 0.5 - 0.26 * side, bend = degrees == 0 ? 0.5 : abs(degrees) > 100 ? 0.22 : 0.42
                 let long = degrees == 0 ? 0.44 : abs(degrees) == 90 ? 0.62 : 0.56
-                let tip = at(x + long * sin(a), bend - long * cos(a))
+                let tipX = x + long * sin(a), tipY = bend - long * cos(a)
                 p.move(to: at(x, 0.98))
                 p.addLine(to: at(x, bend))
-                p.addLine(to: tip)
-                head(tip, degrees)
+                p.addLine(to: at(tipX, tipY))
+                head(tipX, tipY, degrees)
             }
         }
     }

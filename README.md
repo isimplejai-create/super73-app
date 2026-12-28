@@ -197,7 +197,7 @@ Run on Linux, before every push:
 - `python3 reference/test_protocol_ref.py`: 36 tests of the Python reference, which follows `Sources/Protocol` step by
   step, and of the app's message texts. Nine of them replay `reference/page_trace.json`: about 3,500 control-law steps,
   2,000 sending polls, 22 calibrations, every packet the page can write, and the page's own `wz_codes.json`.
-- `ci/linux_tests.sh`: 448 tests of `Sources/Core`: the bike and its movement against the approved mockup, the chart, the ride
+- `ci/linux_tests.sh`: 449 tests of `Sources/Core`: the bike and its movement against the approved mockup, the chart, the ride
   log, the riding page and its map, the slide, the lock codes against a stand-in for the controller, the limits for a warm phone, and
   whether words and numbers fit on small and large iPhones.
 - `ci/gps_same.sh`: GPS speed, distance, top speed and energy come out the same, to the last bit, as before the app recorded paths.

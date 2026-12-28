@@ -234,6 +234,17 @@ final class RoadMapTests: XCTestCase {
         XCTAssertEqual(board.steps, Board.steps(next.runs))
     }
 
+    func testThePartFromBeforeComesLate() {
+        // More than a sheet is finished already when the part from before the app was closed has been read.
+        var line = PathLine(), board = Board()
+        for i in 0..<400 { line.add(MadeUp.point(Double(i), Double(i) * 5), amps: i / 2 % 2 == 0 ? 3 : 30) }
+        board.show(line.runs)
+        XCTAssertFalse(board.sheets.isEmpty)
+        line.put(before: RidePath(tripID: UUID(), points: (0..<10).map { MadeUp.point(Double($0), Double($0) * 5 - 500) }), samples: [])
+        board.show(line.runs)
+        XCTAssertEqual(board.steps, Board.steps(line.runs))
+    }
+
     // MARK: Colours
 
     func testTheColoursGoFromDarkBlueToWhiteHot() {
