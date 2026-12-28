@@ -11,7 +11,6 @@ noReading  60  -demo noReading
 lowBattery  60  -demo lowBattery
 charging  60  -demo charging
 under  60  -demo under
-riding  60  -demo riding
 notice  60  -demo notice
 link  60  -demo link
 locationOff  60  -demo locationOff
@@ -57,6 +56,15 @@ controller  60  -demo controller
 lockReady  60  -demo lockReady
 lockRunning  60  -demo lockRunning
 wideController  60  -demo controller -UIPreferredContentSizeCategoryName UICTContentSizeCategoryXL
-ridingTouched  60  -demo ridingTouched
+# The riding page. Its map comes over the network, so it may take longer. Compared too, so again a multiple of 3 lines apart.
+roadMoving  90  -demo roadMoving
+roadParked  90  -demo roadParked
+roadDenied  60  -demo roadDenied
+largeRoad  90  -demo roadMoving -UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityXXXL
+roadSatellite  90  -demo roadSatellite
+roadOld  90  -demo roadOld
+roadGoing  90  -demo roadGoing
+roadNoSignal  90  -demo roadNoSignal
 oldRides  60  -demo oldRides
+roadTouched  90  -demo roadTouched
 oldController  60  -demo oldController

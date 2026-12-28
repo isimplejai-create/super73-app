@@ -57,6 +57,15 @@ final class AppModel: NSObject, ObservableObject {
     @Published var path = PathLine()
     /// Where the phone was last. It has no age limit here: `t` is on `clock`.
     @Published var position: GPSFix? = nil
+    /// Nothing new for 5 s: it is shown as where the bike was.
+    @Published private(set) var isPositionOld = false
+    /// The way to a destination. While there is one, the riding page stays.
+    @Published var guide: RoadGuide? = nil {
+        didSet { if (guide == nil) != (oldValue == nil) { look() } }
+    }
+    /// Runs only while the riding page shows in front.
+    let compass = Compass()
+    private var isCompassOn = false
 
     // What the Blade screens show. The battery reading is nil after 3 s and a speed after 5 s. Battery, level, lights and
     // the display's range have no age limit: they are what the bike said last on this connection, and go with it.
@@ -68,9 +77,12 @@ final class AppModel: NSObject, ObservableObject {
     /// The battery percentage of this connection. `batteryPct` also remembers the one before, for the ride log.
     @Published private(set) var liveBatteryPct: Int? = nil
     @Published private(set) var speed: RideWatch.Speed? = nil
-    /// The riding screen shows.
+    /// The bike moves, as far as the riding page is concerned.
     @Published private(set) var isRiding = false
-    /// A finger is down on it.
+    /// The riding page: by itself while riding, or because somebody opened it.
+    @Published private(set) var road = RoadPageRule.Shown()
+    private var page = RoadPageRule()
+    /// A finger is down on its numbers, and it moves.
     @Published private(set) var isRidingTouched = false
     /// The bike has moved since it connected, so it is not locked.
     @Published private(set) var hasRidden = false
@@ -78,7 +90,7 @@ final class AppModel: NSObject, ObservableObject {
     var isWheelieOpen = false {
         didSet { if isWheelieOpen != oldValue { look() } }
     }
-    /// The one clock for readings, chart and riding screen. Replaced only by the simulator's demo.
+    /// The one clock for readings, chart and riding page. Replaced only by the simulator's demo.
     var clock: () -> Double = { RideClock.now }
     /// Sends the codes for the park lock and the 20 mph cap, when a button for them was held.
     let lock = LockRunner()
@@ -216,6 +228,7 @@ final class AppModel: NSObject, ObservableObject {
             lock.stop(.left)
         case .background:
             active = false
+            runCompass()
             emptyBin()
             wheelie.setForeground(false)
             lock.stop(.left)
@@ -440,27 +453,60 @@ final class AppModel: NSObject, ObservableObject {
         set(\.gpsSpeedMps, watch.gpsKmh(at: now).map { $0 / 3.6 })
         set(\.displaySpeedKmh, phase.isReady ? watch.displayKmh(at: now) : nil)
         set(\.speed, watch.speed(at: now))
-        set(\.isRiding, watch.update(now: now, linked: phase.isReady, blocked: isWheelieOpen || wheelieSnap.mode.isActive))
+        set(\.isPositionOld, position?.isOld(at: now) ?? false)
+        let isBlocked = isWheelieOpen || wheelieSnap.mode.isActive
+        set(\.isRiding, watch.update(now: now, linked: phase.isReady, blocked: isBlocked))
         set(\.isRidingTouched, watch.isTouched)
+        page.update(now: now, mph: watch.speed(at: now)?.mph, isRiding: watch.isRiding, isLeft: watch.isLeft,
+                    hasDestination: guide != nil, isBlocked: isBlocked)
+        set(\.road, page.shown)
+        runCompass()
         if isRiding && phase.isReady { set(\.hasRidden, true) }
         lock.look()
         keepAwake()
     }
 
     /// The only owner of the idle timer, except for build 8's wheelie screen, which sets it when it comes and goes. That
-    /// can be after the riding screen came, so this is asked again with every look, once a second at least.
+    /// can be after the riding page came, so this is asked again with every look, once a second at least.
     private func keepAwake() {
         MainActor.assumeIsolated {
             let phone = UIApplication.shared
             // In the background the screen is not this app's.
-            if let change = StayAwake.change(from: phone.isIdleTimerDisabled, isRiding: isRiding && active,
+            if let change = StayAwake.change(from: phone.isIdleTimerDisabled, isRiding: page.keepsAwake && active,
                                              isWheelieOpen: isWheelieOpen && active) {
                 phone.isIdleTimerDisabled = change
             }
         }
     }
 
-    /// A finger on the riding screen. If it stays, the next look leaves the screen.
+    /// The word "Map" on the ruler.
+    func openRoad() {
+        page.open()
+        look()
+    }
+
+    /// "Back to the bike", and the way out for VoiceOver, which cannot hold.
+    func leaveRoad() {
+        watch.leave()
+        page.leave()
+        look()
+    }
+
+    private func runCompass() {
+        let isWanted = page.isOpen && active && !isWheelieOpen && CLLocationManager.headingAvailable()
+        guard isWanted != isCompassOn else { return }
+        isCompassOn = isWanted
+        if isWanted {
+            // Less than that is a trembling hand.
+            location.headingFilter = 3
+            location.startUpdatingHeading()
+        } else {
+            location.stopUpdatingHeading()
+            compass.heard(nil)
+        }
+    }
+
+    /// A finger alone on the numbers of the riding page. If it stays, the next look leaves the page.
     func touchRiding(isDown: Bool) {
         watch.touch(isDown: isDown, at: clock())
         // A finger that left the screen, and lifts now, has nothing more to say.
@@ -468,12 +514,6 @@ final class AppModel: NSObject, ObservableObject {
         look()
         guard isDown else { return }
         DispatchQueue.main.asyncAfter(deadline: .now() + RideWatch.hold + 0.02) { [weak self] in self?.look() }
-    }
-
-    /// The same for VoiceOver, which cannot hold.
-    func leaveRiding() {
-        watch.leave()
-        look()
     }
 
     /// `age` is how many seconds ago the phone measured it.
@@ -674,6 +714,10 @@ extension AppModel: CLLocationManagerDelegate {
             }
             follow(loc, age: age)
         }
+    }
+
+    func locationManager(_ manager: CLLocationManager, didUpdateHeading new: CLHeading) {
+        compass.heard(new.headingAccuracy < 0 ? nil : new.trueHeading >= 0 ? new.trueHeading : new.magneticHeading)
     }
 
     func locationManager(_ manager: CLLocationManager, didFailWithError error: Error) {

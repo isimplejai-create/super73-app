@@ -6,8 +6,11 @@ import SwiftUI
 /// still, and nothing is sent, read or looked for.
 enum Demo: String {
     case bike, plus4, power, battery, apart, opening
-    case disconnected, connecting, noReading, lowBattery, charging, riding, ridingTouched, under
+    case disconnected, connecting, noReading, lowBattery, charging, under
     case link, locationOff
+    /// The riding page: opened standing, riding, with a turn ahead, from above, without a network, without location, with a
+    /// finger on the numbers, and in a tunnel.
+    case roadParked, roadMoving, roadGoing, roadSatellite, roadNoSignal, roadDenied, roadTouched, roadOld
     /// A long answer from the bike.
     case notice
     case controller, rides, wheelie
@@ -86,13 +89,15 @@ enum Demo: String {
             model.handle(.record(.battery(percent: percent), raw: []))
             model.handle(.record(.range(km: self == .lowBattery ? 6 : 50), raw: []))
         }
-        let level = self == .plus4 || self == .riding || self == .ridingTouched ? 4 : self == .lowBattery ? 3 : self == .charging ? 0 : 2
+        let level = self == .plus4 ? 4 : rides ? 3 : self == .lowBattery ? 3 : self == .charging ? 0 : 2
         model.handle(.control(ControlState(light: self == .lowBattery, assist: level, mode: 1)))
-        let mps = self == .riding || self == .ridingTouched ? 12.4 : self == .bike || self == .plus4 ? 1.2 : 0
+        let mps = rides ? 12.4 : self == .bike || self == .plus4 ? 1.2 : 0
+        if isRoad { fillRoad(model, now: time) }
         model.handle(.record(.speed(kmh: mps * 3.6 + 0.2), raw: []))
-        model.heardGPS(mps: mps)
+        // Without GPS the speed is the display's.
+        if self != .roadDenied && self != .roadOld { model.heardGPS(mps: mps) }
         // The clock stands still, so the second of the hold is never over.
-        if self == .ridingTouched { model.touchRiding(isDown: true) }
+        if self == .roadTouched { model.touchRiding(isDown: true) }
         if self != .under && self != .noReading {
             model.energy.wh = [0, 40, 60, 60, 80]
             model.energy.mi = [0, 2.6, 2.7, 2.2, 2.1]
@@ -100,7 +105,7 @@ enum Demo: String {
             model.energy = EnergyEstimator()
         }
         model.currentTrip = nil
-        if self == .underway {
+        if self == .underway || isRoad && self != .roadDenied {
             model.currentTrip = Trip(start: Date(timeIntervalSinceNow: -768), meters: 5310, maxSpeedMps: 11.2, socStart: 99, socEnd: 96,
                                      secondsByAssist: [0, 60, 700, 0, 0])
         }
@@ -121,6 +126,40 @@ enum Demo: String {
             model.handle(.notice("The bike has not confirmed the new assist level. The assist buttons stay off until it answers. "
                 + "To get them back sooner, tap Disconnect, then Reconnect."))
         }
+    }
+
+    var isRoad: Bool { rawValue.hasPrefix("road") }
+    /// It moves, so the riding page comes by itself.
+    private var rides: Bool { isRoad && self != .roadParked && self != .roadSatellite }
+    /// There is a map to wait for.
+    var drawsMap: Bool { isRoad && self != .roadDenied }
+
+    /// A ride that nobody rode, on the straight avenue through Phoenix Park in Dublin, from inside the gate at one end to the
+    /// monument in the middle. A large public park, where nobody lives along the way.
+    private func fillRoad(_ model: AppModel, now: Double) {
+        UserDefaults.standard.set(self == .roadSatellite, forKey: RoadPage.satelliteKey)
+        model.locationStatus = self == .roadDenied ? .denied : .authorizedWhenInUse
+        MapProof.hasNoNetwork = self == .roadNoSignal
+        guard self != .roadDenied else { return }
+        let gate = Spot(lat: 53.34806, lon: -6.29743), monument = Spot(lat: 53.35976, lon: -6.32642)
+        let long = gate.meters(to: monument), course = 304.04, mps = 12.4, here = long - 300
+        let readings = Self.recording.map { PowerSample(t: $0.0, mV: $0.1, mA: -$0.2) }
+        for i in 0...140 {
+            let t = now - Double(140 - i), at = gate.moved(here - Double(140 - i) * mps, toward: course)
+            let amps = readings.last { $0.t <= t && t - $0.t <= PowerLog.gap }?.amps
+            model.path.add(PathPoint(t: t, lat: at.lat, lon: at.lon, mps: mps), amps: amps)
+        }
+        let spot = gate.moved(here, toward: course)
+        // Standing, somebody has turned the bike around, so the way it came is in sight. Only the compass knows that.
+        model.position = GPSFix(t: self == .roadOld ? now - 12 : now, spot: spot, accuracy: 5, mps: rides ? mps : 0, course: rides ? course : nil)
+        if !rides { model.compass.heard(course - 180) }
+        if self == .roadGoing {
+            let line = [gate, monument, monument.moved(600, toward: course - 90)]
+            var walk = RouteWalk(steps: [.init(words: "Acres Road", at: monument)], line: line)
+            let state = walk.update(lat: spot.lat, lon: spot.lon, now: now)
+            model.guide = RoadGuide(line: line, turn: state.next.map { NextTurn(way: .left, words: walk.steps[$0].words, meters: state.meters) })
+        }
+        if !rides { model.openRoad() }
     }
 
     /// What WheelieController would say while the assist runs.
@@ -318,6 +357,8 @@ struct DemoView: View {
         DispatchQueue.main.asyncAfter(deadline: .now() + 1) {
             let isActive = UIApplication.shared.applicationState == .active
             guard isActive && active >= 5 && demo.isTrue(of: model) else { return report(to: file, active: isActive ? active + 1 : 0) }
+            // The tiles come over the network. After a while there is a picture without them, and somebody will see that.
+            if demo.drawsMap && !MapProof.isDrawn && active < 45 { return report(to: file, active: active + 1) }
             guard demo == .timing else {
                 try? Data().write(to: URL(fileURLWithPath: file))
                 return

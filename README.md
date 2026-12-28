@@ -26,17 +26,26 @@ or talked to the bike yet.** See "What is verified" before riding.
   taken as 8.5 Wh. Both are estimates and say so on screen.
 - **Controls**: a slide for the assist level, see the next section. Lights on and off with a tap. A packet changes only the field
   it is for; the other fields are 0xFF, which the display leaves alone.
-- **Riding screen**: above 3 mph with a bike connected, only speed, level, battery and amps. It goes 3 s after the bike has
-  stopped. If a wrong speed keeps it there, hold a finger on it for 1 s, anywhere. It then stays away until the bike has stood for
-  3 s. It never covers the wheelie screen.
+- **Riding page**: speed, level, battery %, battery amps, Apple's map with the bike on it, and the amp limit, on one page that keeps
+  all of it while moving. It comes by itself above 3 mph with a bike connected and goes 3 s after the bike has stopped. "Map" at
+  the top of the ruler opens it by hand; then it stays until "Back to the bike". If a wrong speed keeps it there, hold a finger on
+  the numbers for 1 s. It then stays away until the bike has stood for 3 s. It never covers the wheelie screen, and on the
+  wheelie screen no map exists. The phone's screen stays on while the bike moves; standing, the phone's own timer counts.
+- **The map** turns with the bike: with the GPS course above 3 mph, with the compass below. A drag stops that until "Center", or for
+  10 s while riding. The path of the running ride is drawn in five colours, from dark blue for little to white for over 40 A, and
+  grey where no reading came. "Map" and "Satellite" can be changed while standing. A position older than 5 s is shown as old. Without
+  a network the path and the position stand on a plain dark ground. Maps that were downloaded in Apple Maps cannot be used by
+  other apps. The map asks Apple for its tiles, as every map app does. The path is not sent.
+- **Amp limit**: the slider for the most battery amps (10, 15, 20, 30, Full) is there, but grey. It needs a bike firmware that does not
+  exist yet, sends nothing, and says so.
 - **Wheelie assist (+4 only, r341, r345 or r346)**: its own section below. The screen is build 8's.
 - **Rides**: start and end a ride; each ride stores time, GPS distance, top speed, battery at start and end, the assist level
   used most, and its battery readings, which can be shared as a CSV file. To delete one, tap it in "All rides" and then
   "Delete". "Undo" stays below the list for 5 s, or until you leave the list.
 - **The path of a ride** is recorded from the same GPS readings as the speed, also with the phone locked, and only while a ride
   runs. iOS shows its location sign meanwhile. Bad readings are left out, and where the signal was gone there is a gap. The path
-  stays on the phone, in a file of its own that is kept out of backups, and goes when the ride is deleted. There is no page that
-  shows it yet.
+  stays on the phone, in a file of its own that is kept out of backups, and goes when the ride is deleted. The riding page draws the
+  path of the running ride. There is no page for older ones yet.
 - **Controller**: controller version, variant and display build, the sign-in key (40 hex digits, empty = factory key), the park
   lock and the 20 mph cap, wheelie settings, mph or km/h, forgetting the display, and diagnostics (every record the display
   sent, raw hex, write times, log).
@@ -45,7 +54,8 @@ or talked to the bike yet.** See "What is verified" before riding.
 - **A warm phone draws less.** Normally up to 120 frames a second; 60 when the phone is a little warm or in Low Power Mode; 30
   without tilt when it is hot; 20 without tilt and moving light when it is too hot. It goes back up after 30 s in a better state.
   With nothing moving it draws 4 times a second. In the background it stops. Diagnostics says which. Readings,
-  recording, the riding screen, the wheelie screen and Bluetooth are not affected.
+  recording, the numbers of the riding page, the wheelie screen and Bluetooth are not affected. The map jumps from place to place
+  instead of gliding while the phone is hot.
 
 ## Assist level, park lock and speed cap
 
@@ -187,8 +197,8 @@ Run on Linux, before every push:
 - `python3 reference/test_protocol_ref.py`: 36 tests of the Python reference, which follows `Sources/Protocol` step by
   step, and of the app's message texts. Nine of them replay `reference/page_trace.json`: about 3,500 control-law steps,
   2,000 sending polls, 22 calibrations, every packet the page can write, and the page's own `wz_codes.json`.
-- `ci/linux_tests.sh`: 412 tests of `Sources/Core`: the bike and its movement against the approved mockup, the chart, the ride
-  log, the riding screen, the slide, the lock codes against a stand-in for the controller, the limits for a warm phone, and
+- `ci/linux_tests.sh`: 448 tests of `Sources/Core`: the bike and its movement against the approved mockup, the chart, the ride
+  log, the riding page and its map, the slide, the lock codes against a stand-in for the controller, the limits for a warm phone, and
   whether words and numbers fit on small and large iPhones.
 - `ci/gps_same.sh`: GPS speed, distance, top speed and energy come out the same, to the last bit, as before the app recorded paths.
 - `ci/frozen.sh`: `Sources/Protocol`, `Sources/Motion`, `Sources/BLE` and the wheelie screen are build 8's, byte for byte, with one
@@ -230,8 +240,9 @@ Never run:
 ```
 project.yml                  XcodeGen spec; the only place for Info.plist keys (Config/Info.plist is generated)
 Sources/App                  app entry, AppModel (rides, energy, settings, location), ride recorder, sender of the lock codes
-Sources/Core                 plain Swift without Apple's frameworks: the bike and its movement, chart, rides, riding screen, lock codes
+Sources/Core                 plain Swift without Apple's frameworks: the bike and its movement, chart, rides, riding page, lock codes
 Sources/Scene                Metal: the renderer, the view that drives it, shaders, how warm the phone is, demo states for the pictures
+Sources/Map                  Apple's map with the bike, its path and a route, and the compass
 Sources/Design/Blade.swift   every colour, size, distance and spring
 Sources/BLE/BikeLink.swift   CoreBluetooth: scan, connect, sign-in, telemetry, history reads, 00D1 writes
 Sources/Protocol             pure logic: packets, SHA-1 auth, decoding, control law, code sender, calibration, assist steps, late answers, units, saved settings

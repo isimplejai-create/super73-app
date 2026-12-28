@@ -15,8 +15,8 @@ struct BladeRoot: View {
     private var wordScale: Double { hundred / 100 }
     @State private var hint: String?
 
-    /// The riding screen never covers the wheelie screen. The model says no by itself; this is the second lock.
-    private var isRiding: Bool { model.isRiding && pit.here.hasScene }
+    /// The riding page never covers the wheelie screen. The model says no by itself; this is the second lock.
+    private var isRoad: Bool { model.road.isOpen && pit.here.hasScene }
     private var level: Int { model.currentAssist ?? 0 }
     private var accent: Color { Blade.accent(pit.handLevel ?? level) }
 
@@ -29,7 +29,7 @@ struct BladeRoot: View {
                 // The fades are in here, so they cannot reach the change to and from the wheelie screen.
                 ZStack { bike }
                     .environment(\.drawLimit, pit.limit)
-                    .animation(Blade.Motion.calm, value: isRiding)
+                    .animation(Blade.Motion.calm, value: isRoad)
                     .animation(Blade.Motion.swap, value: pit.here.page)
                     .transition(.identity)
             }
@@ -45,9 +45,9 @@ struct BladeRoot: View {
         }
         .onChange(of: pit.here.blocksRiding, initial: true) { _, blocks in model.isWheelieOpen = blocks }
         .onChange(of: model.wheelieSnap.mode.isActive) { _, active in pit.feels = !active }
-        .onChange(of: model.isRiding) { _, riding in
-            guard riding && pit.here.hasScene else { return }
-            // Everything falls away, so that the bike is there when the ride ends.
+        .onChange(of: model.road.isOpen) { _, isOpen in
+            guard isOpen && pit.here.hasScene else { return }
+            // Everything falls away, so that the bike is there when the page goes.
             pit.skipOpening()
             pit.stopTilt()
             pit.clear()
@@ -65,19 +65,28 @@ struct BladeRoot: View {
         }
         // A keyboard on a page must not squeeze the bike.
         .ignoresSafeArea(.keyboard)
-        .accessibilityHidden(isRiding || pit.here.page != nil)
+        .accessibilityHidden(isRoad || pit.here.page != nil)
         if let page = pit.here.page {
             PageHost(page: page, accent: accent, onBack: { pit.closePage() })
                 .environment(\.wordScale, TextFit.scale(wordScale, atMost: 2.4))
                 .transition(.opacity)
         }
-        if isRiding { RidingView().transition(.opacity) }
+        if isRoad {
+            RoadPage(accent: accent)
+                .environment(\.wordScale, TextFit.scale(wordScale, atMost: 2.4))
+                .transition(.opacity)
+        }
     }
 
     private func go(_ place: Place) {
         // The code first goes down to level 0, which takes a few seconds at most.
         if place == .wheelie && model.isSendingCode { return Feel.refused() }
         pit.show(place)
+    }
+
+    private func openRoad() {
+        Feel.tap()
+        model.openRoad()
     }
 
     private func leaveWheelie() {
@@ -93,20 +102,20 @@ struct BladeRoot: View {
         return ZStack {
             SceneView(engine: pit.engine,
                       inputs: { pit.inputs(watts: model.reading?.watts, level: level, reduceMotion: reduceMotion,
-                                          isCovered: isRiding) },
+                                          isCovered: isRoad) },
                       battery: { model.liveBatteryPct },
                       onEvent: { pit.happened($0) },
                       // Only where nothing of it can be seen: a paused drawing keeps its last picture.
-                      paused: isRiding || pit.here.sceneRests || isFrozen,
+                      paused: isRoad || pit.here.sceneRests || isFrozen,
                       limit: pit.limit)
                 .accessibilityHidden(true)
-            SceneMarks(pit: pit, layout: layout, accent: accent, isCovered: isRiding || pit.here.sceneRests)
+            SceneMarks(pit: pit, layout: layout, accent: accent, isCovered: isRoad || pit.here.sceneRests)
             if pit.isOpen {
                 Group {
                     if column { ColumnVeil(layout: layout) }
                     Ruler(layout: layout, place: pit.place, accent: accent, power: pit.isApart ? nil : model.power,
-                          isLive: model.hasRecentPower && !isRiding && !pit.here.sceneRests, clock: model.clock,
-                          onGo: go)
+                          isLive: model.hasRecentPower && !isRoad && !pit.here.sceneRests, clock: model.clock,
+                          onGo: go, onMap: openRoad)
                     place(layout, column: column)
                     if !column && pit.here.panel == nil { apartButton.pinned(layout.width - Blade.margin, layout.stageTop + 30, .trailing) }
                     if pit.place != .bike {
@@ -114,7 +123,7 @@ struct BladeRoot: View {
                             .frame(maxHeight: .infinity, alignment: .top).allowsHitTesting(false)
                     }
                     LevelCaliper(pit: pit, layout: layout, level: model.currentAssist, offReason: levelOff,
-                                 refusals: model.notices.count, isCovered: isRiding || pit.here.sceneRests, clock: model.clock,
+                                 refusals: model.notices.count, isCovered: isRoad || pit.here.sceneRests, clock: model.clock,
                                  levelNow: { model.currentAssist }, onStep: { if !pit.here.sceneRests { model.stepAssist(up: $0) } }, hint: $hint)
                     if !column { LevelLine(hint: hint, notice: model.notices.shown, offReason: levelOff, layout: layout) { model.putNoticeAway() } }
                 }

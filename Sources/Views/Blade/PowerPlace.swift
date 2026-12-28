@@ -25,7 +25,7 @@ struct PowerPlace: View {
             if column { stacked } else { placed(ScreenGrid(layout, asksForLink: false)) }
         }
         .sheet(item: $shared) { ShareSheet(url: $0.url).presentationDetents([.medium, .large]) }
-        .onChange(of: model.isRiding) { _, riding in if riding { shared = nil; scrubbed = nil } }
+        .onChange(of: model.road.isOpen) { _, isOpen in if isOpen { shared = nil; scrubbed = nil } }
         .task(id: isUnwritten) {
             guard isUnwritten else { return }
             try? await Task.sleep(for: .seconds(6))
@@ -47,7 +47,7 @@ struct PowerPlace: View {
                 pick(s).pinned(right - 12 - Double(2 - i) * Blade.touch, g.power - 2, .center)
             }
             AmpsChart(log: model.power, series: series, frame: g.chart, accent: accent,
-                      isLive: model.hasRecentPower && !model.isRiding, clock: model.clock, scrubbed: $scrubbed)
+                      isLive: model.hasRecentPower && !model.road.isOpen, clock: model.clock, scrubbed: $scrubbed)
             if isUnwritten {
                 notWritten.environment(\.wordsWrap, true).background(Blade.veil)
                     .pinned(Blade.margin, ScreenGrid.notWritten(g.chart, scale: scale), width: right - Blade.margin)
@@ -120,7 +120,7 @@ struct PowerPlace: View {
                 AmpsChart(log: model.power, series: series,
                           frame: ChartFrame(x0: 0, y0: 20 * scale, x1: space.size.width, y1: space.size.height - 22 * scale),
                           accent: accent,
-                          isLive: model.hasRecentPower && !model.isRiding, clock: model.clock, scrubbed: $scrubbed)
+                          isLive: model.hasRecentPower && !model.road.isOpen, clock: model.clock, scrubbed: $scrubbed)
             }
             .frame(height: 150 + 42 * scale)
             share

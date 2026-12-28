@@ -22,9 +22,8 @@ enum Blade {
     static let veil = Color.black.opacity(0.86)
 
     /// The one accent: the colour of the level in hand.
-    static func accent(_ level: Int) -> Color {
-        Color(SceneEngine.levelColors[min(4, max(0, level))])
-    }
+    static func accent(_ level: Int) -> Color { Color(accentInk(level)) }
+    static func accentInk(_ level: Int) -> SIMD3<Float> { SceneEngine.levelColors[min(4, max(0, level))] }
 
     // MARK: Type
 
@@ -62,11 +61,38 @@ enum Blade {
         static let silence = 28.0
         /// The big number in the column that very large text gets. It does not grow.
         static let columnNumber = 120.0
-        static let ridingUnit = 28.0
-        static let ridingNote = 20.0
-        static let ridingAmps = 34.0
-        static let ridingSilence = 84.0
+        // The riding page. Its numbers are as large as RoadGrid finds room for.
+        static let roadUnit = 30.0
+        static let roadCaption = 17.0
+        static let roadNote = 18.0
+        static let roadBefore = RoadGrid.beforeSize
+        static let roadHold = 20.0
+        /// The next turn: how far, and where.
+        static let turnFar = 40.0, turnWords = 28.0
+        static let limitTitle = 22.0
+        static let limitAmps = 34.0
+        static let limitStep = 30.0
     }
+
+    /// The map of the riding page.
+    enum Road {
+        // Widths of lines, in points.
+        static let path = 6.0, edge = 9.0, rails = 14.0, betweenRails = 10.0
+        /// The bike on the map.
+        static let mark = 46.0
+        /// Around Apple's logo and the Legal link.
+        static let mapMargins = UIEdgeInsets(top: 8, left: 12, bottom: 8, right: 12)
+
+        static func groundTile() -> Data {
+            UIGraphicsImageRenderer(size: CGSize(width: 256, height: 256)).pngData { tile in
+                ui(BladeInk.mapPlain).setFill()
+                tile.fill(CGRect(x: 0, y: 0, width: 256, height: 256))
+            }
+        }
+    }
+
+    /// The same colours for what is not SwiftUI.
+    static func ui(_ c: SIMD3<Float>) -> UIColor { UIColor(red: Double(c.x), green: Double(c.y), blue: Double(c.z), alpha: 1) }
 
     /// How wide words are on this phone. ScreenGrid asks before it makes room for them.
     static func width(_ text: String, _ size: Double, _ weight: Weight = .regular) -> Double {
@@ -281,6 +307,13 @@ struct Entry: View {
 
     private var name: some View { Words(label, Blade.Size.row) }
     private var number: some View { Words(value, Blade.Size.row, .medium, Blade.ink) }
+}
+
+extension View {
+    /// Fills a part of the riding page.
+    func filling(_ a: RoadArea, alignment: Alignment = .center) -> some View {
+        frame(width: max(0, a.width), height: max(0, a.height), alignment: alignment).position(x: (a.left + a.right) / 2, y: (a.top + a.bottom) / 2)
+    }
 }
 
 /// Points at what it belongs to, like the marker on the ruler.

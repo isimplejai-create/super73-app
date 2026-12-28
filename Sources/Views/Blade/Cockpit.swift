@@ -89,7 +89,7 @@ final class Cockpit: ObservableObject {
         isMoving = true
     }
 
-    /// The riding screen comes.
+    /// The riding page comes.
     func clear() { move { $0.clear() } }
 
     /// The engine knows where it is at once, but tells it with the next frame, and with none while it is covered.

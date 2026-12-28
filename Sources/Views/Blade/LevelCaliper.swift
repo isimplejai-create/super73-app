@@ -13,7 +13,7 @@ struct LevelCaliper: View {
     let offReason: String?
     /// How many steps were refused so far. A number, because two refusals can have the same words.
     let refusals: Int
-    /// The riding screen is over it: a slide that is under way ends, and sends nothing.
+    /// The riding page is over it: a slide that is under way ends, and sends nothing.
     let isCovered: Bool
     let clock: () -> Double
     /// The level the bike reports at this very moment, asked when the finger lifts.
@@ -61,7 +61,7 @@ struct LevelCaliper: View {
         .onChange(of: level) { _, new in
             if let new {
                 rule.sync(level: new)
-                // Nothing shakes on the riding screen, not even the answer to a step from just before.
+                // Nothing shakes on the riding page, not even the answer to a step from just before.
                 if wait.reported(new) && !isCovered { Feel.lock() }
             } else { rule.cancel(); wait.refused() }
             letGoIfOver()

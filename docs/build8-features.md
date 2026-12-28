@@ -36,11 +36,11 @@ are byte for byte the same (`ci/frozen.sh`).
 
 | Build 8 | Old line | Now | New line |
 | --- | --- | --- | --- |
-| GPS speed | `RideView.swift:64` | Beside the front wheel, and on the riding screen | `BikePlace.swift:80` |
+| GPS speed | `RideView.swift:64` | Beside the front wheel, and on the riding page | `BikePlace.swift:80` |
 | Unit of the speed | `RideView.swift:66` | In the caption | `BikePlace.swift:79` |
 | Label "GPS speed" | `RideView.swift:69` | The same | `BikePlace.swift:79` |
 | Speed from the display, "decode not yet verified on this bike" | `RideView.swift:70-73` | "Display 2.8 mph", with "unverified" under it | `BikePlace.swift:285`, `BikePlace.swift:95` |
-| Battery %, "from display (unverified decode)" | `RideView.swift:81-82` | Bike, Battery and the riding screen, each time with "unverified" | `BikePlace.swift:57`, `BatteryPlace.swift:26` |
+| Battery %, "from display (unverified decode)" | `RideView.swift:81-82` | Bike, Battery and the riding page, each time with "unverified" | `BikePlace.swift:57`, `BatteryPlace.swift:26` |
 | "not reported yet" | `RideView.swift:82` | "no reading" | `BikePlace.swift:294` |
 | Assist level | `RideView.swift:83` | The caliper | `LevelCaliper.swift:94` |
 | Lights on or off | `RideView.swift:84` | Under the bike | `BikePlace.swift:62` |

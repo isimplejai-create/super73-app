@@ -13,6 +13,8 @@ struct Ruler: View {
     let isLive: Bool
     let clock: () -> Double
     let onGo: (Place) -> Void
+    /// "Map", the road ahead of the bike.
+    let onMap: () -> Void
 
     static let names: [(place: Place, name: String)] = [
         (.rides, "Rides"), (.wheelie, "Wheelie"), (.battery, "Battery"), (.controller, "Controller"), (.power, "Power"),
@@ -38,7 +40,11 @@ struct Ruler: View {
             light
             marks
             marker
-            ForEach(Self.names, id: \.place) { entry in name(entry.place, entry.name) }
+            word("Map", at: layout.mapStation, band: layout.mapBand, action: onMap)
+                .accessibilityHint("Opens the riding page with the map")
+            ForEach(Self.names, id: \.place) { entry in
+                word(entry.name, at: layout.station(entry.place), band: layout.touchBand(entry.place), isHere: entry.place == place) { onGo(entry.place) }
+            }
         }
         .onAppear { withAnimation(Blade.Motion.draw) { isDrawn = true } }
     }
@@ -106,11 +112,11 @@ struct Ruler: View {
         .accessibilityHidden(true)
     }
 
-    private func name(_ p: Place, _ text: String) -> some View {
+    private func word(_ text: String, at y: Double, band: (top: Double, bottom: Double), isHere: Bool = false,
+                      action: @escaping () -> Void) -> some View {
         // Battery and Controller are closer than two fingers on a small phone: each has the half that is nearer.
-        let isHere = p == place, band = layout.touchBand(p)
         // Names do not grow, like the words of a tab bar: hold one to see it large.
-        return Button { onGo(p) } label: {
+        Button(action: action) {
             Color.clear.overlay(alignment: .topLeading) {
                 Text(text)
                     .font(Blade.font(Blade.Size.place, isHere ? .semiBold : .regular))
@@ -118,7 +124,7 @@ struct Ruler: View {
                     .fixedSize()
                     .padding(.leading, x + 17 - layout.rulerX)
                     .frame(height: Blade.touch)
-                    .offset(y: layout.station(p) - Blade.touch / 2 - band.top)
+                    .offset(y: y - Blade.touch / 2 - band.top)
             }
             .frame(width: layout.width - layout.rulerX, height: band.bottom - band.top)
         }

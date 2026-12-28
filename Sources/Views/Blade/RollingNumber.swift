@@ -9,7 +9,7 @@ struct RollingNumber: View {
     let size: Double
     var weight = Blade.Weight.medium
     var color = Blade.ink
-    /// The riding screen has nothing that moves: there the new digit is simply there.
+    /// The riding page has nothing that moves: there the new digit is simply there.
     var rolls = true
 
     var body: some View {

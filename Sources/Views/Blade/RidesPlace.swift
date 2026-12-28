@@ -115,7 +115,7 @@ private struct RideList: View {
             if !model.bin.rides.isEmpty { undo }
         }
         .sheet(item: $shared) { ShareSheet(url: $0.url).presentationDetents([.medium, .large]) }
-        .onChange(of: model.isRiding) { _, riding in if riding { shared = nil } }
+        .onChange(of: model.road.isOpen) { _, isOpen in if isOpen { shared = nil } }
         // "Undo" is out of sight now.
         .onDisappear { model.emptyBin() }
     }

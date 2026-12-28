@@ -88,6 +88,11 @@ largeArmed largeWheelie
 largeFaulted largeWheelie
 wideRides rides
 wideController controller
+largeRoad roadMoving
+roadGoing roadMoving
+roadTouched roadMoving
+roadSatellite roadParked
+roadNoSignal roadParked
 '
 status=0
 [ "$only" = small ] || large=$(pick 'iPhone 16 Pro' 'iPhone 17 Pro' 'iPhone 17' 'iPhone 16')
