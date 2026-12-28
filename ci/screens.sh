@@ -1,6 +1,6 @@
 #!/bin/bash
 # Takes one screenshot per line of ci/demo_states.txt on a large and a small iPhone simulator.
-# Usage: ci/screens.sh <path to Super73.app> <output folder> [large|small] [1|2|3|road]
+# Usage: ci/screens.sh <path to Super73.app> <output folder> [large|small|both] [1|2|3|road]
 # With 1, 2 or 3 it takes every third line, so that three machines can share the work, but not the pictures with a map. Those are
 # "road": the simulator of iOS 18 paints the ground of a map red in an app for Intel processors, so a Mac with an Apple processor
 # takes them.

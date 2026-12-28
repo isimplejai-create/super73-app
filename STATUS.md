@@ -1,18 +1,20 @@
 # STATUS (resume here)
 
 Native iPhone app for the SUPER73 RX (display build 221122, protocol v1) with controller firmware r341, r345 or r346.
-Updated 2026-12-26.
+Updated 2026-12-27.
 
 ## Now: the redesign, branch `blade`
-- Stage 1 is written: the living bike, the opening, the exploded view, the live amps chart, the riding screen, all of build 8's
+- Stage 1 is written: the living bike, the opening, the exploded view, the live amps chart, all of build 8's
   controls in their new places (`docs/build8-features.md`), and the three buttons for the park lock and the 20 mph cap.
 - Build 8 on `main` stays the version to fall back to. Its Bluetooth, wheelie and protocol files are unchanged here, but for one
   reviewed addition at the end of `BikeLink.swift` (`ci/frozen.sh`). Saved rides and settings keep their format.
 - README.md describes the app as it is on this branch. The dated sections at the end of this file are history: "tab", "Assist
   buttons" and "Settings > Park lock" there mean build 8's screens.
-- Never tried on a phone: the drawing at 120 frames a second, tilt, haptics, real heat, Low Power Mode, GPS and the hold that
-  leaves the riding screen. Never tried on the bike: everything, the lock codes above all.
-- Next: the owner installs stage 1. After that the map, then stage 2 (levels, power and battery).
+- Never tried on a phone: the drawing at 120 frames a second, tilt, haptics, real heat, Low Power Mode, GPS, the map and the hold that
+  leaves the riding page. Never tried on the bike: everything, the lock codes above all.
+- Map stage: the path of a ride is recorded, and one riding page has the map, the numbers and the amp limit slider (grey: no
+  firmware has it). Still to come: past rides on a map, spots, directions.
+- Next: the owner looks at the pictures of the riding page and installs stage 1. Then the rest of the map, then stage 2.
 
 ## On the bike, before riding
 - [ ] The display leaves a field alone when it gets 0xFF (read from its code, never tried). The lights and the level slide show it

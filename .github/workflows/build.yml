@@ -161,14 +161,17 @@ jobs:
   screens:
     # Pictures of every screen, from the simulator. The Intel runner's simulator has a Metal device and an iPhone 16
     # Pro, and it is picked up at once; jobs for the arm64 runner were dropped after 15 minutes without a machine.
-    # A state takes nearly a minute, so each phone's states are shared by three machines, and a fourth takes the maps.
+    # A state takes nearly a minute, so each phone's states are shared by three machines, and one takes the maps for both.
     name: Screenshots (${{ matrix.phone }}, ${{ matrix.part }})
     needs: reference
     strategy:
       fail-fast: false
       matrix:
         phone: [large, small]
-        part: [1, 2, 3, road]
+        part: [1, 2, 3]
+        include:
+          # One machine for both phones: there are few of this kind, and a second one was not to be had.
+          - { phone: both, part: road }
     # The maps need a Mac with an Apple processor: in an app for Intel, the simulator of iOS 18 paints their ground red.
     runs-on: ${{ matrix.part == 'road' && 'macos-15' || 'macos-15-intel' }}
     timeout-minutes: 60
