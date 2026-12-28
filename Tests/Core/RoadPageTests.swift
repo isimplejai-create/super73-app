@@ -106,11 +106,11 @@ final class RoadPageTests: XCTestCase {
             for boxes in [left, right] {
                 for (a, b) in zip(boxes, boxes.dropFirst()) { XCTAssertLessThanOrEqual(a.1, b.0 + 0.5, "\(name): \(a) \(b)") }
                 XCTAssertGreaterThanOrEqual(boxes[0].0, g.numbers.top, name)
-                XCTAssertLessThanOrEqual(boxes.last!.1, g.numbers.bottom, name)
+                XCTAssertLessThanOrEqual(boxes.last!.1, g.numbers.bottom - 4, "\(name): clear of the line under it")
             }
             let low = [(g.limitWords.top, g.limitWords.top), box(g.limitTitle, 34), box(g.limitNote, 17 * RoadGrid.mostNote), (g.limit.top, g.limit.bottom)]
             for (a, b) in zip(low, low.dropFirst()) { XCTAssertLessThanOrEqual(a.0, b.0, name) }
-            XCTAssertLessThanOrEqual(box(g.limitTitle, 22).bottom, box(g.limitNote, 17 * RoadGrid.mostNote).top + 1, name)
+            XCTAssertLessThanOrEqual(box(g.limitTitle, 22).bottom + 2, box(g.limitNote, 17 * RoadGrid.mostNote).top, name)
             XCTAssertLessThanOrEqual(box(g.limitNote, 17 * RoadGrid.mostNote).bottom, g.limit.top + 1, name)
         }
     }

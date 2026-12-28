@@ -423,7 +423,9 @@ final class PlainGround: MKTileOverlay {
     init(_ tile: Data) {
         self.tile = tile
         super.init(urlTemplate: nil)
-        canReplaceMapContent = true
+        // It covers the map, but MapKit is not told to leave the map out: then Apple's logo would go too, and it belongs on
+        // every map.
+        canReplaceMapContent = false
     }
 
     override func loadTile(at path: MKTileOverlayPath, result: @escaping (Data?, Error?) -> Void) { result(tile, nil) }

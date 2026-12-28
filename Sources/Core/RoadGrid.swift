@@ -15,7 +15,7 @@ struct RoadGrid {
     /// Between the speed and the numbers beside it.
     static let gap = 14.0
     /// The most that words of the numbers and the slider grow. The numbers themselves are as large as they can be.
-    static let mostNote = 1.3
+    static let mostNote = 1.25
     /// Kept free along the bottom of the map: Apple's logo and the Legal link are there.
     static let legalHeight = 34.0
     /// "under" and "charging", before a number.
@@ -51,9 +51,9 @@ struct RoadGrid {
         rowLine = layout.stageTop + 23
 
         numbers = full(start, start + (isTall ? 232 : 204))
-        speedHeight = numbers.height - 46
+        speedHeight = numbers.height - 50
         speed = numbers.top + 8 + speedHeight
-        unit = speed + 32
+        unit = speed + 31
         step = numbers.height / 3
         valueSize = (step - 32) / TextFit.cap
         // Counted from two digits, so the rest stays where it is when a third one comes. "50.2 A" beside it is 1.96 of its size.
@@ -64,7 +64,7 @@ struct RoadGrid {
 
         limit = full(end - 76, end)
         limitNote = limit.top - 8
-        limitTitle = limitNote - 20
+        limitTitle = limitNote - 22
         limitWords = full(limitTitle - 28, limit.top)
         legend = hasLegend ? full(limitWords.top - 26, limitWords.top) : nil
         turn = hasTurn ? full(numbers.bottom, numbers.bottom + 56) : nil

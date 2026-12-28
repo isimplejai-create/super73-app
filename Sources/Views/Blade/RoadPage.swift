@@ -106,12 +106,13 @@ struct RoadPage: View {
                     .pinned(Blade.margin, g.speed - 48)
             }
             HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(unit.label).font(Blade.font(Blade.Size.roadUnit, .medium)).foregroundStyle(Blade.white)
                 if model.speed?.source == .display {
                     Text("display, unverified").font(Blade.font(Blade.Size.roadNote, .medium)).foregroundStyle(Blade.sun)
                 }
+                Text(unit.label).font(Blade.font(Blade.Size.roadUnit, .medium)).foregroundStyle(Blade.white)
             }
-            .pinned(Blade.margin, g.unit)
+            // Under the last digit, which is always there.
+            .pinned(g.column - RoadGrid.gap - 4, g.unit, .trailing)
             value(0, level == nil ? "Level, no reading" : "Level", level.map(assistLabel), level.map(Blade.accent) ?? Blade.white, g)
             value(1, model.liveBatteryPct == nil ? "Battery, no reading" : "Battery, unverified", model.liveBatteryPct.map { "\($0)%" }, Blade.white, g)
             value(2, model.reading == nil ? "Amps, no reading" : "Battery amps", model.reading.map(PowerSeries.amps.full), Blade.white, g)
@@ -210,7 +211,7 @@ struct RoadPage: View {
             .padding(.horizontal, Blade.margin)
             .padding(.vertical, 6)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Blade.veil)
+            .background(.black)
             .allowsHitTesting(false)
         }
     }

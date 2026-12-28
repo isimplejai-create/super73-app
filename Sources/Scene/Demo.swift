@@ -79,7 +79,7 @@ enum Demo: String {
             // A hole of 6 s, to see the line end and begin again.
             if self == .noReading && t > 84 && t < 89 { continue }
             var given = mA
-            if self == .under && t > 113 { given = 0 }
+            if (self == .under || isRoad && !rides) && t > 113 { given = 0 }
             if self == .charging { given = t > 70 ? -2100 : 0 }
             model.handle(.record(.unknown(id: 0x0401), raw: Self.record(0x0401, mV, -given)))
         }
@@ -134,28 +134,31 @@ enum Demo: String {
     /// There is a map to wait for.
     var drawsMap: Bool { isRoad && self != .roadDenied }
 
-    /// A ride that nobody rode, on the straight avenue through Phoenix Park in Dublin, from inside the gate at one end to the
+    /// A ride that nobody rode, on the straight avenue through Phoenix Park in Dublin, toward the
     /// monument in the middle. A large public park, where nobody lives along the way.
     private func fillRoad(_ model: AppModel, now: Double) {
         UserDefaults.standard.set(self == .roadSatellite, forKey: RoadKeys.satellite)
         model.locationStatus = self == .roadDenied ? .denied : .authorizedWhenInUse
         MapProof.hasNoNetwork = self == .roadNoSignal
         guard self != .roadDenied else { return }
-        let gate = Spot(lat: 53.34806, lon: -6.29743), monument = Spot(lat: 53.35976, lon: -6.32642)
-        let long = gate.meters(to: monument), course = 304.04, mps = 12.4, here = long - 300
+        // The roundabout at the monument, and the way of the avenue there.
+        let monument = Spot(lat: 53.36021, lon: -6.32591), course = 304.9, mps = 12.4
+        let spot = monument.moved(300, toward: course + 180)
         let readings = Self.recording.map { PowerSample(t: $0.0, mV: $0.1, mA: -$0.2) }
         for i in 0...140 {
-            let t = now - Double(140 - i), at = gate.moved(here - Double(140 - i) * mps, toward: course)
+            let t = now - Double(140 - i), at = spot.moved(Double(140 - i) * mps, toward: course + 180)
             let amps = readings.last { $0.t <= t && t - $0.t <= PowerLog.gap }?.amps
             model.path.add(PathPoint(t: t, lat: at.lat, lon: at.lon, mps: mps), amps: amps)
         }
-        let spot = gate.moved(here, toward: course)
         // Standing, somebody has turned the bike around, so the way it came is in sight. Only the compass knows that.
         model.position = GPSFix(t: self == .roadOld ? now - 12 : now, spot: spot, accuracy: 5, mps: rides ? mps : 0, course: rides ? course : nil)
         if !rides { model.compass.heard(course - 180) }
         if self == .roadGoing {
-            let line = [gate, monument, monument.moved(600, toward: course - 90)]
-            var walk = RouteWalk(steps: [.init(words: "Acres Road", at: monument)], line: line)
+            // Metres to the right of the avenue and along it, from the roundabout: around its left side and into Acres Road.
+            let bends = [(-3.0, -54.0), (-19, -16), (-47, -6), (-81, -30), (-135, -86), (-258, -228), (-319, -305), (-358, -331), (-441, -347)]
+            let road = bends.map { monument.moved($0.1, toward: 304).moved($0.0, toward: 34) }
+            let line = [spot.moved(400, toward: course + 180)] + road
+            var walk = RouteWalk(steps: [.init(words: "Acres Road", at: road[1])], line: line)
             let state = walk.update(lat: spot.lat, lon: spot.lon, now: now)
             model.guide = RoadGuide(line: line, turn: state.next.map { NextTurn(way: .left, words: walk.steps[$0].words, meters: state.meters) })
         }

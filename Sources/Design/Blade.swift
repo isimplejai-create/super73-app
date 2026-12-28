@@ -77,7 +77,7 @@ enum Blade {
     /// The map of the riding page.
     enum Road {
         // Widths of lines, in points.
-        static let path = 6.0, edge = 9.0, rails = 14.0, betweenRails = 10.0
+        static let path = 5.0, edge = 8.0, rails = 11.0, betweenRails = 8.0
         /// The bike on the map.
         static let mark = 46.0
         /// Around Apple's logo and the Legal link.
