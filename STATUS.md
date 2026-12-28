@@ -27,8 +27,9 @@ Updated 2026-12-28.
 - [ ] Median write time in the mount. The app refuses ARM at 80 ms or more.
 - [ ] Part 6 of `r341-ride-tests.txt` on the stand, with the app in place of the page.
 - [ ] The lock codes, each one first on the stand.
-- [ ] The amp limit, first on the stand: each step is reported within 5 s after it was sent, a higher one only with the throttle closed,
-      Full after ARM and STOP and after switching off, and the amps stay under it.
+- [ ] The amp limit, first on the stand: each step is reported by itself within 5 s after it was sent (Diagnostics shows when
+      record FAFA came), a higher one only with the throttle closed,
+      Full after ARM and STOP and after switching off, and the amps stay about there.
 
 ## How to resume
 Read README.md. Before a push run `ci/linux_tests.sh`, `ci/frozen.sh`, `ci/frozen_test.sh`, `ci/lock_link.sh`,

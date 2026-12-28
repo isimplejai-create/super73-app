@@ -557,7 +557,7 @@ final class AppModel: NSObject, ObservableObject {
         set(\.isRiding, watch.update(now: now, linked: phase.isReady, blocked: isBlocked))
         set(\.isRidingTouched, watch.isTouched)
         page.update(now: now, mph: watch.speed(at: now)?.mph, readAt: watch.readAt(now), isRiding: watch.isRiding, isLeft: watch.isLeft,
-                    hasDestination: guide != nil, isBlocked: isBlocked)
+                    hasDestination: guide != nil, isBlocked: isBlocked, isSending: limit.isSending)
         set(\.road, page.shown)
         runCompass()
         way.look(clock: clock, isAwake: active && !isBlocked, isSeen: page.isOpen, isStill: page.isStill, position: position,

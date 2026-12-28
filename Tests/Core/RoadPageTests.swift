@@ -296,7 +296,9 @@ final class RoadPageTests: XCTestCase {
         // From the step that was asked for, not from the one in force: so the way back to that one is told as well.
         slide.down(track.x(4), isOn: true)
         XCTAssertEqual(slide.up(track, from: 2), 4)
-        XCTAssertEqual(AmpLimit.state(.throttle(0, for: 2)).chosen, 2)
+        XCTAssertEqual(AmpLimit.state(.waiting(4, for: 2)).chosen, 2)
+        // A higher one that waits can be asked for once more.
+        XCTAssertNil(AmpLimit.state(.throttle(0, for: 2)).chosen)
         XCTAssertEqual(AmpLimit.state(.on(1)).chosen, 1)
         // The bike has not said that it is at Full, so Full can be asked for.
         slide.down(track.x(4), isOn: true)

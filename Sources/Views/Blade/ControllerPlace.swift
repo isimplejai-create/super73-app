@@ -126,7 +126,7 @@ private struct SettingsList: View {
     }
 
     private static let ampLimit = [
-        "With controller firmware r350 you can set the most battery amps on the riding page: 10, 15, 20, 30 or Full. The bike goes slower and uses less. The app sends it, and the page shows what the bike reports.",
+        "With controller firmware r350 you can set the most battery amps on the riding page: about 10, 15, 20 or 30 amps, or Full. A hard twist can go over for a second or two. The bike goes slower and uses less. The app sends it, and the page shows what the bike reports.",
         "A lower limit counts at once. A higher one counts when you let go of the throttle and stop pedalling. The bike keeps the limit until it is switched off, also without the phone. Then it is Full again.",
         "The wheelie assist and the limit never run together. ARM sets Full, and it stays Full afterwards.",
     ]

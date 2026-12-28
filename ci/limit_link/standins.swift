@@ -86,6 +86,8 @@ final class CBPeripheral {
     private(set) var byte = 1
     var written: [(code: Int, t: Double)] = []
     var busy = 0
+    /// Every operation: whether it was a write to the drive-mode byte, when it began, and when it was over.
+    private(set) var ops: [(isByte: Bool, from: Double, to: Double)] = []
     private var controller = LimitController(), frame = 1, ticks = 0, said = 350, selected: UInt16 = 0
     var isThrottleOpen = false
     var inForce: Int { controller.inForce }
@@ -130,12 +132,14 @@ final class CBPeripheral {
         }
     }
 
-    private func later(_ seconds: Double, _ what: @escaping () -> Void) {
-        let mine = connection
+    private func later(_ seconds: Double, isByte: Bool = false, _ what: @escaping () -> Void) {
+        let mine = connection, i = ops.count
+        ops.append((isByte, RideClock.now, .infinity))
         busy += 1
         precondition(busy == 1, "one operation at a time")
         queue.asyncAfter(deadline: .now() + seconds) { [self] in
             busy -= 1
+            ops[i].to = RideClock.now
             if mine == connection && state == .connected { what() }
         }
     }
@@ -169,7 +173,7 @@ final class CBPeripheral {
         written.append((Int(bytes[4]), RideClock.now))
         let isRefused = refuse > 0
         if isRefused { refuse -= 1 }
-        later(ack) { [self] in
+        later(ack, isByte: true) { [self] in
             if losesOne && bytes[4] == 1 { losesOne = false } else if !isRefused { byte = Int(bytes[4]) }
             delegate?.peripheral(self, didWriteValueFor: c, error: isRefused ? LinkError("refused") : nil)
         }

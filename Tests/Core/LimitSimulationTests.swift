@@ -51,6 +51,8 @@ final class LimitSimulationTests: XCTestCase {
         var hasAssistWritten = false
         /// Only where the display lies.
         var mayArm = false
+        /// The display passes nothing on by itself.
+        var isSilent = false
 
         init(seed: Int, rest: Int) {
             dice = Dice(seed)
@@ -108,7 +110,7 @@ final class LimitSimulationTests: XCTestCase {
             if controller.assist != .idle && !hasAssistWritten && !mayArm { faults.append("the knock armed the assist") }
             if ticks % 300 == 0, controller.version != kept {
                 kept = controller.version
-                coming = (kept, now + dice.between(0.05, 2))
+                if !isSilent { coming = (kept, now + dice.between(0.05, 2)) }
             }
             if let (version, at) = coming, now >= at {
                 coming = nil
@@ -230,7 +232,7 @@ final class LimitSimulationTests: XCTestCase {
                         world.choose(to)
                         world.pass(9)
                         XCTAssertEqual(world.knock.status, .on(to), "\(rest) \(from) \(to)")
-                        XCTAssertEqual(Array(world.ordered[before...]), [1, 7 - to, 1, 11 - to, 1])
+                        XCTAssertEqual(Array(world.ordered[before...]), (from == 4 ? [0] : []) + [1, 7 - to, 1, 11 - to, 1] + (to == 4 ? [0] : []))
                         XCTAssertEqual(world.controller.knocks, from == 4 ? [to] : [from, to], "one knock each")
                         XCTAssertEqual(world.faults, [])
                     }
@@ -285,8 +287,14 @@ final class LimitSimulationTests: XCTestCase {
         var locked = 0
         for seed in 0..<300 {
             var world = World(seed: seed + 50_000, rest: seed % 2)
+            let to = seed % 5
+            // Full only from a limit.
+            if to == 4 {
+                world.choose(seed % 4)
+                world.pass(9)
+            }
             (world.mayArm, world.lies) = (true, 1)
-            world.choose(seed % 4)
+            world.choose(to)
             world.pass(4)
             guard world.controller.assist == .locked else {
                 XCTAssertEqual(world.controller.assist, .idle)
@@ -295,23 +303,92 @@ final class LimitSimulationTests: XCTestCase {
             locked += 1
             // Another choice at once, or none and the app gives up by itself.
             if seed % 3 == 0 {
-                world.choose((seed + 1) % 4)
+                world.choose((to + 1) % 4)
                 world.pass(5)
             } else {
                 world.pass(8)
                 XCTAssertEqual(world.controller.assist, .idle, "seed \(seed)")
-                world.choose(seed % 4)
+                world.choose(to)
                 world.pass(5)
             }
             XCTAssertEqual(world.controller.assist, .idle, "seed \(seed)")
             world.pass(6)
             if seed % 3 != 0 {
-                XCTAssertEqual(world.knock.status, .on(seed % 4), "seed \(seed)")
-                XCTAssertEqual(world.controller.inForce, seed % 4)
+                XCTAssertEqual(world.knock.status, .on(to), "seed \(seed)")
+                XCTAssertEqual(world.controller.inForce, to)
             }
             XCTAssertEqual(world.faults, [])
         }
         XCTAssertGreaterThan(locked, 200)
+    }
+
+    /// The two shortest ways to a lock that nobody notices: on the way to Full, and on the way back to the step in force.
+    func testALockOnTheWayToFull() {
+        var locked = [0, 0]
+        for seed in 0..<200 {
+            var world = World(seed: seed + 70_000, rest: seed % 2)
+            world.choose(0)
+            world.pass(9)
+            XCTAssertEqual(world.knock.status, .on(0))
+            if seed % 2 == 0 {
+                (world.mayArm, world.lies) = (true, 1)
+                world.choose(4)
+            } else {
+                world.isThrottleOpen = true
+                world.choose(2)
+                world.pass(4)
+                world.isThrottleOpen = false
+                (world.mayArm, world.lies) = (true, 1)
+                world.choose(0)
+            }
+            for _ in 0..<400 where world.controller.assist == .idle { world.pass(0.01) }
+            if world.controller.assist != .idle { locked[seed % 2] += 1 }
+            world.pass(12)
+            XCTAssertEqual(world.controller.assist, .idle, "seed \(seed): +4 has its drive")
+            XCTAssertEqual(world.faults, [])
+        }
+        XCTAssertGreaterThan(locked[0], 60)
+        XCTAssertGreaterThan(locked[1], 60)
+    }
+
+    /// A knock, and ARM and STOP or STOP alone before its report: what the page says is what the controller has.
+    func testWhatItSaysAroundTheAssistIsTrue() {
+        for seed in 0..<600 {
+            var world = World(seed: seed + 90_000, rest: seed % 2)
+            if seed % 3 == 0 {
+                world.choose(world.dice.pick(4))
+                world.pass(9)
+            }
+            world.choose(world.dice.pick(4))
+            world.pass(world.dice.between(0.5, 7))
+            if seed % 2 == 0 {
+                world.arm()
+                world.pass(world.dice.between(0.1, 4))
+            }
+            world.stop()
+            world.pass(0.5)
+            for _ in 0..<1200 {
+                world.pass(0.01)
+                if case let .on(step) = world.knock.status, step != world.controller.inForce {
+                    XCTFail("seed \(seed): it says \(step), and \(world.controller.inForce) is in force")
+                    break
+                }
+            }
+            guard case .on = world.knock.status else { XCTFail("seed \(seed): the doubt never ends"); continue }
+            XCTAssertEqual(world.faults, [])
+        }
+    }
+
+    /// The display does not pass on what is new. Then only the app's own reading brings it.
+    func testAHigherStepIsSeenWithoutAWordFromTheDisplay() {
+        var world = World(seed: 7, rest: 0)
+        world.choose(0)
+        world.pass(9)
+        world.isSilent = true
+        world.choose(4)
+        world.pass(14)
+        XCTAssertEqual(world.controller.inForce, 4)
+        XCTAssertEqual(world.knock.status, .on(4))
     }
 
     /// Taps, failures, late and doubled writes, late answers, lost links, ARM, lock codes, the background and restarts, at any moment.

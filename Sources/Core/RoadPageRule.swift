@@ -47,8 +47,10 @@ struct RoadPageRule {
     }
 
     /// Call it after every `RideWatch.update`, with what that says. `readAt`: when `mph` was measured, because one reading is looked at
-    /// more than once. `isBlocked`: the wheelie screen is open or the assist runs.
-    mutating func update(now: Double, mph: Double?, readAt: Double? = nil, isRiding: Bool, isLeft: Bool, hasDestination: Bool, isBlocked: Bool) {
+    /// more than once. `isBlocked`: the wheelie screen is open or the assist runs. `isSending`: the amp limit is on its way, and the page
+    /// does not go by itself meanwhile.
+    mutating func update(now: Double, mph: Double?, readAt: Double? = nil, isRiding: Bool, isLeft: Bool, hasDestination: Bool, isBlocked: Bool,
+                         isSending: Bool = false) {
         // No speed for so long that the watch gave up: nobody knows that it moves.
         motion.update(mph: mph, now: now, blocked: mph == nil && !isRiding)
         if let mph, mph > RidingGate.on {
@@ -66,7 +68,7 @@ struct RoadPageRule {
         if isRiding { isOpen = true }
         // Also when it is reached or put away: the page must not go while somebody is choosing the next one.
         if isOpen && hasDestination { stays = true }
-        if !isRiding && !stays { isOpen = false }
+        if !isRiding && !stays && !isSending { isOpen = false }
         showsBack = isOpen && !isRiding
         isParked = isOpen && !motion.isRiding
         isStill = isOpen && !isSure

@@ -16,6 +16,9 @@ final class LimitRunner {
     private var state = AmpLimit.State()
     private var timer: Timer?
 
+    /// The riding page stays that long.
+    var isSending: Bool { knock.isSending(clock()) }
+
     func heard(version: Int?) {
         knock.heard(version: version, now: clock())
         look()

@@ -27,7 +27,8 @@ enum AmpLimit {
         /// The step that was asked for and is not in force yet.
         var wanted: Int?
         var note = AmpLimit.unread
-        /// False when the bike may have another limit than the one shown. Then that one can be chosen too.
+        /// False when the bike may have another limit than the one shown, or may have missed the one that waits. Then every step can be
+        /// chosen, also one that is there already.
         var isSure = true
 
         /// Where a choice counts from: what is there already need not be sent. Nil when every step is a new one.
@@ -39,6 +40,8 @@ enum AmpLimit {
     static let assistRuns = "Off while the wheelie assist is on."
     static let assistLost = "Off. First tap STOP on the Wheelie screen."
     static let lockRuns = "Off while the lock code is sent."
+    /// The app cannot see the throttle, so it does not tell anybody to close it.
+    static let waits = "Waiting for a closed throttle and still pedals."
     static let armed = "Amp limit: Full while armed."
 
     static func state(_ status: LimitKnock.Status) -> State {
@@ -51,7 +54,7 @@ enum AmpLimit {
         case let .on(step): return State(isOn: true, step: step, note: step == full ? "Full. No limit is on." : "On. The bike says \(words(step)).")
         case let .sending(step, wanted): return State(isOn: true, step: step, wanted: wanted, note: "Sending.")
         case let .waiting(step, wanted): return State(isOn: true, step: step, wanted: wanted, note: "Waiting for the bike.")
-        case let .throttle(step, wanted): return State(isOn: true, step: step, wanted: wanted, note: "Let go of the throttle and stop pedalling to raise it.")
+        case let .throttle(step, wanted): return State(isOn: true, step: step, wanted: wanted, note: waits, isSure: false)
         case let .unconfirmed(step): return State(isOn: true, step: step, note: "Can't confirm. The bike may still be on \(words(step)).", isSure: false)
         }
     }

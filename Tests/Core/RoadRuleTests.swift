@@ -1,11 +1,11 @@
 import XCTest
 
-/// When the riding page is there, and what it offers. And why the amp limit is grey.
+/// When the riding page is there, and what it offers.
 final class RoadRuleTests: XCTestCase {
     /// The page together with the speeds that move it, as the app joins them.
     private struct Road {
         var watch = RideWatch(), page = RoadPageRule(), now = 0.0
-        var linked = true, blocked = false, destination = false
+        var linked = true, blocked = false, destination = false, sending = false
 
         mutating func go(_ seconds: Double, mph: Double?) {
             for _ in 0..<Int(seconds * 2) {
@@ -18,7 +18,7 @@ final class RoadRuleTests: XCTestCase {
         mutating func look() {
             watch.update(now: now, linked: linked, blocked: blocked)
             page.update(now: now, mph: watch.speed(at: now)?.mph, isRiding: watch.isRiding, isLeft: watch.isLeft,
-                        hasDestination: destination, isBlocked: blocked)
+                        hasDestination: destination, isBlocked: blocked, isSending: sending)
         }
 
         mutating func hold() {
@@ -115,6 +115,38 @@ final class RoadRuleTests: XCTestCase {
             XCTAssertTrue(road.page.isOpen)
             XCTAssertFalse(road.page.showsBack)
         }
+    }
+
+    /// Somebody stops, chooses a limit, and the page must not go before the codes are out. Every other way out is as it was.
+    func testItDoesNotGoWhileTheLimitIsSent() {
+        var road = Road()
+        road.go(2, mph: 15)
+        road.sending = true
+        road.go(6, mph: 0)
+        XCTAssertTrue(road.page.isOpen && road.page.showsBack)
+        road.sending = false
+        road.go(0.5, mph: 0)
+        XCTAssertFalse(road.page.isOpen)
+        // It opens nothing.
+        road.sending = true
+        road.go(4, mph: 0)
+        XCTAssertFalse(road.page.isOpen)
+        // By hand.
+        road.go(2, mph: 15)
+        road.go(4, mph: 0)
+        road.back()
+        XCTAssertFalse(road.page.isOpen)
+        // Held for a second while it moves.
+        road.go(2, mph: 15)
+        road.hold()
+        XCTAssertFalse(road.page.isOpen)
+        // The wheelie screen.
+        road.go(4, mph: 0)
+        road.go(2, mph: 15)
+        XCTAssertTrue(road.page.isOpen)
+        road.blocked = true
+        road.look()
+        XCTAssertFalse(road.page.isOpen)
     }
 
     func testTheWheelieScreenTakesItAway() {
