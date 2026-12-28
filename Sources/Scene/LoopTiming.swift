@@ -54,15 +54,16 @@ enum LoopTiming {
                 model.handle(.record(.unknown(id: 0x0401), raw: Demo.reading(count)))
             }
         }
-        model.clock = { RideClock.now }
+        // The demo's clock stood still. From here on it runs, and never back: a speed from before would be the newer one.
+        let stood = model.clock(), began = ProcessInfo.processInfo.systemUptime
+        func gone() -> Double { ProcessInfo.processInfo.systemUptime - began }
+        model.clock = { stood + ProcessInfo.processInfo.systemUptime - began }
         model.startTrip()
         defer {
             model.endTrip()
             if let made = model.trips.first?.id { model.deleteTrip(made) }
             model.emptyBin()
         }
-        let began = ProcessInfo.processInfo.systemUptime
-        func gone() -> Double { ProcessInfo.processInfo.systemUptime - began }
         while gone() < 40 && !(model.road.isOpen && MapProof.isDrawn && gone() > 5) {
             ride(gone())
             try? await Task.sleep(for: .milliseconds(100))
