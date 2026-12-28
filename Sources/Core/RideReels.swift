@@ -23,7 +23,7 @@ struct Reel<File: RideFile> {
     /// waiting, so that more rides may have a file now.
     @discardableResult
     mutating func write() -> Bool {
-        let hadLeft = !left.isEmpty
+        let hadLeft = !left.isEmpty, shelf = shelf
         left.removeAll { shelf.save($0.file, of: $0.trip) }
         if let tape, tape.hasNews, shelf.save(tape.file, of: tape.trip) { self.tape?.wasSaved() }
         return hadLeft
